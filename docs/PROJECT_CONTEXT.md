@@ -12,7 +12,7 @@
 
 - 중요한 기술·제품 결정과 근거는 [`decisions/`](decisions/)의 ADR에 기록할 것.
 - 사용자 기능, 화면, 상태와 사용자 관점 완료 조건은 [`product/V2_USER_SPEC.md`](product/V2_USER_SPEC.md)에서 관리할 것.
-- 플랫폼 공통 인터페이스, 데이터 형식과 픽스처는 첫 계약 결정 후 `contracts/`에서 관리할 것.
+- 플랫폼 공통 인터페이스, 데이터 형식과 픽스처는 [`contracts/`](contracts/)에서 관리할 것.
 - 실제 기기 PoC 계획과 증거는 [`validation/`](validation/)에서 관리하고 이 문서에는 현재 상태만 요약할 것.
 - 구현에 밀접한 세부 구조는 해당 모듈 가까이 기록하고 여기에서 필요한 정본으로 연결할 것.
 
@@ -102,8 +102,8 @@
 
 일정이나 완료 예정일을 두지 않고 다음 의존 순서로 진행할 것.
 
-1. V2 사용자 제품 명세: 초안을 [`product/V2_USER_SPEC.md`](product/V2_USER_SPEC.md)와 저해상도 Figma 와이어프레임으로 확정함. 읽기 화면의 스트리밍 실패 표시와 재시도 규칙은 남은 항목임.
-2. 곡 가져오기 입력과 계약 v1: Spotify·Apple Music 공유 입력을 검증하고 `TrackImport`, `CanonicalTrack`, `importId`, 상태, 오류, 중복, 만료, 재시도와 공통 픽스처를 결정할 것.
+1. V2 사용자 제품 명세: 초안을 [`product/V2_USER_SPEC.md`](product/V2_USER_SPEC.md)와 저해상도 Figma 와이어프레임으로 확정함. 읽기 화면의 스트리밍 실패 표시와 재시도 규칙은 고해상도 와이어프레임과 실제 디자인 단계에서 정하기로 미룸.
+2. 곡 가져오기 입력과 계약 v1: [`ADR 0004`](decisions/0004-track-import-contract-v1.md)와 [`계약: 곡 가져오기`](contracts/track-import.md)로 `TrackImport`, `CanonicalTrack`, `importId`, 상태, 오류, 중복, 보존, 재시도와 공통 픽스처 방향을 확정함. Spotify·Apple Music 실제 API 응답의 ISRC 형식·누락 빈도 확인은 남은 항목임.
 3. iOS 공유 가져오기 PoC: Share Extension 입력, App Group 저장, 앱 종료 후 복구, 알림 없는 복구와 실패 상태를 실제 기기에서 검증할 것.
 4. Android 공유 가져오기 PoC: iOS 결과와 필요한 방향 재검토를 반영한 뒤 동일한 제품 경험을 실제 기기에서 검증할 것.
 5. 콘텐츠 권리와 신뢰 모델: 가사·번역·메타데이터의 이용 조건, 제공업체 후보, 출처·신뢰 수준과 저장·표시 범위를 결정할 것.
