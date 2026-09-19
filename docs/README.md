@@ -12,7 +12,7 @@
 | [`DEVELOPMENT_CONVENTIONS.md`](DEVELOPMENT_CONVENTIONS.md) | 개발, 테스트, 문서, Git과 PR 규칙 |
 | [`product/`](product/) | 사용자 기능, 화면, 상태와 사용자 관점 완료 조건 |
 | [`decisions/`](decisions/) | 확정된 중요한 결정과 대안, 결과를 설명하는 ADR |
-| `contracts/` | 플랫폼 공통 인터페이스, 데이터 형식과 픽스처. 첫 계약 결정 시 생성 |
+| [`contracts/`](contracts/) | 플랫폼 공통 인터페이스, 데이터 형식과 픽스처 |
 | [`validation/`](validation/) | 실제 기기 PoC 계획, 기록 방법과 정제된 결과 |
 | [`meetings/`](meetings/) | 결정 과정의 역사적 요약. 현재 사실은 해당 정본 문서에서 확인 |
 
