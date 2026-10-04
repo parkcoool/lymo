@@ -34,11 +34,11 @@
 
 ## 첫 iOS 공유 실험
 
-- 무료 개발자 계정으로 실험 앱과 App Group을 실제 기기에 설치하고 사용할 수 있는가? — 출처: [2026-10-04 iOS 공유 가져오기 실험 범위와 통과 조건 회의](meetings/2026-10-04-ios-share-poc-plan.md#미결-사항)
-- YouTube Music의 공유 입력 타입, 허용 URL 형식과 정규화 규칙은 무엇인가? — 출처: [2026-10-04 iOS 공유 가져오기 실험 범위와 통과 조건 회의](meetings/2026-10-04-ios-share-poc-plan.md#미결-사항)
 - 기기 접수 기록을 서버 importId에 연결하는 중복·재시도 절차와 YouTube Music 계약 확장은 어떻게 정의할 것인가? — 출처: [2026-10-04 iOS 공유 가져오기 실험 범위와 통과 조건 회의](meetings/2026-10-04-ios-share-poc-plan.md#미결-사항)
 - Spotify와 Apple Music의 실제 공유 검증은 어떤 환경과 순서로 수행할 것인가? — 출처: [2026-10-04 iOS 공유 가져오기 실험 범위와 통과 조건 회의](meetings/2026-10-04-ios-share-poc-plan.md#미결-사항)
 
 ## 갱신 이력
 
 2026-10-04: 첫 iOS 실험의 설치, 입력 형식과 후속 계약·제공업체 검증 질문을 추가했다.
+
+2026-10-04: 첫 실험에서 확인한 Personal Team 설치·공유 저장 접근과 YouTube Music 입력 질문을 제거했다. 검증 범위와 한계는 [실행 기록](validation/results/2026-10-04-ios-share-import.md)에 남겼다.

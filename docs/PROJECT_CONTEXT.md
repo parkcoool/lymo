@@ -24,7 +24,7 @@
 
 ## 저장소 상태
 
-- 현재 제품 구현 모듈은 없으며 지침과 개발 문서만 구성된 상태.
+- 현재 제품 구현 모듈은 없음. 첫 iOS 공유 실험 프로젝트는 [`experiments/ios-share-import/`](../experiments/ios-share-import/)에 별도로 두며 제품 모듈 구조로 간주하지 않을 것.
 - Android, iOS, 서버, 공유 계약의 모듈 구조는 미확정 상태.
 - 제품 모듈 구조는 곡 가져오기 계약과 PoC 결과를 바탕으로, 제품 구현 프로젝트를 생성하기 전에 ADR로 결정할 것.
 - 선행 PoC에는 검증에 필요한 최소 실험 프로젝트를 사용할 수 있으나 이를 제품 모듈 구조로 간주하거나 기본 이식하지 않을 것.
@@ -88,7 +88,7 @@
 2. Android 재생 관찰: 곡 변경, 재생/일시정지, 탐색 위치를 관찰하고 신뢰할 수 없을 때 안전하게 폴백할 것.
 3. iOS 공유 가져오기: 공유 URL을 Share Extension에서 App Group 큐에 저장하고 나중에 실행한 컨테이너 앱에서 복구할 것.
 
-현재 저장소에는 완료 증빙이 없음. 시뮬레이터나 목 테스트를 실제 기기 검증으로 표현하지 않을 것.
+첫 iOS 공유 저장·복구 실험은 [`실행 기록`](validation/results/2026-10-04-ios-share-import.md)의 환경에서 다섯 조건을 통과함. iOS PoC 전체와 Android 검증은 아직 미완료임. 시뮬레이터나 목 테스트를 실제 기기 검증으로 표현하지 않을 것.
 
 ## 작업 운영
 
@@ -104,7 +104,7 @@
 
 1. V2 사용자 제품 명세: 초안을 [`product/V2_USER_SPEC.md`](product/V2_USER_SPEC.md)와 저해상도 Figma 와이어프레임으로 확정함. 읽기 화면의 스트리밍 실패 표시와 재시도 규칙은 고해상도 와이어프레임과 실제 디자인 단계에서 정하기로 미룸.
 2. 곡 가져오기 입력과 계약 v1: [`ADR 0004`](decisions/0004-track-import-contract-v1.md)와 [`계약: 곡 가져오기`](contracts/track-import.md)로 `TrackImport`, `CanonicalTrack`, `importId`, 상태, 오류, 중복, 보존, 재시도와 공통 픽스처 방향을 확정함. Spotify·Apple Music 실제 API 응답의 ISRC 형식·누락 빈도 확인은 남은 항목임.
-3. iOS 공유 가져오기 PoC: [`실험 계획`](validation/plans/ios-share-import.md)에 따라 YouTube Music으로 공유 입력 수신, 기기 임시 번호 기반 App Group 저장과 앱 재실행 후 복구부터 검증할 것. 범위와 통과 조건을 확정했으며 구현·실제 기기 검증은 아직 하지 않음. 서버 연결, 곡 정보·가사 일치와 Spotify·Apple Music 검증은 후속으로 남음. 첫 실험 통과만으로 iOS PoC 전체 완료나 Android 착수를 판단하지 않을 것.
+3. iOS 공유 가져오기 PoC: [`실험 계획`](validation/plans/ios-share-import.md)에 따라 YouTube Music으로 공유 입력 수신, 기기 임시 번호 기반 App Group 저장과 앱 재실행 후 복구부터 검증할 것. 최소 실험 앱의 구현, 자동 검사 7개, Personal Team 서명 빌드와 실제 기기 설치를 완료함. 실제 입력 저장, 앱 종료 후 복구, 오프라인 저장·복구, 중복 방지와 실패 안내의 다섯 조건을 확인했으며 [`실행 기록`](validation/results/2026-10-04-ios-share-import.md)에 기록함. 서버 연결, 곡 정보·가사 일치와 Spotify·Apple Music 검증은 후속으로 남음. 첫 실험 통과만으로 iOS PoC 전체 완료나 Android 착수를 판단하지 않을 것.
 4. Android 공유 가져오기 PoC: iOS 결과와 필요한 방향 재검토를 반영한 뒤 동일한 제품 경험을 실제 기기에서 검증할 것.
 5. 콘텐츠 권리와 신뢰 모델: 가사·번역·메타데이터의 이용 조건, 제공업체 후보, 출처·신뢰 수준과 저장·표시 범위를 결정할 것.
 6. 모듈 경계와 데이터 소유권: PoC와 콘텐츠 결정을 근거로 Android, iOS, 서버와 공통 계약의 책임을 ADR로 결정할 것.
@@ -118,3 +118,5 @@ iOS 공유 가져오기 PoC가 플랫폼 제약으로 통과하지 못하면 And
 ## 갱신 이력
 
 - 2026-10-04: 첫 iOS 공유 실험의 범위와 계약 경계를 반영했다. 실험 계획을 확정했으며 실제 기기 결과는 없음.
+
+- 2026-10-04: 첫 iOS 실험 앱, 자동 검사와 Personal Team 기기 설치 상태를 반영했다. 첫 실험의 다섯 조건을 통과했다. iOS PoC 전체 검증은 남아 있다.

@@ -1,0 +1,479 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 46;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0FE29F527C8AA4815EA0846F /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = FACAC842B60BE2BBF9D2BE3D /* Foundation.framework */; };
+		633C753B4B1C155F1811E325 /* ReceiptStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C67F66B7E5B8ED55D4E4DB23 /* ReceiptStore.swift */; };
+		9D2CCD1ED95ECD02466ACA9C /* LymoReceiptApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E1EF3FF331AD9E51CF523D7 /* LymoReceiptApp.swift */; };
+		B4BA609148A48E49B4B10CE6 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = FACAC842B60BE2BBF9D2BE3D /* Foundation.framework */; };
+		B699AD0DAD25143F979AE716 /* SharedInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6668F3BED4C6B0E842F5F9A0 /* SharedInput.swift */; };
+		BD67714223A30DC435E90895 /* LymoShareExtension.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 5C7A3B480E6FC9C636DCD13A /* LymoShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		D7DE6C234B37A4EF790A5F25 /* ReceiptStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C67F66B7E5B8ED55D4E4DB23 /* ReceiptStore.swift */; };
+		DA765825468D5282DCF8B4C6 /* SharedInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6668F3BED4C6B0E842F5F9A0 /* SharedInput.swift */; };
+		DE5023F8536D12F5442EB22B /* SharedContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94F53422443A5D8DA59A4575 /* SharedContainer.swift */; };
+		E575082839FF37FF39F94788 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2328C3EA18A667DA7EEF357C /* ShareViewController.swift */; };
+		F59AC7F99BE97D73F9038252 /* SharedContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94F53422443A5D8DA59A4575 /* SharedContainer.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		9E5A266CDE8050834BE38052 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 1EF19DB7FD8A59107293BB0C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 56D67CF3E230E867A07F1256;
+			remoteInfo = LymoShareExtension;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		6BB0A5A1111C861CE26B11A4 /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				BD67714223A30DC435E90895 /* LymoShareExtension.appex in Embed App Extensions */,
+			);
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		2328C3EA18A667DA7EEF357C /* ShareViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ShareViewController.swift; path = ShareExtension/ShareViewController.swift; sourceTree = "<group>"; };
+		5C7A3B480E6FC9C636DCD13A /* LymoShareExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = LymoShareExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		6668F3BED4C6B0E842F5F9A0 /* SharedInput.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SharedInput.swift; path = Core/Sources/ReceiptCore/SharedInput.swift; sourceTree = "<group>"; };
+		6E1EF3FF331AD9E51CF523D7 /* LymoReceiptApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = LymoReceiptApp.swift; path = App/LymoReceiptApp.swift; sourceTree = "<group>"; };
+		8C7AB3D98A6D200E1EAB46AA /* LymoSharePoC.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LymoSharePoC.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		906DE9ADE0B19825DAA234E3 /* Base.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = Base.xcconfig; path = Config/Base.xcconfig; sourceTree = "<group>"; };
+		94F53422443A5D8DA59A4575 /* SharedContainer.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SharedContainer.swift; path = App/SharedContainer.swift; sourceTree = "<group>"; };
+		C67F66B7E5B8ED55D4E4DB23 /* ReceiptStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ReceiptStore.swift; path = Core/Sources/ReceiptCore/ReceiptStore.swift; sourceTree = "<group>"; };
+		FACAC842B60BE2BBF9D2BE3D /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		25B535F5A983BEE6708601D0 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B4BA609148A48E49B4B10CE6 /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5A6FCD1B57714DF8612D94F4 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0FE29F527C8AA4815EA0846F /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		18C96D63E54288C05C46B597 /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				FACAC842B60BE2BBF9D2BE3D /* Foundation.framework */,
+			);
+			name = iOS;
+			sourceTree = "<group>";
+		};
+		9E41D7987602F934C0FEF251 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				8C7AB3D98A6D200E1EAB46AA /* LymoSharePoC.app */,
+				5C7A3B480E6FC9C636DCD13A /* LymoShareExtension.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		B0F6A7EDA9B873A257FDAFA8 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				18C96D63E54288C05C46B597 /* iOS */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		B7DDA0495EB203C313231881 = {
+			isa = PBXGroup;
+			children = (
+				9E41D7987602F934C0FEF251 /* Products */,
+				B0F6A7EDA9B873A257FDAFA8 /* Frameworks */,
+				C67F66B7E5B8ED55D4E4DB23 /* ReceiptStore.swift */,
+				6668F3BED4C6B0E842F5F9A0 /* SharedInput.swift */,
+				94F53422443A5D8DA59A4575 /* SharedContainer.swift */,
+				6E1EF3FF331AD9E51CF523D7 /* LymoReceiptApp.swift */,
+				2328C3EA18A667DA7EEF357C /* ShareViewController.swift */,
+				906DE9ADE0B19825DAA234E3 /* Base.xcconfig */,
+			);
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		56D67CF3E230E867A07F1256 /* LymoShareExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = ECFAA4C234A94C6471D11C00 /* Build configuration list for PBXNativeTarget "LymoShareExtension" */;
+			buildPhases = (
+				106CD03E633A42FA26F8341A /* Sources */,
+				25B535F5A983BEE6708601D0 /* Frameworks */,
+				F98FB46F58AC02D3E84C27D2 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = LymoShareExtension;
+			productName = LymoShareExtension;
+			productReference = 5C7A3B480E6FC9C636DCD13A /* LymoShareExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		B0355AC4FA5193ACB28B9291 /* LymoSharePoC */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 6B19AD6C2CE2580CCEE6F4E2 /* Build configuration list for PBXNativeTarget "LymoSharePoC" */;
+			buildPhases = (
+				79FF69C898A782DAAF8C08A0 /* Sources */,
+				5A6FCD1B57714DF8612D94F4 /* Frameworks */,
+				1C0E2FB7A8F0334764D43F38 /* Resources */,
+				6BB0A5A1111C861CE26B11A4 /* Embed App Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				B9D47AFE954E0C8648196270 /* PBXTargetDependency */,
+			);
+			name = LymoSharePoC;
+			productName = LymoSharePoC;
+			productReference = 8C7AB3D98A6D200E1EAB46AA /* LymoSharePoC.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		1EF19DB7FD8A59107293BB0C /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 2700;
+			};
+			buildConfigurationList = 848F75CA258E363BD92FC0D8 /* Build configuration list for PBXProject "LymoSharePoC" */;
+			compatibilityVersion = "Xcode 3.2";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = B7DDA0495EB203C313231881;
+			minimizedProjectReferenceProxies = 0;
+			preferredProjectObjectVersion = 100;
+			productRefGroup = 9E41D7987602F934C0FEF251 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				B0355AC4FA5193ACB28B9291 /* LymoSharePoC */,
+				56D67CF3E230E867A07F1256 /* LymoShareExtension */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		1C0E2FB7A8F0334764D43F38 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F98FB46F58AC02D3E84C27D2 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		106CD03E633A42FA26F8341A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D7DE6C234B37A4EF790A5F25 /* ReceiptStore.swift in Sources */,
+				DA765825468D5282DCF8B4C6 /* SharedInput.swift in Sources */,
+				F59AC7F99BE97D73F9038252 /* SharedContainer.swift in Sources */,
+				E575082839FF37FF39F94788 /* ShareViewController.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		79FF69C898A782DAAF8C08A0 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				633C753B4B1C155F1811E325 /* ReceiptStore.swift in Sources */,
+				B699AD0DAD25143F979AE716 /* SharedInput.swift in Sources */,
+				DE5023F8536D12F5442EB22B /* SharedContainer.swift in Sources */,
+				9D2CCD1ED95ECD02466ACA9C /* LymoReceiptApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		B9D47AFE954E0C8648196270 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = LymoShareExtension;
+			target = 56D67CF3E230E867A07F1256 /* LymoShareExtension */;
+			targetProxy = 9E5A266CDE8050834BE38052 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		042A86D41B28550826CB302A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 906DE9ADE0B19825DAA234E3 /* Base.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = Config/AppGroup.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = App/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(LYMO_BUNDLE_PREFIX)";
+				SDKROOT = iphoneos;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		24ED6E89C2CBD177CF32CF22 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		4516705AD7FFBEE2456CD9BA /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 906DE9ADE0B19825DAA234E3 /* Base.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = Config/AppGroup.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ShareExtension/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(LYMO_BUNDLE_PREFIX).share";
+				SDKROOT = iphoneos;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		9C556D98E1B606C3DF028BE9 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 906DE9ADE0B19825DAA234E3 /* Base.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = Config/AppGroup.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ShareExtension/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(LYMO_BUNDLE_PREFIX).share";
+				SDKROOT = iphoneos;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		BD438CD797C34F2EEE5E0B22 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 906DE9ADE0B19825DAA234E3 /* Base.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = Config/AppGroup.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = App/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(LYMO_BUNDLE_PREFIX)";
+				SDKROOT = iphoneos;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		C34911252705260ADC03CBAD /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		6B19AD6C2CE2580CCEE6F4E2 /* Build configuration list for PBXNativeTarget "LymoSharePoC" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BD438CD797C34F2EEE5E0B22 /* Release */,
+				042A86D41B28550826CB302A /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		848F75CA258E363BD92FC0D8 /* Build configuration list for PBXProject "LymoSharePoC" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C34911252705260ADC03CBAD /* Debug */,
+				24ED6E89C2CBD177CF32CF22 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		ECFAA4C234A94C6471D11C00 /* Build configuration list for PBXNativeTarget "LymoShareExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4516705AD7FFBEE2456CD9BA /* Release */,
+				9C556D98E1B606C3DF028BE9 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 1EF19DB7FD8A59107293BB0C /* Project object */;
+}

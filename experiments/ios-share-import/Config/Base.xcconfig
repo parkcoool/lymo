@@ -1,0 +1,5 @@
+// 실험용 식별자다. 제품 식별자 및 최소 지원 OS 결정이 아니다.
+LYMO_BUNDLE_PREFIX = com.parkcoool.lymo.sharepoc
+LYMO_APP_GROUP = group.$(LYMO_BUNDLE_PREFIX)
+// 계정 식별자는 커밋하지 않는다. 로컬 파일에서 팀과 식별자를 덮어쓸 수 있다.
+#include? "Signing.local.xcconfig"
