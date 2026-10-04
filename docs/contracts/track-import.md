@@ -6,6 +6,8 @@
 
 이 문서는 Android, iOS와 서버가 공유하는 곡 가져오기 계약의 정본이다. 플랫폼별 구현 세부 사항은 각 플랫폼 모듈 가까이 관리하고 여기에는 공통 스키마와 상태만 둔다.
 
+후속 서버 접수 설계는 [곡 가져오기 v2](track-import-v2.md)와 [접수 연결 계약](receipt-link.md)을 따른다. 이 문서는 v1의 기존 계약을 유지한다. v2의 추가 제공업체와 상태를 v1에서 해석하지 않는다.
+
 ## 범위
 
 - 지원 provider: `spotify`, `apple_music`. 그 외 값은 `unsupported_provider` 오류로 거부한다.

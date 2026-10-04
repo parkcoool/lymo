@@ -1,0 +1,177 @@
+{
+  "fixtureVersion": 1,
+  "contractVersion": 2,
+  "description": "모든 식별자와 기대 결과는 가상이다. 시나리오 이름의 사전 조건을 전제로 한다. 실제 API 응답·실행 증거가 아니다.",
+  "cases": [
+    {
+      "name": "first_submission",
+      "description": "처음 서버에 접수한 가상 입력",
+      "request": {
+        "contractVersion": 2,
+        "localReceiptId": "10000000-0000-4000-8000-000000000001",
+        "submissionId": "20000000-0000-4000-8000-000000000001",
+        "provider": "youtube_music",
+        "providerResourceId": "YTM_FIX_001"
+      },
+      "response": {
+        "contractVersion": 2,
+        "localReceiptId": "10000000-0000-4000-8000-000000000001",
+        "submissionId": "20000000-0000-4000-8000-000000000001",
+        "importId": "01J00000000000000000000001"
+      },
+      "expectedTrackImport": {
+        "importId": "01J00000000000000000000001",
+        "provider": "youtube_music",
+        "providerResourceId": "YTM_FIX_001",
+        "status": "awaiting_resolution",
+        "anonymousAccountId": "fixture-owner-A",
+        "createdAt": "2026-10-04T00:00:00Z",
+        "updatedAt": "2026-10-04T00:00:00Z"
+      },
+      "expectedLocalState": "linked"
+    },
+    {
+      "name": "response_lost_replay",
+      "description": "서버 저장 뒤 응답이 유실되어 같은 요청을 재전송",
+      "request": {
+        "contractVersion": 2,
+        "localReceiptId": "10000000-0000-4000-8000-000000000001",
+        "submissionId": "20000000-0000-4000-8000-000000000001",
+        "provider": "youtube_music",
+        "providerResourceId": "YTM_FIX_001"
+      },
+      "response": {
+        "contractVersion": 2,
+        "localReceiptId": "10000000-0000-4000-8000-000000000001",
+        "submissionId": "20000000-0000-4000-8000-000000000001",
+        "importId": "01J00000000000000000000001"
+      },
+      "expectedTrackImport": {
+        "importId": "01J00000000000000000000001",
+        "provider": "youtube_music",
+        "providerResourceId": "YTM_FIX_001",
+        "status": "awaiting_resolution",
+        "anonymousAccountId": "fixture-owner-A",
+        "createdAt": "2026-10-04T00:00:00Z",
+        "updatedAt": "2026-10-04T00:00:00Z"
+      },
+      "expectedImportCount": 1,
+      "expectedRecencyUpdates": 0,
+      "expectedLocalState": "linked"
+    },
+    {
+      "name": "reshare_same_resource",
+      "description": "사용자가 같은 리소스를 새로 공유",
+      "request": {
+        "contractVersion": 2,
+        "localReceiptId": "10000000-0000-4000-8000-000000000001",
+        "submissionId": "20000000-0000-4000-8000-000000000002",
+        "provider": "youtube_music",
+        "providerResourceId": "YTM_FIX_001"
+      },
+      "response": {
+        "contractVersion": 2,
+        "localReceiptId": "10000000-0000-4000-8000-000000000001",
+        "submissionId": "20000000-0000-4000-8000-000000000002",
+        "importId": "01J00000000000000000000001"
+      },
+      "expectedTrackImport": {
+        "importId": "01J00000000000000000000001",
+        "provider": "youtube_music",
+        "providerResourceId": "YTM_FIX_001",
+        "status": "awaiting_resolution",
+        "anonymousAccountId": "fixture-owner-A",
+        "createdAt": "2026-10-04T00:00:00Z",
+        "updatedAt": "2026-10-04T00:01:00Z"
+      },
+      "expectedImportCount": 1,
+      "expectedReadingPosition": "preserved",
+      "expectedLocalState": "linked"
+    },
+    {
+      "name": "same_key_different_resource",
+      "description": "같은 공유 요청 번호에 다른 입력을 넣음",
+      "request": {
+        "contractVersion": 2,
+        "localReceiptId": "10000000-0000-4000-8000-000000000001",
+        "submissionId": "20000000-0000-4000-8000-000000000001",
+        "provider": "youtube_music",
+        "providerResourceId": "YTM_FIX_002"
+      },
+      "error": {
+        "code": "idempotency_conflict"
+      },
+      "expectedLocalState": "action_required",
+      "expectedOriginalReceipt": "preserved",
+      "expectedImportCount": 1
+    },
+    {
+      "name": "offline",
+      "description": "인터넷 없이 기기에 저장. 서버 요청 전 대기",
+      "request": {
+        "contractVersion": 2,
+        "localReceiptId": "10000000-0000-4000-8000-000000000001",
+        "submissionId": "20000000-0000-4000-8000-000000000001",
+        "provider": "youtube_music",
+        "providerResourceId": "YTM_FIX_001"
+      },
+      "expectedLocalState": "pending",
+      "expectedAutomaticRetriesUsed": 0,
+      "expectedServerRequestCount": 0,
+      "expectedOriginalReceipt": "preserved"
+    },
+    {
+      "name": "retry_limit",
+      "description": "최초 시도와 자동 재시도 세 번 모두 일시 오류",
+      "request": {
+        "contractVersion": 2,
+        "localReceiptId": "10000000-0000-4000-8000-000000000001",
+        "submissionId": "20000000-0000-4000-8000-000000000001",
+        "provider": "youtube_music",
+        "providerResourceId": "YTM_FIX_001"
+      },
+      "error": {
+        "code": "service_unavailable"
+      },
+      "expectedLocalState": "action_required",
+      "expectedAutomaticRetriesUsed": 3,
+      "expectedTotalAttempts": 4,
+      "expectedOriginalReceipt": "preserved"
+    },
+    {
+      "name": "unsupported_provider",
+      "description": "지원하지 않는 제공업체를 서버에서 거부",
+      "request": {
+        "contractVersion": 2,
+        "localReceiptId": "10000000-0000-4000-8000-000000000001",
+        "submissionId": "20000000-0000-4000-8000-000000000001",
+        "provider": "unsupported_fixture",
+        "providerResourceId": "YTM_FIX_001"
+      },
+      "error": {
+        "code": "unsupported_provider"
+      },
+      "expectedLocalState": "action_required",
+      "expectedAutomaticRetriesUsed": 0,
+      "expectedOriginalReceipt": "preserved"
+    },
+    {
+      "name": "rate_limited",
+      "description": "서버 대기 시간이 첫 재시도의 기본 시간보다 길다",
+      "request": {
+        "contractVersion": 2,
+        "localReceiptId": "10000000-0000-4000-8000-000000000001",
+        "submissionId": "20000000-0000-4000-8000-000000000001",
+        "provider": "youtube_music",
+        "providerResourceId": "YTM_FIX_001"
+      },
+      "error": {
+        "code": "rate_limited",
+        "retryAfterSeconds": 30
+      },
+      "expectedLocalState": "retry_wait",
+      "expectedRetryDelaySeconds": 30,
+      "expectedOriginalReceipt": "preserved"
+    }
+  ]
+}

@@ -13,6 +13,7 @@
 - [Android 공유 가져오기](plans/android-share-import.md)
 - [Android 재생 관찰](plans/android-playback-observation.md)
 - [iOS 공유 가져오기](plans/ios-share-import.md)
+- [iOS 기기 기록의 서버 연결](plans/ios-receipt-link.md)
 
 현재 결과: [첫 iOS 공유 저장·복구 실험](results/2026-10-04-ios-share-import.md). 기록한 환경에서 첫 실험을 통과했습니다. iOS PoC 전체 완료는 아닙니다.
 
