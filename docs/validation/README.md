@@ -6,7 +6,7 @@
 
 - [`device-poc-template.md`](device-poc-template.md): 실제 검증 결과를 기록하는 공통 양식
 - [`plans/`](plans/): 아직 수행하지 않은 검증의 가설, 절차와 통과 조건
-- `results/`: 실제 실행 결과. 첫 결과를 기록할 때 생성
+- [`results/`](results/): 실제 실행 결과
 
 현재 계획:
 
@@ -14,7 +14,7 @@
 - [Android 재생 관찰](plans/android-playback-observation.md)
 - [iOS 공유 가져오기](plans/ios-share-import.md)
 
-현재 저장소에는 실제 기기 검증 결과가 없습니다.
+현재 결과: [첫 iOS 공유 저장·복구 실험](results/2026-10-04-ios-share-import.md). 기록한 환경에서 첫 실험을 통과했습니다. iOS PoC 전체 완료는 아닙니다.
 
 ## 상태
 

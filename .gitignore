@@ -1,0 +1,6 @@
+.DS_Store
+.build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+experiments/ios-share-import/Config/Signing.local.xcconfig
