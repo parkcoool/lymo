@@ -32,7 +32,7 @@ Share Extension은 공유 입력을 검증·정규화하고 기기에서 만든 
 
 이 접수 기록은 서버의 `TrackImport`가 아니다. 임시 번호도 서버가 발급하는 `importId`가 아니다. [`곡 가져오기 계약 v1`](../../contracts/track-import.md)의 제공업체 목록, 서버 ULID 발급과 필수 필드는 변경하지 않는다. 임시 번호는 서버 `importId`를 대신해 딥 링크나 알림에 사용하지 않는다.
 
-서버 번호를 나중에 연결하는 방향만 정했다. 구체적인 연결·중복·재시도 절차와 YouTube Music 계약 확장은 후속 설계와 검증이 필요하다. 첫 실험은 기기 내부 저장·복구까지만 검증한다.
+첫 실험에서는 서버 번호를 나중에 연결하는 방향만 정했다. 후속 연결·중복·재시도 절차와 YouTube Music 서버 접수 범위는 [ADR 0006](../../decisions/0006-local-receipt-server-link.md)과 [접수 연결 계약](../../contracts/receipt-link.md)으로 설계했다. [연결 실험 계획](ios-receipt-link.md)의 구현·실행과 곡 확인 검증은 남아 있다. 첫 실험은 기기 내부 저장·복구까지만 검증한다.
 
 ## 절차
 
