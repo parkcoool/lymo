@@ -16,6 +16,12 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>LymoServerHost</key>
+	<string>$(LYMO_SERVER_HOST)</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Mac에서 실행한 실험 서버에 공유 기록을 연결합니다.</string>
+	<key>NSAppTransportSecurity</key>
+	<dict><key>NSAllowsLocalNetworking</key><true/></dict>
 	<key>LymoAppGroup</key>
 	<string>$(LYMO_APP_GROUP)</string>
 	<key>CFBundleDisplayName</key>

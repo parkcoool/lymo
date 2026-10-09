@@ -6,7 +6,7 @@ public struct SharedResource: Codable, Equatable, Sendable {
     public let resourceID: String
 
     var isValidExperimentResource: Bool {
-        provider == "youtubeMusicExperiment" &&
+        provider == "youtube_music" &&
         resourceID.range(of: "^[A-Za-z0-9_-]{11}$", options: .regularExpression) != nil
     }
 
@@ -23,6 +23,7 @@ public enum ReceiptFailure: Error, LocalizedError {
     case ambiguousInput
     case sharedContainerUnavailable
     case unreadableStore
+    case invalidResponse
     case storageFailed
 
     public var errorDescription: String? {
@@ -33,6 +34,7 @@ public enum ReceiptFailure: Error, LocalizedError {
         case .ambiguousInput: "곡 링크가 여러 개예요. 한 곡만 공유해 주세요."
         case .sharedContainerUnavailable: "공유 저장 공간을 열 수 없어요. 앱의 서명 설정을 확인해 주세요."
         case .unreadableStore: "저장 기록을 읽을 수 없어요. 기존 기록을 덮어쓰지 않았습니다."
+        case .invalidResponse: "서버 응답을 연결하지 못했어요. 기기 기록은 유지됩니다."
         case .storageFailed: "저장하지 못했어요. 공유 화면에서 다시 시도해 주세요."
         }
     }
@@ -89,7 +91,7 @@ public enum SharedInput {
                       resourceID.range(of: "^[A-Za-z0-9_-]{11}$", options: .regularExpression) != nil else {
                     throw ReceiptFailure.unsupportedInput
                 }
-                resources.append(SharedResource(provider: "youtubeMusicExperiment", resourceID: resourceID))
+                resources.append(SharedResource(provider: "youtube_music", resourceID: resourceID))
             }
         }
         guard let first = resources.first else { throw ReceiptFailure.unsupportedInput }

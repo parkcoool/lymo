@@ -43,7 +43,7 @@ final class ReceiptCoreTests: XCTestCase {
         XCTAssertTrue(duplicate.isDuplicate)
         XCTAssertEqual(duplicate.receipt.id, initial.receipt.id)
         XCTAssertEqual(try restored.all().count, 1)
-        let contents = try String(contentsOf: directory.appendingPathComponent("receipts-v1.json"), encoding: .utf8)
+        let contents = try String(contentsOf: directory.appendingPathComponent("receipts-v2.json"), encoding: .utf8)
         XCTAssertFalse(contents.contains("https://"))
     }
 

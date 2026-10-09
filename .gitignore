@@ -4,3 +4,7 @@ DerivedData/
 xcuserdata/
 *.xcuserstate
 experiments/ios-share-import/Config/Signing.local.xcconfig
+node_modules/
+*-debug.log
+.emulator-data/
+experiments/ios-share-import/Config/Server.local.xcconfig

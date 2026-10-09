@@ -17,7 +17,7 @@ files = {}
 (shared + Dir[File.join(root, 'App/*.swift')] + Dir[File.join(root, 'ShareExtension/*.swift')]).uniq.each do |file|
   files[file] = project.main_group.new_file(file.delete_prefix(root + '/'))
 end
-app.add_file_references((shared + [File.join(root, 'App/LymoReceiptApp.swift')]).map { |f| files.fetch(f) })
+app.add_file_references((shared + Dir[File.join(root, 'App/*.swift')]).uniq.map { |f| files.fetch(f) })
 extension.add_file_references((shared + Dir[File.join(root, 'ShareExtension/*.swift')]).map { |f| files.fetch(f) })
 config_ref = project.main_group.new_file('Config/Base.xcconfig')
 [app, extension].each do |target|
@@ -31,7 +31,7 @@ config_ref = project.main_group.new_file('Config/Base.xcconfig')
       'CODE_SIGN_ENTITLEMENTS' => 'Config/AppGroup.entitlements',
       'INFOPLIST_FILE' => target == app ? 'App/Info.plist' : 'ShareExtension/Info.plist',
       'PRODUCT_BUNDLE_IDENTIFIER' => target == app ? '$(LYMO_BUNDLE_PREFIX)' : '$(LYMO_BUNDLE_PREFIX).share',
-      'CURRENT_PROJECT_VERSION' => '2',
+      'CURRENT_PROJECT_VERSION' => '3',
       'MARKETING_VERSION' => '0.1.0',
       'APPLICATION_EXTENSION_API_ONLY' => 'YES',
       'SWIFT_STRICT_CONCURRENCY' => 'complete'
