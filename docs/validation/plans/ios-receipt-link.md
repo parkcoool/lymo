@@ -44,3 +44,5 @@ YouTube Music의 정확한 곡 확인과 데이터 이용 조건, Spotify·Apple
 Mac에서 실행한 결과와 실제 기기 미검증 항목은 [로컬 결과 기록](../results/2026-10-09-ios-receipt-link-local.md)에 정리했다.
 
 [첫 실제 기기 결과](../results/2026-10-09-ios-receipt-link-device.md)는 개인용 핫스팟에서 접수·앱 재실행·재공유를 확인했다. 나머지 실제 기기 통과 조건은 남아 있다.
+
+[실패·복구 후속 결과](../results/2026-10-09-ios-receipt-failure.md)는 실제 기기의 재시도 상한·재실행 보존·수동 복구·응답 유실을 확인했다. 전송 중 SIGKILL은 제어 증거가 없으므로 아직 통과로 기록하지 않는다.

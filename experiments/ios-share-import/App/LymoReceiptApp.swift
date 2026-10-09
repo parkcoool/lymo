@@ -16,6 +16,7 @@ final class ReceiptListModel: ObservableObject {
     @Published var serverStatuses: [UUID: String] = [:]
     @Published var isRunning = false
     @Published var deletionPending = false
+    @Published var verificationAvailable = true
     private var server: LocalServer?
 
     func reload() {
@@ -23,16 +24,23 @@ final class ReceiptListModel: ObservableObject {
             let journal = try SharedContainer.store().snapshot()
             receipts = try SharedContainer.store().all()
             submissions = journal.submissions; records = journal.records; deletionPending = journal.deletionPending
+            do { try SharedContainer.writeVerification(journal); verificationAvailable = true }
+            catch { verificationAvailable = false }
             message = nil
         } catch { receipts = []; message = error.localizedDescription }
     }
 
-    func sync() async {
+    func sync(allowAuthenticationRecovery: Bool = false) async {
         guard !isRunning, !Task.isCancelled else { return }
         message = nil
         isRunning = true; defer { isRunning = false; let savedMessage = message; reload(); message = savedMessage }
         do {
             let store = try SharedContainer.store()
+            let waitingJournal = try store.snapshot()
+            if waitingJournal.requiresAuthenticationRecovery && !allowAuthenticationRecovery {
+                message = "서버 인증을 복구해야 해요. 서버 연결 다시 확인을 눌러 주세요."
+                return
+            }
             if server == nil { server = try LocalServer() }
             guard let server else { return }
             try await server.authenticate()
@@ -50,10 +58,12 @@ final class ReceiptListModel: ObservableObject {
             for submission in try store.snapshot().submissions {
                 guard !Task.isCancelled else { return }
                 guard let request = try store.begin(submission.id, owner: server.owner, now: Date()) else { continue }
+                reload()
                 do {
                     let response = try await server.submit(request)
                     guard !Task.isCancelled else { return }
                     try store.complete(response, owner: server.owner)
+                    reload()
                 } catch {
                     guard !Task.isCancelled else { return }
                     let failure = error as? ServerFailure ?? ServerFailure(code: "invalid_response")
@@ -139,8 +149,9 @@ struct ReceiptListView: View {
                     Button("기록 다시 불러오기") { model.reload() }
                 }
                 Section("서버 연결") {
+                    if !model.verificationAvailable { Text("검증 요약을 저장하지 못했어요.") }
                     Text(model.deletionPending ? "삭제를 마무리하는 중이에요. 새 공유는 잠시 중단됩니다." : "앱이 열린 동안 접수 요청을 보냅니다.")
-                    Button("서버 연결 다시 확인") { Task { await model.sync() } }.disabled(model.isRunning)
+                    Button("서버 연결 다시 확인") { Task { await model.sync(allowAuthenticationRecovery: true) } }.disabled(model.isRunning)
                     Button("실험 공유 기록 삭제", role: .destructive) { showsDeleteConfirmation = true }.disabled(model.isRunning)
                 }
                 Section("기기에 접수한 곡") {
@@ -157,8 +168,9 @@ struct ReceiptListView: View {
                                 Text("서버 접수 번호: \(importId)").font(.caption).textSelection(.enabled)
                                 Text(model.serverStatuses[receipt.id] ?? "서버 접수됨 · 곡 상태 확인 필요")
                             }
-                            ForEach(model.submissions.filter { $0.localReceiptId == receipt.id }) { submission in
+                            ForEach(model.submissions.filter { $0.localReceiptId == receipt.id }.reversed()) { submission in
                                 Text(stateLabel(submission.state)).font(.caption)
+                                Text("자동 재시도: \(submission.retryCount)/3").font(.caption)
                                 if submission.state == .action_required {
                                     Text(errorLabel(submission.errorCode)).font(.caption)
                                     if ["network_timeout", "service_unavailable", "rate_limited", "retry_exhausted"].contains(submission.errorCode ?? "") {

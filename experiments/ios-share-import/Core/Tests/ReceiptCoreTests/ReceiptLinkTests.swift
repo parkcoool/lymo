@@ -103,6 +103,23 @@ final class ReceiptLinkTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: file), corrupt)
     }
 
+    func testAuthenticationFailureWaitsAcrossRestartWithoutChangingRequest() throws {
+        let folder = directory(); defer { try? FileManager.default.removeItem(at: folder) }
+        let store = ReceiptStore(directory: folder); let receipt = try store.save(resource).receipt
+        let id = try XCTUnwrap(store.snapshot().submissions.first?.id)
+        _ = try store.begin(id, owner: "fixture-owner", now: now)
+        try store.fail(id, owner: "fixture-owner", code: "unauthenticated", now: now)
+        let restarted = ReceiptStore(directory: folder)
+        XCTAssertTrue(try restarted.snapshot().requiresAuthenticationRecovery)
+        XCTAssertEqual(try restarted.snapshot().submissions[0].state, .pending)
+        XCTAssertEqual(try restarted.snapshot().submissions[0].retryCount, 0)
+        XCTAssertEqual(try restarted.snapshot().submissions[0].id, id)
+        _ = try restarted.begin(id, owner: "fixture-owner", now: now)
+        try restarted.complete(ReceiptResponse(contractVersion: 2, localReceiptId: receipt.id, submissionId: id,
+            importId: "01ARZ3NDEKTSV4RRFFQ69G5FAV"), owner: "fixture-owner")
+        XCTAssertFalse(try restarted.snapshot().requiresAuthenticationRecovery)
+    }
+
     func testMismatchedSuccessCannotOverwriteExistingReceipt() throws {
         let folder = directory(); defer { try? FileManager.default.removeItem(at: folder) }
         let store = ReceiptStore(directory: folder); let saved = try store.save(resource)

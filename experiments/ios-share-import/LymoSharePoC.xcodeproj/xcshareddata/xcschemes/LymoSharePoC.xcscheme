@@ -14,7 +14,7 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "442D46E9AC82672B605365B3"
+               BlueprintIdentifier = "5FBF11D4550F0246BE45890D"
                BuildableName = "LymoSharePoC.app"
                BlueprintName = "LymoSharePoC"
                ReferencedContainer = "container:LymoSharePoC.xcodeproj">
@@ -30,7 +30,7 @@
       <MacroExpansion>
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "442D46E9AC82672B605365B3"
+            BlueprintIdentifier = "5FBF11D4550F0246BE45890D"
             BuildableName = "LymoSharePoC.app"
             BlueprintName = "LymoSharePoC"
             ReferencedContainer = "container:LymoSharePoC.xcodeproj">
@@ -53,7 +53,7 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "442D46E9AC82672B605365B3"
+            BlueprintIdentifier = "5FBF11D4550F0246BE45890D"
             BuildableName = "LymoSharePoC.app"
             BlueprintName = "LymoSharePoC"
             ReferencedContainer = "container:LymoSharePoC.xcodeproj">
@@ -70,7 +70,7 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "442D46E9AC82672B605365B3"
+            BlueprintIdentifier = "5FBF11D4550F0246BE45890D"
             BuildableName = "LymoSharePoC.app"
             BlueprintName = "LymoSharePoC"
             ReferencedContainer = "container:LymoSharePoC.xcodeproj">

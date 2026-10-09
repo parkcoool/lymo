@@ -9,3 +9,5 @@ node_modules/
 .emulator-data/
 experiments/ios-share-import/Config/Server.local.xcconfig
 experiments/receipt-link-server/.device-settings.json
+experiments/receipt-link-server/.device-faults.json*
+__pycache__/

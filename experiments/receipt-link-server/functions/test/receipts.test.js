@@ -1,17 +1,19 @@
 'use strict';
-const {test} = require('node:test');
+const {test, after} = require('node:test');
 const assert = require('node:assert/strict');
 const {randomUUID} = require('node:crypto');
 const {initializeApp} = require('firebase-admin/app');
 const {getFirestore} = require('firebase-admin/firestore');
 initializeApp({projectId: 'demo-lymo-receipt'});
 const db = getFirestore();
+const createdUsers = [];
+after(async () => { for (const uid of createdUsers) await db.recursiveDelete(db.collection('owners').doc(uid)); });
 const base = 'http://127.0.0.1:5001/demo-lymo-receipt/us-central1/receipts';
 async function identity() {
   const response = await fetch('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo-key', {
     method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({returnSecureToken: true})});
   assert.equal(response.status, 200);
-  return response.json();
+  const result = await response.json(); createdUsers.push(result.localId); return result;
 }
 function input() { return {contractVersion: 2, localReceiptId: randomUUID(), submissionId: randomUUID(), provider: 'youtube_music', providerResourceId: 'AbCdEf12345'}; }
 async function call(token, path, method = 'GET', body) {
