@@ -1,0 +1,16 @@
+{
+  "name": "lymo-receipt-link-experiment",
+  "private": true,
+  "scripts": {
+    "test": "firebase emulators:exec --project demo-lymo-receipt --only auth,firestore,functions 'node --test functions/test/*.test.js'",
+    "start": "firebase emulators:start --project demo-lymo-receipt --only auth,firestore,functions --import .emulator-data --export-on-exit .emulator-data",
+    "test:swift": "firebase emulators:exec --project demo-lymo-receipt --only auth,firestore,functions \"sh scripts/swift-smoke.sh\""
+  },
+  "devDependencies": {
+    "firebase-tools": "^15.0.0",
+    "node": "22.23.3"
+  },
+  "allowScripts": {
+    "node": true
+  }
+}

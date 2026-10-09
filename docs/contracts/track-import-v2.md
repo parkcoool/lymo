@@ -2,7 +2,7 @@
 
 - 버전: 2
 - 기준일: 2026-10-04
-- 상태: 설계 확정, 구현·배포 미실행
+- 상태: 설계 확정. YouTube Music 로컬 접수 실험 구현·Mac 검사 완료. 제품 구현과 클라우드 배포 미실행.
 - 관련 결정: [ADR 0006](../decisions/0006-local-receipt-server-link.md)
 
 v2는 서버 접수와 곡 확인을 분리한다. 이 문서에서 바꾸지 않은 TrackImport 필드, CanonicalTrack 필드, ISRC 매칭, 보존 정책과 오류 코드는 [v1](track-import.md)을 따른다. 가사·번역·해석은 AnalysisJob의 별도 책임이다.
@@ -53,10 +53,10 @@ YouTube Music은 현재 `awaiting_resolution`까지만 허용한다. 이 상태�
 - v2 수신 경계는 `contractVersion = 2`를 명시한 요청만 받는다. 미지원 버전은 서버 기록을 만들기 전에 거부한다. URL 경로, 인증 SDK와 배포 방식은 후속 구현에서 정한다.
 - 기존 v1 TrackImport를 변환할 때 importId, 소유자, 기존 상태와 읽던 위치를 유지한다. 새 상태로 일괄 초기화하지 않는다.
 - v1 클라이언트에 v2 전용 기록을 반환하지 않는다. 버전별 조회 경계를 실제 API 구현에서 검증한다.
-- 현재 V2 서버 구현과 배포 데이터는 없다. 이번 변경은 서비스 마이그레이션을 수행한 결과가 아니다.
+- 제품 V2 서버와 배포 데이터는 없다. YouTube Music 로컬 접수 실험은 별도로 구현했다. 서비스 마이그레이션을 수행한 결과가 아니다.
 
 ## 예제와 미검증
 
 [접수 연결 픽스처](fixtures/receipt-link-v1.json)는 가상의 식별자와 예상 결과다. 실제 제공업체 응답이나 실행 증거가 아니다. 기존 v1의 곡 확인 픽스처 네 경우도 후속 계약 테스트에서 유지한다.
 
-Spotify·Apple Music의 입력 직렬화와 API 응답, YouTube Music의 정확한 곡 확인, 제공업체별 데이터 이용 조건, 서버 수신과 기기 연결은 아직 미검증이다.
+Spotify·Apple Music의 입력 직렬화와 API 응답, YouTube Music의 정확한 곡 확인, 제공업체별 데이터 이용 조건, 클라우드 서버 수신과 실제 iPhone 연결은 아직 미검증이다. 로컬 접수 결과는 [실행 기록](../validation/results/2026-10-09-ios-receipt-link-local.md)을 따른다.
