@@ -72,10 +72,10 @@ xcodebuild -project experiments/ios-share-import/LymoSharePoC.xcodeproj -scheme 
 
 [로컬 서버 안내](../receipt-link-server/README.md)에 따라 Mac에서 에뮬레이터를 실행한다. 기본 앱 주소는 `localhost`다. Mac Swift 전송 검사와 시뮬레이터용 설정이다. 실제 iPhone에서 localhost는 iPhone 자신이므로 연결되지 않는다.
 
-실제 iPhone 검증 전에는 Mac과 기기를 같은 신뢰할 수 있는 네트워크에 두고 로컬 서버의 수신 주소를 바꿔야 한다. `Config/Server.local.xcconfig`의 `LYMO_SERVER_HOST`에는 Mac의 `.local` 호스트를 넣는다. 이 설정 파일은 커밋하지 않는다. 이번 작업에서는 LAN 공개와 기기 설치를 하지 않았다. 제품 HTTPS 연결 설정은 아니다.
+실제 iPhone은 [서버 안내](../receipt-link-server/README.md)의 `prepare:device`와 `start:device`를 사용한다. 준비 명령이 Mac의 `.local` 호스트와 기기 연결 키를 `Config/Server.local.xcconfig`에 기록한다. 이 파일은 커밋하지 않는다. Firebase 관리 기능은 루프백에 남기고 필요한 경로만 별도 창구에서 전달한다. 제품 HTTPS 연결 설정은 아니다.
 
 기존 `receipts-v1.json`을 보존하고 원자적으로 `receipts-v2.json`을 만든다. 재실행에서 기존 UUID와 새 요청 번호를 유지한다. 앱과 확장을 같은 빌드로 함께 설치한다. 이전 확장만 따로 사용하는 환경은 지원하지 않는다. 손상 파일은 덮어쓰거나 빈 기록으로 바꾸지 않는다.
 
 연결 실패에서 기록은 남는다. 일시 오류는 최초 전송 뒤 2초·4초·8초 간격으로 최대 3회 자동 재시도한다. 서버의 더 긴 대기 시간은 우선한다. 상한 뒤 수동 재시도도 같은 요청 번호를 쓴다. 앱이 열린 동안만 전송한다. 알 수 없는 오류와 잘못된 성공 응답은 자동 재시도하지 않는다.
 
-Mac 검사 결과는 [2026-10-09 기록](../../docs/validation/results/2026-10-09-ios-receipt-link-local.md)을 따른다. 실제 iPhone 공유·강제 종료·오프라인 전환은 후속 검증이다.
+Mac 검사 결과는 [2026-10-09 기록](../../docs/validation/results/2026-10-09-ios-receipt-link-local.md)을 따른다. [실제 iPhone 결과](../../docs/validation/results/2026-10-09-ios-receipt-link-device.md)는 첫 접수·재실행·재공유를 확인했다. 전송 중 강제 종료와 오프라인 전환은 후속 검증이다.

@@ -8,3 +8,4 @@ node_modules/
 *-debug.log
 .emulator-data/
 experiments/ios-share-import/Config/Server.local.xcconfig
+experiments/receipt-link-server/.device-settings.json

@@ -16,6 +16,10 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>LymoDeviceGateway</key>
+	<string>$(LYMO_DEVICE_GATEWAY)</string>
+	<key>LymoDeviceKey</key>
+	<string>$(LYMO_DEVICE_KEY)</string>
 	<key>LymoServerHost</key>
 	<string>$(LYMO_SERVER_HOST)</string>
 	<key>NSLocalNetworkUsageDescription</key>

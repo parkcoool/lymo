@@ -43,3 +43,7 @@
 - [Functions 실행 환경](https://firebase.google.com/docs/functions/manage-functions): Node 22 실행 환경을 지원한다.
 
 공식 문서 확인일은 2026-10-09다. 로컬 에뮬레이터는 제품 환경의 보안·확장성·비용을 증명하지 않는다.
+
+## 실제 기기 연결 준비
+
+2026-10-09 후속 구현은 기기에 필요한 경로만 별도 창구로 전달한다. Firebase 에뮬레이터 관리 API는 루프백에 남긴다. 기기 연결 키는 로컬 설정으로 생성하고 Git에 넣지 않는다. 신뢰할 수 있는 로컬 실험망에서만 사용하며 제품 인증이나 HTTPS 정책으로 확정하지 않는다. 첫 기기 결과는 [실행 기록](../validation/results/2026-10-09-ios-receipt-link-device.md)을 따른다.

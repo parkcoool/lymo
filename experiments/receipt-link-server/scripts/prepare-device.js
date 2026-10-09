@@ -1,0 +1,23 @@
+'use strict';
+const {networkInterfaces} = require('node:os');
+const {execFileSync} = require('node:child_process');
+const {randomBytes} = require('node:crypto');
+const {existsSync, readFileSync, writeFileSync, chmodSync} = require('node:fs');
+const {join} = require('node:path');
+const root = join(__dirname, '..');
+const privateAddress = address => /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(address);
+const addresses = Object.entries(networkInterfaces()).filter(([name]) => /^en\d+$/.test(name))
+  .flatMap(([, entries]) => entries).filter(x => x.family === 'IPv4' && !x.internal && privateAddress(x.address));
+if (addresses.length !== 1) throw new Error('사용할 로컬 네트워크를 하나로 맞춘 뒤 다시 실행해 주세요.');
+const hostname = execFileSync('/usr/sbin/scutil', ['--get', 'LocalHostName'], {encoding: 'utf8'}).trim();
+if (!/^[A-Za-z0-9-]+$/.test(hostname)) throw new Error('Mac의 로컬 호스트 이름을 확인해 주세요.');
+const file = join(root, '.device-settings.json');
+const previous = existsSync(file) ? JSON.parse(readFileSync(file)) : null;
+const secret = previous?.secret ?? randomBytes(32).toString('hex');
+if (!/^[a-f0-9]{64}$/.test(secret)) throw new Error('기존 기기 설정이 손상됐습니다.');
+writeFileSync(file, JSON.stringify({address: addresses[0].address, hostname: hostname + '.local', secret}), {mode: 0o600});
+chmodSync(file, 0o600);
+const config = join(root, '../ios-share-import/Config/Server.local.xcconfig');
+writeFileSync(config, `LYMO_SERVER_HOST = ${hostname}.local\nLYMO_DEVICE_GATEWAY = YES\nLYMO_DEVICE_KEY = ${secret}\n`, {mode: 0o600});
+chmodSync(config, 0o600);
+console.log('기기용 로컬 설정 준비 완료 · 주소와 연결 키는 출력하지 않았습니다.');

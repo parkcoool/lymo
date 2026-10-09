@@ -65,7 +65,7 @@
 
 기본 경로: `음악 앱 → 개별 곡 공유 → Lymo Share Extension → Lymo에서 읽기`
 
-- Share Extension은 입력 검증·정규화와 App Group 저장까지만 수행할 것. 서버 importId 발급 전 기기 접수 기록은 [`ADR 0005`](decisions/0005-ios-share-poc-local-receipt.md)에 따라 임시 번호로 구분하고, 서버 번호 연결은 [접수 연결 계약](contracts/receipt-link.md)을 따를 것. 연결 실험 구현과 Mac 로컬 검사는 완료했으며 실제 iPhone·클라우드 검증은 남아 있음.
+- Share Extension은 입력 검증·정규화와 App Group 저장까지만 수행할 것. 서버 importId 발급 전 기기 접수 기록은 [`ADR 0005`](decisions/0005-ios-share-poc-local-receipt.md)에 따라 임시 번호로 구분하고, 서버 번호 연결은 [접수 연결 계약](contracts/receipt-link.md)을 따를 것. 연결 실험 구현과 Mac 로컬 검사는 완료했으며 실제 iPhone의 첫 접수·재실행·재공유는 통과했으며 오프라인·오류 주입과 클라우드 검증은 남아 있음.
 - 화면 이동은 컨테이너 앱에서 수행할 것.
 - 컨테이너 앱 자동 실행을 가정하지 말고, 알림 없이도 최근 가져오기를 복구할 것.
 - 화면/오디오 캡처와 Shazam 방식 인식은 승인 및 실제 기기 검증을 거친 실험으로만 다룰 것.
@@ -111,7 +111,7 @@
 
 1. V2 사용자 제품 명세: 초안을 [`product/V2_USER_SPEC.md`](product/V2_USER_SPEC.md)와 저해상도 Figma 와이어프레임으로 확정함. 읽기 화면의 스트리밍 실패 표시와 재시도 규칙은 고해상도 와이어프레임과 실제 디자인 단계에서 정하기로 미룸.
 2. 곡 가져오기 입력과 계약 v1: [`ADR 0004`](decisions/0004-track-import-contract-v1.md)와 [`계약: 곡 가져오기`](contracts/track-import.md)로 `TrackImport`, `CanonicalTrack`, `importId`, 상태, 오류, 중복, 보존, 재시도와 공통 픽스처 방향을 확정함. Spotify·Apple Music 실제 API 응답의 ISRC 형식·누락 빈도 확인은 남은 항목임.
-3. iOS 공유 가져오기 PoC: [`실험 계획`](validation/plans/ios-share-import.md)에 따라 YouTube Music으로 공유 입력 수신, 기기 임시 번호 기반 App Group 저장과 앱 재실행 후 복구부터 검증할 것. 최소 실험 앱의 구현, 자동 검사 7개, Personal Team 서명 빌드와 실제 기기 설치를 완료함. 실제 입력 저장, 앱 종료 후 복구, 오프라인 저장·복구, 중복 방지와 실패 안내의 다섯 조건을 확인했으며 [`실행 기록`](validation/results/2026-10-04-ios-share-import.md)에 기록함. [ADR 0006](decisions/0006-local-receipt-server-link.md)과 [접수 연결 계약](contracts/receipt-link.md)으로 서버 접수·중복·재시도 설계를 확정함. [ADR 0007](decisions/0007-receipt-link-local-firebase-experiment.md)에 따라 Firebase 로컬 서버와 기기 요청 큐를 구현함. [로컬 결과](validation/results/2026-10-09-ios-receipt-link-local.md)는 Swift 검사 15개, 서버 통합 검사 5개, 실제 Swift 전송 코드의 Mac 연결과 iOS 서명 없는 빌드 통과를 기록함. 실제 iPhone의 서버 연결, 클라우드 접수, 곡 정보·가사 일치와 Spotify·Apple Music 검증은 후속으로 남음. 첫 실험 통과만으로 iOS PoC 전체 완료나 Android 착수를 판단하지 않을 것.
+3. iOS 공유 가져오기 PoC: [`실험 계획`](validation/plans/ios-share-import.md)에 따라 YouTube Music으로 공유 입력 수신, 기기 임시 번호 기반 App Group 저장과 앱 재실행 후 복구부터 검증할 것. 최소 실험 앱의 구현, 자동 검사 7개, Personal Team 서명 빌드와 실제 기기 설치를 완료함. 실제 입력 저장, 앱 종료 후 복구, 오프라인 저장·복구, 중복 방지와 실패 안내의 다섯 조건을 확인했으며 [`실행 기록`](validation/results/2026-10-04-ios-share-import.md)에 기록함. [ADR 0006](decisions/0006-local-receipt-server-link.md)과 [접수 연결 계약](contracts/receipt-link.md)으로 서버 접수·중복·재시도 설계를 확정함. [ADR 0007](decisions/0007-receipt-link-local-firebase-experiment.md)에 따라 Firebase 로컬 서버와 기기 요청 큐를 구현함. [로컬 결과](validation/results/2026-10-09-ios-receipt-link-local.md)는 Swift 검사 15개, 서버 통합 검사 5개, 실제 Swift 전송 코드의 Mac 연결과 iOS 서명 없는 빌드 통과를 기록함. [첫 실제 기기 연결](validation/results/2026-10-09-ios-receipt-link-device.md)은 iPhone 17에서 접수·앱 재실행·같은 곡 재공유를 통과함. 실제 오프라인·응답 유실·전송 중 종료·삭제 경쟁, 클라우드 접수, 곡 정보·가사 일치와 Spotify·Apple Music 검증은 후속으로 남음. 첫 실험 통과만으로 iOS PoC 전체 완료나 Android 착수를 판단하지 않을 것.
 4. Android 공유 가져오기 PoC: iOS 결과와 필요한 방향 재검토를 반영한 뒤 동일한 제품 경험을 실제 기기에서 검증할 것.
 5. 콘텐츠 권리와 신뢰 모델: 가사·번역·메타데이터의 이용 조건, 제공업체 후보, 출처·신뢰 수준과 저장·표시 범위를 결정할 것.
 6. 모듈 경계와 데이터 소유권: PoC와 콘텐츠 결정을 근거로 Android, iOS, 서버와 공통 계약의 책임을 ADR로 결정할 것.
@@ -131,3 +131,5 @@ iOS 공유 가져오기 PoC가 플랫폼 제약으로 통과하지 못하면 And
 - 2026-10-04: 서버 접수와 곡 확인을 분리하는 설계, 곡 가져오기 v2와 기기 접수 연결 계약을 확정했다. 서버 구현과 실제 연결 검증은 미실행이다.
 
 - 2026-10-09: Firebase 로컬 서버 연결 실험을 선택하고 구현했다. Mac 검사와 iOS 빌드를 통과했다. 실제 iPhone 연결과 클라우드 검증, 제품의 완전 삭제 정책은 남아 있다.
+
+- 2026-10-09: PR #29를 Squash Merge한 뒤 실제 iPhone에 빌드 4를 설치했다. 개인용 핫스팟에서 첫 서버 접수·재실행 복구·재공유 중복 방지를 확인했다. 전체 서버 연결 실험은 미완료다.

@@ -14,6 +14,7 @@ private struct EmulatorIdentity: Codable {
 @MainActor
 final class LocalServer {
     private let host: String
+    private let deviceKey: String?
     private let session: URLSession
     private let service = "com.parkcoool.lymo.sharepoc.emulator-auth"
     private var identity: EmulatorIdentity?
@@ -22,6 +23,11 @@ final class LocalServer {
     private var tokenValidUntil = Date.distantPast
 
     init() throws {
+        if Bundle.main.object(forInfoDictionaryKey: "LymoDeviceGateway") as? String == "YES" {
+            guard let key = Bundle.main.object(forInfoDictionaryKey: "LymoDeviceKey") as? String,
+                  key.range(of: "^[a-f0-9]{64}$", options: .regularExpression) != nil else { throw ServerFailure(code: "configuration_required") }
+            deviceKey = key
+        } else { deviceKey = nil }
         host = Bundle.main.object(forInfoDictionaryKey: "LymoServerHost") as? String ?? "localhost"
         guard host == "localhost" || host == "127.0.0.1" ||
                 (host.hasSuffix(".local") && host.range(of: "^[A-Za-z0-9-]+\\.local$", options: .regularExpression) != nil) else {
@@ -80,9 +86,10 @@ final class LocalServer {
     }
 
     private func request(port: Int, path: String, method: String, body: Data? = nil, authenticated: Bool = false) async throws -> Data {
-        guard let url = URL(string: "http://\(host):\(port)\(path)") else { throw ServerFailure(code: "configuration_required") }
+        guard let url = URL(string: "http://\(host):\(deviceKey == nil ? port : 5443)\(path)") else { throw ServerFailure(code: "configuration_required") }
         var request = URLRequest(url: url); request.httpMethod = method; request.httpBody = body
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if let deviceKey { request.setValue(deviceKey, forHTTPHeaderField: "X-Lymo-Device-Key") }
         if authenticated { request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
         do {
             let (data, response) = try await session.data(for: request)

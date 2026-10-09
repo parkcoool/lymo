@@ -1,6 +1,6 @@
 # iOS 기기 기록의 서버 연결 실험 계획
 
-- 상태: 로컬 실험 구현·Mac 검사 완료. 실제 iPhone·클라우드 연결 검증 미완료.
+- 상태: 로컬 실험 구현·Mac 검사 완료. 실제 iPhone의 첫 접수·재실행·재공유 통과. 오프라인·오류 주입·클라우드 연결 검증 미완료.
 - 기준일: 2026-10-09
 - 관련 결정: [ADR 0006](../../decisions/0006-local-receipt-server-link.md)
 - 계약: [접수 연결](../../contracts/receipt-link.md), [곡 가져오기 v2](../../contracts/track-import-v2.md)
@@ -42,3 +42,5 @@
 YouTube Music의 정확한 곡 확인과 데이터 이용 조건, Spotify·Apple Music의 실제 공유는 별도 검증이다. 이 실험 통과만으로 Task 03 전체 완료나 Android 착수를 판단하지 않는다.
 
 Mac에서 실행한 결과와 실제 기기 미검증 항목은 [로컬 결과 기록](../results/2026-10-09-ios-receipt-link-local.md)에 정리했다.
+
+[첫 실제 기기 결과](../results/2026-10-09-ios-receipt-link-device.md)는 개인용 핫스팟에서 접수·앱 재실행·재공유를 확인했다. 나머지 실제 기기 통과 조건은 남아 있다.

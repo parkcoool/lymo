@@ -4,7 +4,10 @@
   "scripts": {
     "test": "firebase emulators:exec --project demo-lymo-receipt --only auth,firestore,functions 'node --test functions/test/*.test.js'",
     "start": "firebase emulators:start --project demo-lymo-receipt --only auth,firestore,functions --import .emulator-data --export-on-exit .emulator-data",
-    "test:swift": "firebase emulators:exec --project demo-lymo-receipt --only auth,firestore,functions \"sh scripts/swift-smoke.sh\""
+    "test:swift": "firebase emulators:exec --project demo-lymo-receipt --only auth,firestore,functions \"sh scripts/swift-smoke.sh\"",
+    "prepare:device": "node scripts/prepare-device.js",
+    "start:device": "firebase emulators:exec --project demo-lymo-receipt --only auth,firestore,functions --import .emulator-data --export-on-exit .emulator-data \"node scripts/device-gateway.js\"",
+    "test:gateway": "node --test scripts/device-gateway.test.js"
   },
   "devDependencies": {
     "firebase-tools": "^15.0.0",

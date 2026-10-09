@@ -5,4 +5,6 @@ LYMO_APP_GROUP = group.$(LYMO_BUNDLE_PREFIX)
 #include? "Signing.local.xcconfig"
 
 LYMO_SERVER_HOST = localhost
+LYMO_DEVICE_GATEWAY = NO
+LYMO_DEVICE_KEY =
 #include? "Server.local.xcconfig"
