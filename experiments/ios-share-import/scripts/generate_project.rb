@@ -31,7 +31,7 @@ config_ref = project.main_group.new_file('Config/Base.xcconfig')
       'CODE_SIGN_ENTITLEMENTS' => 'Config/AppGroup.entitlements',
       'INFOPLIST_FILE' => target == app ? 'App/Info.plist' : 'ShareExtension/Info.plist',
       'PRODUCT_BUNDLE_IDENTIFIER' => target == app ? '$(LYMO_BUNDLE_PREFIX)' : '$(LYMO_BUNDLE_PREFIX).share',
-      'CURRENT_PROJECT_VERSION' => '3',
+      'CURRENT_PROJECT_VERSION' => '4',
       'MARKETING_VERSION' => '0.1.0',
       'APPLICATION_EXTENSION_API_ONLY' => 'YES',
       'SWIFT_STRICT_CONCURRENCY' => 'complete'
