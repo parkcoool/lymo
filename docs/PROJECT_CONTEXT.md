@@ -1,7 +1,7 @@
 # Lymo 프로젝트 현황
 
 - 상태: V2 초기 설계 및 선행 검증 준비
-- 기준일: 2026-10-09
+- 기준일: 2026-10-18
 - 범위: 변경 가능한 기술 방향, 지원 범위, 검증 상태
 
 이 문서는 현재 방향을 기록하며 제품 불변 조건이 아님. 구현 전에 코드, ADR, 공식 문서, 제공업체 정책과 일치하는지 확인할 것. 제품의 장기 정의는 [`../AGENTS.md`](../AGENTS.md)를 따를 것.
@@ -65,7 +65,7 @@
 
 기본 경로: `음악 앱 → 개별 곡 공유 → Lymo Share Extension → Lymo에서 읽기`
 
-- Share Extension은 입력 검증·정규화와 App Group 저장까지만 수행할 것. 서버 importId 발급 전 기기 접수 기록은 [`ADR 0005`](decisions/0005-ios-share-poc-local-receipt.md)에 따라 임시 번호로 구분하고, 서버 번호 연결은 [접수 연결 계약](contracts/receipt-link.md)을 따를 것. 연결 실험 구현과 Mac 로컬 검사는 완료했으며 실제 iPhone의 첫 접수·재실행·재공유는 통과했으며 오프라인·오류 주입과 클라우드 검증은 남아 있음.
+- Share Extension은 입력 검증·정규화와 App Group 저장까지만 수행할 것. 서버 importId 발급 전 기기 접수 기록은 [`ADR 0005`](decisions/0005-ios-share-poc-local-receipt.md)에 따라 임시 번호로 구분하고, 서버 번호 연결은 [접수 연결 계약](contracts/receipt-link.md)을 따를 것. 실제 iPhone의 접수·재실행·재공유와 [실패·복구 후속 검증](validation/results/2026-10-09-ios-receipt-failure.md)을 통과했다. 실제 오프라인·전송 중 강제 종료·일부 오류 표시와 클라우드 검증은 남아 있다. [Mac 복구 자동 검사](validation/results/2026-10-18-ios-receipt-recovery-mac.md)는 실제 기기 검증과 구분한다.
 - 화면 이동은 컨테이너 앱에서 수행할 것.
 - 컨테이너 앱 자동 실행을 가정하지 말고, 알림 없이도 최근 가져오기를 복구할 것.
 - 화면/오디오 캡처와 Shazam 방식 인식은 승인 및 실제 기기 검증을 거친 실험으로만 다룰 것.
@@ -135,3 +135,5 @@ iOS 공유 가져오기 PoC가 플랫폼 제약으로 통과하지 못하면 And
 - 2026-10-09: PR #29를 Squash Merge한 뒤 실제 iPhone에 빌드 4를 설치했다. 개인용 핫스팟에서 첫 서버 접수·재실행 복구·재공유 중복 방지를 확인했다. 전체 서버 연결 실험은 미완료다.
 
 - 2026-10-09: PR #30을 Squash Merge한 뒤 [실패·복구 검증](validation/results/2026-10-09-ios-receipt-failure.md)을 진행했다. 실제 기기의 재시도 상한·재실행 보존·수동 복구·응답 유실을 확인했다. 인증 거부 뒤 반복 전송을 고쳐 Swift 검사 16개와 서버 검사 6개를 통과했다. 전송 중 SIGKILL 증거와 실제 오프라인 검증은 남아 있다.
+
+- 2026-10-18: PR #31을 Squash Merge했다. iPhone 없이 [Mac 복구 자동 검사](validation/results/2026-10-18-ios-receipt-recovery-mac.md)를 추가했다. Swift 검사 21개가 통과했다. 실제 기기와 화면 검증은 남아 있다.
