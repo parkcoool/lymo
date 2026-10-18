@@ -23,6 +23,9 @@ public struct LinkJournal: Codable, Sendable {
     public var deletedOwner: String?
     public var records: [ReceiptRecord] = []
     public var submissions: [Submission] = []
+    public var requiresAuthenticationRecovery: Bool {
+        submissions.contains { $0.state == .pending && $0.errorCode == "unauthenticated" }
+    }
 }
 public struct ReceiptRequest: Encodable, Sendable {
     public let contractVersion = 2

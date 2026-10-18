@@ -31,6 +31,8 @@ async function authenticate(req) {
     return token.uid;
   } catch (error) {
     if (error instanceof ReceiptError) throw error;
+    const code=typeof error.code==='string' && /^auth\/[a-z-]+$/.test(error.code) ? error.code : 'unknown';
+    console.warn('익명 인증 확인 실패: '+code);
     fail('unauthenticated', 401);
   }
 }

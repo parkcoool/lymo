@@ -79,3 +79,15 @@ xcodebuild -project experiments/ios-share-import/LymoSharePoC.xcodeproj -scheme 
 연결 실패에서 기록은 남는다. 일시 오류는 최초 전송 뒤 2초·4초·8초 간격으로 최대 3회 자동 재시도한다. 서버의 더 긴 대기 시간은 우선한다. 상한 뒤 수동 재시도도 같은 요청 번호를 쓴다. 앱이 열린 동안만 전송한다. 알 수 없는 오류와 잘못된 성공 응답은 자동 재시도하지 않는다.
 
 Mac 검사 결과는 [2026-10-09 기록](../../docs/validation/results/2026-10-09-ios-receipt-link-local.md)을 따른다. [실제 iPhone 결과](../../docs/validation/results/2026-10-09-ios-receipt-link-device.md)는 첫 접수·재실행·재공유를 확인했다. 전송 중 강제 종료와 오프라인 전환은 후속 검증이다.
+
+## 실패 검증과 기기 요약
+
+앱은 `Library/Verification/receipt-summary.json`에 검증 요약을 쓴다. 원본 URL·곡·계정·토큰은 넣지 않는다. 기기·요청·서버 번호는 SHA-256 요약으로만 대조한다. 요약 저장 실패는 접수 성공이나 원본 기록의 보존 상태를 바꾸지 않는다.
+
+```sh
+python3 experiments/ios-share-import/scripts/read-device-summary.py --output /private/tmp/lymo-device-summary.json
+```
+
+요약 읽기는 USB로 연결된 실제 기기가 하나일 때만 동작한다. 원본 저장 파일을 devicectl로 우회해 읽지 않는다. 전송 중 실제 앱 강제 종료는 후속 검증으로 남는다.
+
+pending / unauthenticated 요청이 있으면 자동 전송을 멈춘다. 같은 계정의 인증을 복구한 뒤 ‘서버 연결 다시 확인’으로 다시 시도한다. 기기 재실행만으로 인증 대기를 풀지 않는다. 검증 결과는 [실패·복구 기록](../../docs/validation/results/2026-10-09-ios-receipt-failure.md)을 따른다.
