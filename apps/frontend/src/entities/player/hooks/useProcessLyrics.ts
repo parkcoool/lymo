@@ -1,11 +1,13 @@
-import type { BaseStoryFields, GeneratedStoryFields, Track } from "@lymo/schemas/doc";
+import type { Track } from "@lymo/schemas/doc";
 import { useMemo } from "react";
+
+import type { PlayableStoryFields } from "@/entities/story/utils/storyPresentation";
 
 import groupLyricsIntoSections from "../utils/groupLyricsIntoSections";
 
 interface UseProcessLyricsParams {
   track?: Track;
-  story?: BaseStoryFields & Partial<GeneratedStoryFields>;
+  story?: PlayableStoryFields;
 }
 
 export default function useProcessLyrics({ track, story }: UseProcessLyricsParams) {

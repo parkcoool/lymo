@@ -5,7 +5,6 @@ import { View, Text, TouchableOpacity } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 
 import Skeleton from "@/shared/components/Skeleton";
-import { useTypingAnimation } from "@/shared/hooks/useTypingAnimation";
 
 import GroundedSources from "../GroundedSources/GroundedSources";
 
@@ -14,29 +13,32 @@ import { styles } from "./styles";
 interface OverviewProps {
   overview?: string;
   facts?: GroundedFact[];
-  isCompleted?: boolean;
+  ready?: boolean;
 }
 
-export default function Overview({ overview, facts, isCompleted = true }: OverviewProps) {
+export default function Overview({ overview, facts, ready = true }: OverviewProps) {
   const [expanded, setExpanded] = useState(false);
 
-  // 개요 문자열 타이핑 애니메이션 적용
-  const displayedOverview = useTypingAnimation(overview, 0.5, !isCompleted);
-  const expandable = displayedOverview.length > 0 && !expanded;
+  const text = overview?.trim();
+  const expandable = !!text && !expanded;
 
   const handleExpand = () => {
     if (!expandable) return;
     setExpanded(true);
   };
 
+  if (!text && ready) {
+    return <GroundedSources facts={facts} style={styles.sources} expandInitially />;
+  }
+
   return (
     <View style={styles.wrapper}>
       {/* 개요 */}
       <View style={{ height: expanded ? undefined : 144, overflow: "hidden" }}>
-        {displayedOverview.length > 0 ? (
+        {text ? (
           <Animated.View entering={FadeIn.duration(300)}>
             <Text style={styles.overview} numberOfLines={expanded ? undefined : 6}>
-              {displayedOverview}
+              {text}
             </Text>
           </Animated.View>
         ) : (
@@ -60,7 +62,7 @@ export default function Overview({ overview, facts, isCompleted = true }: Overvi
         <MaterialIcons name={"expand-more"} size={20} style={styles.overviewButtonContent} />
         <Text style={styles.overviewButtonContent}>자세히 보기</Text>
       </TouchableOpacity>
-      {isCompleted && displayedOverview.length > 0 && (
+      {ready && text && (
         <GroundedSources facts={facts} style={styles.sources} />
       )}
     </View>

@@ -47,7 +47,7 @@ export default function FromManual({ trackId, deviceMedia, resolvedTrack }: From
       />
     );
   }
-  if (storyQuery.error) {
+  if (storyQuery.error && storyQuery.data === undefined) {
     return (
       <ErrorIndicator
         error={storyQuery.error}
@@ -56,15 +56,16 @@ export default function FromManual({ trackId, deviceMedia, resolvedTrack }: From
       />
     );
   }
-  if (track && storyQuery.data === null) {
+  if (track && storyQuery.data !== undefined) {
     return (
       <StoryRequest
         key={`${trackId}:${setting.language}`}
         track={track}
         deviceMedia={deviceMedia}
+        savedStory={storyQuery.data}
       />
     );
   }
 
-  return <PlayerView track={track} story={storyQuery.data ?? undefined} deviceMedia={deviceMedia} />;
+  return <PlayerView track={track} deviceMedia={deviceMedia} isCompleted={false} />;
 }

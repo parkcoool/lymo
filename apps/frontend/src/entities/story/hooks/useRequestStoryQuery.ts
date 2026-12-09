@@ -1,9 +1,11 @@
-import type { BaseStoryFields, GeneratedStoryFields } from "@lymo/schemas/doc";
+import type { Track } from "@lymo/schemas/doc";
 import type { RequestStoryInput, RequestStoryOutput } from "@lymo/schemas/functions";
 import { StoryRequestSchema, type StoryRequest } from "@lymo/schemas/rtdb";
+import type { Language } from "@lymo/schemas/shared";
 import { onValue, ref } from "@react-native-firebase/database";
 import { httpsCallable } from "@react-native-firebase/functions";
 import { experimental_streamedQuery as streamedQuery, useQuery } from "@tanstack/react-query";
+import { useRef } from "react";
 
 import database from "@/core/database";
 import functions from "@/core/functions";
@@ -13,24 +15,34 @@ import { runWhenForeground } from "@/shared/utils/appForeground";
 import { createStreamChannel } from "@/shared/utils/createStreamChannel";
 
 import getStoryById from "../apis/getStoryById";
+import { getStoryPreview, mergeStoryProgress, type StoryProgress } from "../utils/storyPresentation";
 
 const requestStory = httpsCallable<RequestStoryInput, RequestStoryOutput>(functions, "requestStory");
 const REQUEST_TIMEOUT_MS = 6 * 60 * 1000;
 
-type StoryProgress = {
-  id: string;
-  data: BaseStoryFields & Partial<GeneratedStoryFields>;
-  status: "IN_PROGRESS" | "FINISHED";
-};
+type RetryRequest = { mode: "all" } | { mode: "sectionNotes"; attempt: string };
 
-export default function useRequestStoryQuery(params: RequestStoryInput, userId: string) {
-  const enabled = usePlayerQueriesEnabled();
-  return useQuery({
-    queryKey: ["request-story", userId, params],
+export default function useRequestStoryQuery(
+  track: { id: string; data: Track },
+  language: Language,
+  userId: string,
+  startAutomatically: boolean
+) {
+  const trackId = track.id;
+  const enabled = usePlayerQueriesEnabled() && startAutomatically && !!userId;
+  const nextRetry = useRef<RetryRequest | undefined>(undefined);
+  const query = useQuery({
+    queryKey: ["request-story", userId, trackId, language],
     enabled,
     queryFn: streamedQuery<StoryProgress, StoryProgress | null>({
-      streamFn: async function* ({ signal }) {
-        const { data } = await runWhenForeground(signal, () => requestStory(params));
+      refetchMode: "append",
+      streamFn: async function* ({ signal, client }) {
+        const retryRequest = nextRetry.current;
+        nextRetry.current = undefined;
+        const input: RequestStoryInput = retryRequest?.mode === "sectionNotes"
+          ? { trackId, language, retrySectionNotes: true, sectionNotesAttempt: retryRequest.attempt }
+          : { trackId, language, ...(retryRequest?.mode === "all" ? { retry: true } : {}) };
+        const { data } = await runWhenForeground(signal, () => requestStory(input));
         if (signal.aborted) return;
 
         const channel = createStreamChannel<StoryRequest>();
@@ -60,20 +72,15 @@ export default function useRequestStoryQuery(params: RequestStoryInput, userId: 
             if (update.status === "FAILED") throw new KnownError(update.errorCode);
             if (update.status === "FINISHED") {
               const story = await runWhenForeground(signal, () => getStoryById(update.storyId));
-              if (!signal.aborted) yield { ...story, status: "FINISHED" };
+              const storyKey = ["story", trackId, language];
+              await client.cancelQueries({ queryKey: storyKey, exact: true });
+              if (signal.aborted) return;
+              client.setQueryData(storyKey, story);
+              yield { ...story, status: "FINISHED" };
               return;
             }
             if (update.status === "IN_PROGRESS") {
-              yield {
-                id: update.storyId,
-                status: "IN_PROGRESS",
-                data: {
-                  ...update,
-                  userAvatar: update.userAvatar ?? null,
-                  sectionNotes: toNullableArray(update.sectionNotes),
-                  lyricTranslations: toNullableArray(update.lyricTranslations),
-                },
-              };
+              yield getStoryPreview(update, track.data.lyrics[update.lyricsProvider]?.length);
             }
           }
         } finally {
@@ -83,19 +90,26 @@ export default function useRequestStoryQuery(params: RequestStoryInput, userId: 
           channel.close();
         }
       },
-      reducer: (_previous, next) => next,
+
+      reducer: mergeStoryProgress,
       initialValue: null,
     }),
     retry: false,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
-    staleTime: (query) => (query.state.data?.status === "FINISHED" ? Infinity : 0),
+    staleTime: (current) => current.state.data?.status === "FINISHED" &&
+      current.state.data.data.sectionNotesStatus !== "FAILED" ? Infinity : 0,
   });
-}
 
-function toNullableArray(data?: Record<number, string> | (string | null)[]) {
-  if (data === undefined || Array.isArray(data)) return data;
+  const retry = async (request: RetryRequest) => {
+    if (query.isFetching) return;
+    nextRetry.current = request;
+    try {
+      await query.refetch({ cancelRefetch: false });
+    } finally {
+      nextRetry.current = undefined;
+    }
+  };
 
-  const maxIndex = Math.max(-1, ...Object.keys(data).map(Number));
-  return Array.from({ length: maxIndex + 1 }, (_, index) => data[index] ?? null);
+  return { ...query, retry };
 }

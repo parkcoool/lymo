@@ -1,4 +1,4 @@
-import type { BaseStoryFields, GeneratedStoryFields, Track } from "@lymo/schemas/doc";
+import type { Track } from "@lymo/schemas/doc";
 import { useMemo } from "react";
 import { FlatList, View } from "react-native";
 import Animated, { FadeIn, LayoutAnimationConfig } from "react-native-reanimated";
@@ -12,6 +12,7 @@ import { LyricsFooter, type LyricRow } from "@/entities/player/ui/Lyrics/Lyrics"
 import Overview from "@/entities/player/ui/Overview";
 import StoryInfo from "@/entities/player/ui/StoryInfo";
 import StoryInfoSkeleton from "@/entities/player/ui/StoryInfo/StoryInfoSkeleton";
+import type { PlayableStory } from "@/entities/story/utils/storyPresentation";
 import useDominantColorQuery from "@/shared/hooks/useDominantColorQuery";
 import type { DeviceMedia } from "@/shared/types/DeviceMedia";
 import mixColors from "@/shared/utils/mixColors";
@@ -20,18 +21,28 @@ import useIncreaseViews from "../../hooks/useIncreaseViews";
 import useTracking from "../../hooks/useTracking";
 import MoveToCurrent from "../MoveToCurrent";
 
+import GenerationStatus, { type GenerationStatusProps } from "./GenerationStatus";
 import HeaderConfig from "./HeaderConfig";
 import PlaybackReactions from "./PlaybackReactions";
 import { styles } from "./styles";
 
 interface PlayerViewProps {
   track?: { id: string; data: Track };
-  story?: { id: string; data: BaseStoryFields & Partial<GeneratedStoryFields> };
+  story?: PlayableStory;
   deviceMedia?: DeviceMedia;
   isCompleted?: boolean;
+  overviewReady?: boolean;
+  generation?: GenerationStatusProps;
 }
 
-export default function PlayerView({ track, story, deviceMedia, isCompleted = true }: PlayerViewProps) {
+export default function PlayerView({
+  track,
+  story,
+  deviceMedia,
+  isCompleted = true,
+  overviewReady = isCompleted,
+  generation,
+}: PlayerViewProps) {
   const art = track?.data.albumArt?.trim() || deviceMedia?.albumArtBase64?.trim() || undefined;
   const { data: coverColor } = useDominantColorQuery(art);
   const headerBackgroundColor = useMemo(
@@ -106,8 +117,9 @@ export default function PlayerView({ track, story, deviceMedia, isCompleted = tr
               <Overview
                 overview={story?.data.overview}
                 facts={story?.data.generation?.overview?.groundedFacts}
-                isCompleted={isCompleted}
+                ready={overviewReady}
               />
+              {generation && <GenerationStatus {...generation} />}
             </View>
           }
           renderItem={({ item, index }) => (
@@ -115,7 +127,6 @@ export default function PlayerView({ track, story, deviceMedia, isCompleted = tr
               row={item}
               activeSection={activeSection === item.sectionIndex}
               activeLine={index === activeIndex}
-              isCompleted={isCompleted}
             />
           )}
           ListFooterComponent={<LyricsFooter provider={story?.data.lyricsProvider} />}

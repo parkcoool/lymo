@@ -10,10 +10,11 @@ interface GroundedSourcesProps {
   facts?: GroundedFact[];
   lightBackground?: boolean;
   style?: StyleProp<ViewStyle>;
+  expandInitially?: boolean;
 }
 
-export default function GroundedSources({ facts, lightBackground = false, style }: GroundedSourcesProps) {
-  const [expanded, setExpanded] = useState(false);
+export default function GroundedSources({ facts, lightBackground = false, style, expandInitially = false }: GroundedSourcesProps) {
+  const [expanded, setExpanded] = useState(expandInitially);
   const groups = useMemo(() => getDisplayableGroundedFacts(facts), [facts]);
   if (groups.length === 0) return null;
 

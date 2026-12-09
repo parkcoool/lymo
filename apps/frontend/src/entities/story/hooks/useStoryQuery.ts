@@ -30,6 +30,7 @@ export default function useStoryQuery({
         return getStoryByTrackId({ trackId, language });
       }),
     enabled: enabled && isPlayerActive,
-    staleTime: (query) => (query.state.data ? Infinity : 0),
+    staleTime: (query) =>
+      query.state.data && query.state.data.data.sectionNotesStatus !== "FAILED" ? Infinity : 0,
   });
 }

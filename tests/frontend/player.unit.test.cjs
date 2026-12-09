@@ -450,3 +450,162 @@ test("a detected device song waits for restored settings before offering the fir
   hydrated.choose(false);
   assert.deepEqual(home.events, ["present", true, "/player"]);
 });
+
+test("overview and positional lyric translations become readable independently of section notes", () => {
+  const { getStoryPresentation, mergeStoryProgress, normalizeIndexedStrings } =
+    loadExports("entities/story/utils/storyPresentation.ts");
+
+  const id = "story";
+  const overview = {
+    id,
+    status: "IN_PROGRESS",
+    readyFields: { overview: true },
+    data: {
+      overview: "검증된 곡 소개",
+      generation: { overview: { groundedFacts: [{ claim: "사실", sources: [{ url: "https://example.com" }] }] } },
+    },
+  };
+  const first = getStoryPresentation(null, overview, true);
+  assert.equal(first.overviewReady, true);
+  assert.equal(first.translationsReady, false);
+  assert.equal(first.sectionNotesStatus, "IN_PROGRESS");
+  assert.equal(first.story.data.generation.overview.groundedFacts[0].claim, "사실");
+
+  const translation = {
+    id,
+    status: "IN_PROGRESS",
+    readyFields: { lyricTranslations: true },
+    data: { lyricTranslations: normalizeIndexedStrings({ 1: "두 번째 줄", 3: "네 번째 줄" }, true, 5) },
+  };
+  const combined = getStoryPresentation(null, mergeStoryProgress(overview, translation), true);
+  assert.equal(combined.story.data.overview, "검증된 곡 소개");
+  assert.equal(combined.translationsReady, true);
+  assert.equal(combined.sectionNotesStatus, "IN_PROGRESS");
+  assert.deepEqual(Array.from(combined.story.data.lyricTranslations), [null, "두 번째 줄", null, "네 번째 줄", null]);
+
+  const translationsFirst = getStoryPresentation(null, translation, true);
+  assert.equal(translationsFirst.overviewReady, false);
+  assert.equal(translationsFirst.translationsReady, true);
+  assert.equal(translationsFirst.hasReadableResult, true);
+  assert.deepEqual(Array.from(normalizeIndexedStrings(undefined, true, 3)), [null, null, null]);
+  assert.equal(normalizeIndexedStrings(undefined, false, 3), undefined);
+});
+
+test("a failed section stage restores saved reading and can change only the section during retry", () => {
+  const { getStoryPresentation } = loadExports("entities/story/utils/storyPresentation.ts");
+  const saved = {
+    id: "saved-story",
+    data: {
+      overview: "기존 소개",
+      lyricTranslations: ["번역", null, "끝"],
+      sectionNotesStatus: "FAILED",
+      sectionNotesAttempt: "7e53ac0d-5adc-44f4-9b52-4e94b256577e",
+      stats: { favoriteCount: 4, viewCount: 12 },
+    },
+  };
+
+  const reentered = getStoryPresentation(saved, null, false);
+  assert.equal(reentered.hasReadableResult, true);
+  assert.equal(reentered.isStored, true);
+  assert.equal(reentered.sectionNotesStatus, "FAILED");
+  assert.equal(reentered.story.data.sectionNotesAttempt, saved.data.sectionNotesAttempt);
+  assert.equal(getStoryPresentation(saved, null, true).sectionNotesStatus, "IN_PROGRESS");
+
+  const notesPreview = {
+    id: saved.id,
+    status: "IN_PROGRESS",
+    readyFields: { sectionNotes: true },
+    data: { sectionNotes: ["새 해설"], lyricTranslations: [], overview: "옛 미리보기" },
+  };
+  const underway = getStoryPresentation(saved, notesPreview, true);
+  assert.equal(underway.story.data.overview, "기존 소개");
+  assert.deepEqual(underway.story.data.lyricTranslations, ["번역", null, "끝"]);
+  assert.deepEqual(underway.story.data.sectionNotes, ["새 해설"]);
+  assert.equal(underway.sectionNotesStatus, "READY");
+
+  const recovered = getStoryPresentation({ ...saved, data: { ...saved.data, sectionNotesStatus: "READY" } }, null, false);
+  assert.equal(recovered.story.id, saved.id);
+  assert.equal(recovered.sectionNotesStatus, "READY");
+
+  const legacy = getStoryPresentation({ id: "legacy", data: { overview: "구형 해석" } }, null, false);
+  assert.equal(legacy.overviewReady, true);
+  assert.equal(legacy.translationsReady, true);
+  assert.equal(legacy.sectionNotesStatus, "READY");
+});
+
+test("the partial-failure screen checks progress on reentry and retries only notes with its saved token", async () => {
+  const { getStoryPresentation } = loadExports("entities/story/utils/storyPresentation.ts");
+  const sent = [];
+  let subscribed;
+  const element = (type, props) => ({ type, props });
+  const { default: StoryRequest } = loadExports("features/player/components/PlayerPage/StoryRequest.tsx", {
+    require(name) {
+      switch (name) {
+        case "react/jsx-runtime":
+          return { jsx: element, jsxs: element };
+        case "@/entities/auth/model/userStore":
+          return { useUserStore: () => ({ user: { uid: "viewer" } }) };
+        case "@/entities/setting/models/settingStore":
+          return { useSettingStore: () => ({ setting: { language: "ko" } }) };
+        case "@/entities/story/hooks/useRequestStoryQuery":
+          return {
+            default: (_track, _language, _uid, attach) => {
+              subscribed = attach;
+              return { retry: async (request) => sent.push(request) };
+            },
+          };
+        case "@/entities/story/utils/storyPresentation":
+          return { getStoryPresentation };
+        default:
+          return { default: name };
+      }
+    },
+  });
+
+  const sectionNotesAttempt = "7e53ac0d-5adc-44f4-9b52-4e94b256577e";
+  const view = StoryRequest({
+    track: { id: "track", data: {} },
+    savedStory: { id: "stored", data: { overview: "소개", sectionNotesStatus: "FAILED", sectionNotesAttempt } },
+  });
+
+  assert.equal(subscribed, true);
+  assert.equal(view.props.story.data.overview, "소개");
+  assert.equal(view.props.generation.sectionNotesStatus, "FAILED");
+  assert.equal(sent.length, 0);
+
+  await view.props.generation.retrySectionNotes();
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].mode, "sectionNotes");
+  assert.equal(sent[0].attempt, sectionNotesAttempt);
+});
+
+test("the new preview keeps a facts-only overview while accepting legacy preview fields", () => {
+  const { getStoryPresentation, getStoryPreview } = loadExports("entities/story/utils/storyPresentation.ts");
+  const generation = { overview: { groundedFacts: [{ claim: "외부 사실", sources: [{ url: "https://example.com" }] }] } };
+  const modern = getStoryPreview({
+    storyId: "story",
+    status: "IN_PROGRESS",
+    overviewFull: "출처와 함께 검증된 곡 소개",
+    sectionNotes: ["가사만 설명"],
+    sectionNotesFull: { 1: "출처를 붙인 두 번째 문단의 해설" },
+    sectionBreaks: [0],
+    readyFields: { overview: true, sectionBreaks: true, sectionNotes: true },
+    generation,
+  });
+
+  const factsOnly = getStoryPresentation(null, modern, true);
+  assert.equal(factsOnly.overviewReady, true);
+  assert.equal(factsOnly.sectionNotesStatus, "READY");
+  assert.equal(factsOnly.story.data.overview, "출처와 함께 검증된 곡 소개");
+  assert.equal(factsOnly.story.data.generation, generation);
+  assert.deepEqual(Array.from(modern.data.sectionNotes), [null, "출처를 붙인 두 번째 문단의 해설"]);
+
+  const legacy = getStoryPreview({
+    storyId: "story",
+    status: "IN_PROGRESS",
+    overview: "구형 곡 소개",
+    sectionNotes: ["구형 문단 해설"],
+  });
+  assert.equal(legacy.data.overview, "구형 곡 소개");
+  assert.deepEqual(Array.from(legacy.data.sectionNotes), ["구형 문단 해설"]);
+});

@@ -15,7 +15,6 @@ import Animated, {
 
 import { useSettingStore } from "@/entities/setting/models/settingStore";
 import { colors } from "@/shared/constants/colors";
-import { useTypingAnimation } from "@/shared/hooks/useTypingAnimation";
 
 import GroundedSources from "../GroundedSources/GroundedSources";
 
@@ -26,14 +25,12 @@ interface ParagraphProps {
   facts?: GroundedFact[];
   active: boolean;
   children: React.ReactNode;
-  isCompleted?: boolean;
 }
 
-const Paragraph = memo(({ note, facts, active, children, isCompleted = true }: ParagraphProps) => {
+const Paragraph = memo(({ note, facts, active, children }: ParagraphProps) => {
   const { setting } = useSettingStore();
 
   const parsedNote = note === "null" ? null : note;
-  const displayedNote = useTypingAnimation(parsedNote, 10, !isCompleted);
 
   const actuallyActive = active && parsedNote !== null && setting.showSectionNotes;
 
@@ -74,8 +71,8 @@ const Paragraph = memo(({ note, facts, active, children, isCompleted = true }: P
               <Text style={styles.noteTitle}>이해하기</Text>
             </View>
 
-            <Text style={styles.note}>{displayedNote}</Text>
-            {isCompleted && <GroundedSources facts={facts} lightBackground />}
+            <Text style={styles.note}>{parsedNote}</Text>
+            <GroundedSources facts={facts} lightBackground />
           </View>
         </Animated.View>
       )}

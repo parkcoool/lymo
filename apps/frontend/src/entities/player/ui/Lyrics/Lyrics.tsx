@@ -21,10 +21,9 @@ interface LyricsProps {
   row: LyricRow;
   activeSection: boolean;
   activeLine: boolean;
-  isCompleted: boolean;
 }
 
-const Lyrics = memo(function Lyrics({ row, activeSection, activeLine, isCompleted }: LyricsProps) {
+const Lyrics = memo(function Lyrics({ row, activeSection, activeLine }: LyricsProps) {
   const { lyric, note, facts, startsSection } = row;
 
   const sentence = (
@@ -38,7 +37,7 @@ const Lyrics = memo(function Lyrics({ row, activeSection, activeLine, isComplete
   return (
     <View style={[styles.lyrics, startsSection && styles.sectionStart]}>
       {note ? (
-        <Paragraph note={note} facts={facts} active={activeSection} isCompleted={isCompleted}>
+        <Paragraph note={note} facts={facts} active={activeSection}>
           {sentence}
         </Paragraph>
       ) : (
