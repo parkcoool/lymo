@@ -1,71 +1,234 @@
-import { Track } from "@lymo/schemas/doc";
+import { setTimeout as delay } from "node:timers/promises";
+
+import {
+  GeneratedStoryFieldsSchema,
+  Story,
+  Track,
+} from "@lymo/schemas/doc";
 import { ERROR_CODES } from "@lymo/schemas/error";
-import { Language } from "@lymo/schemas/shared";
+import { Language, LyricsProvider } from "@lymo/schemas/shared";
+import admin from "firebase-admin";
+import { DocumentReference } from "firebase-admin/firestore";
+import { logger } from "firebase-functions";
 
-import { copyStoryDoc } from "@/domains/story/tools/copyStoryDoc";
-import { getStoryDoc } from "@/domains/story/tools/getStoryDoc";
+import { aiModels } from "@/config/aiModels";
+import { generateLyricsTranslationsFlow, generateWordNotesFlow } from "@/domains/lyric";
+import { generateSectionBreaksFlow } from "@/domains/story/flows/generateSectionBreaks";
+import { generateSectionNotesFlow } from "@/domains/story/flows/generateSectionNotes";
+import { generateTrackOverviewFlow } from "@/domains/track/flows/generateTrackOverview";
 import KnownError from "@/shared/errors/KnownError";
+import { documentKey } from "@/shared/http/callable";
+import { trackSummary } from "@/shared/tools/trackSummary";
+import { validSectionBreaks } from "@/shared/utils/indexedValues";
 
-import { generateStoryFlow } from "../../flows/generateStory";
+import { generateStory, getStoryLyrics, previewFields, StoryCheckpoint } from "../../flows/generateStory/flow";
+import { getStoryDoc } from "../../tools/getStoryDoc";
 
-import { StoryUpdater } from "./utils";
+import {
+  ActiveRequest,
+  initializePreview,
+  REQUEST_RETENTION_MS,
+  storyFields,
+  updateActiveRequest,
+} from "./utils";
 
-interface SaveGeneratedStoryParams {
-  track: Track;
-  trackId: string;
-  requestId: string;
-  language: Language;
+const CHECKPOINT_LIFETIME_MS = 24 * 60 * 60 * 1000;
+const GENERATION_VERSION = 3;
+
+interface StoryJob {
+  owner: string | null;
+  leaseUntil: number;
+  inputKey: string;
+  checkpoint: StoryCheckpoint;
+  expiresAt: Date;
 }
 
-/**
- * 봇 계정으로 곡 해석을 생성하고 Firestore에 저장합니다.
- *
- * 이미 해당 언어의 봇 곡 해석이 존재하면 생성을 건너뜁니다.
- *
- * @param params - 곡 해석 생성 파라미터
- * @param params.track - 곡 정보
- * @param params.trackId - Firestore 곡 문서 ID
- * @param params.requestId - 요청 문서 ID
- * @param params.language - 생성할 곡 해석의 언어
- *
- * @returns 곡 해석이 새로 생성되었으면 `true`, 이미 존재하면 `false`
- */
+interface EnsureDefaultStoryInput {
+  track: Track;
+  trackId: string;
+  language: Language;
+  request: ActiveRequest;
+  deadline: number;
+}
+
+function timestampAfter(ms: number) {
+  return new Date(Date.now() + ms);
+}
+
+export function completeCachedStory(
+  story: Story | undefined,
+  track: Track,
+  lyricsProvider: LyricsProvider
+) {
+  const parsed = GeneratedStoryFieldsSchema.safeParse(story);
+  const lines = track.lyrics[lyricsProvider]?.length ?? 0;
+  if (!story || story.lyricsProvider !== lyricsProvider || !parsed.success || lines === 0 || !parsed.data.overview.trim()) return false;
+
+  const { sectionBreaks, sectionNotes, lyricTranslations } = parsed.data;
+  const strictlyOrdered = sectionBreaks.length === 0 || validSectionBreaks(sectionBreaks, lines);
+  const notesComplete = sectionNotes.length === sectionBreaks.length + 1
+    || (sectionBreaks.length === 0 && sectionNotes.length === 0);
+  return lyricTranslations.length === lines && strictlyOrdered && notesComplete;
+}
+
 export async function ensureDefaultStory({
   track,
   trackId,
-  requestId,
   language,
-}: SaveGeneratedStoryParams) {
-  // 1) 이미 봇 계정의 곡 해석이 존재하는지 확인
-  const story = await getStoryDoc({ trackId, language, userId: "bot" });
-
-  // 1-1) 존재하면 복사
-  if (story) {
-    await copyStoryDoc({ requestId, story: story.data });
-    return false;
-  }
-
-  // 2) 가사 제공자 결정하기
-  const lyricsProvider = Object.keys(track.lyrics)[0] as keyof typeof track.lyrics | undefined;
+  request,
+  deadline,
+}: EnsureDefaultStoryInput) {
+  const providers: LyricsProvider[] = ["lrclib", "none"];
+  const lyricsProvider = providers.find((provider) => track.lyrics[provider]?.length);
   if (!lyricsProvider) throw new KnownError(ERROR_CODES.LYRICS_PROVIDER_NOT_FOUND);
 
-  // 3) StoryUpdater 인스턴스 생성
-  const storyUpdater = new StoryUpdater({
-    track,
-    trackId,
-    requestId,
-    config: { language, lyricsProvider },
-  });
+  const db = admin.firestore();
+  const key = documentKey(trackId, language, "bot");
+  const canonicalStoryRef = db.collection("stories").doc(key) as DocumentReference<Story>;
+  const jobRef = db.collection("storyGenerationJobs").doc(key) as DocumentReference<StoryJob>;
+  const receiptRef = db.collection("storyCompletionReceipts").doc(request.attempt);
+  const base = storyFields(track, trackId, language, lyricsProvider);
+  const receipt = (storyId: string) => ({ storyId, expiresAt: timestampAfter(REQUEST_RETENTION_MS) });
 
-  // 4) generateStoryFlow 실행
-  const { stream, output } = generateStoryFlow.stream({
-    track,
-    config: { lyricsProvider, language },
-  });
+  async function rememberCommittedStory(storyId: string) {
+    await receiptRef.set(receipt(storyId));
+    return storyId;
+  }
 
-  // 5) 스트림 및 최종 결과 처리
-  for await (const chunk of stream) await storyUpdater.update(chunk);
-  await storyUpdater.complete(await output);
+  async function findStory() {
+    const canonical = (await canonicalStoryRef.get()).data();
+    return canonical
+      ? { id: canonicalStoryRef.id, data: canonical }
+      : getStoryDoc({ trackId, userId: "bot", language });
+  }
 
-  return true;
+  let existing = await findStory();
+  if (existing && completeCachedStory(existing.data, track, lyricsProvider)) {
+    return rememberCommittedStory(existing.id);
+  }
+
+  const lyrics = getStoryLyrics(track, lyricsProvider);
+  const inputKey = documentKey(GENERATION_VERSION, JSON.stringify([
+    track.title, track.artists, track.album, lyricsProvider, lyrics, aiModels,
+  ]));
+
+  // Waiting requests use backoff while another user owns the same track and language job.
+  let waitMs = 1_000;
+  let checkpoint: StoryCheckpoint | null = null;
+  while (deadline - Date.now() > 10_000) {
+    checkpoint = await db.runTransaction(async (tx) => {
+      const job = (await tx.get(jobRef)).data();
+      const now = Date.now();
+      if (job?.owner && job.leaseUntil > now) return null;
+
+      const fields = job?.inputKey === inputKey ? job.checkpoint : {};
+      tx.set(jobRef, {
+        owner: request.worker,
+        leaseUntil: deadline + 30_000,
+        inputKey,
+        checkpoint: fields,
+        expiresAt: timestampAfter(CHECKPOINT_LIFETIME_MS),
+      });
+      return fields;
+    });
+    if (checkpoint !== null) break;
+
+    await delay(waitMs);
+    waitMs = Math.min(waitMs * 2, 5_000);
+    existing = await findStory();
+    if (existing && completeCachedStory(existing.data, track, lyricsProvider)) {
+      return rememberCommittedStory(existing.id);
+    }
+  }
+  if (checkpoint === null) throw new KnownError(ERROR_CODES.AI_GENERATION_FAILED);
+
+  let stage: "generate" | "save" = "generate";
+  try {
+    // A previous execution may have committed while this request was waiting on the lease.
+    existing = await findStory();
+    if (existing && completeCachedStory(existing.data, track, lyricsProvider)) {
+      return await rememberCommittedStory(existing.id);
+    }
+
+    const storyRef = existing ? db.collection("stories").doc(existing.id) as DocumentReference<Story> : canonicalStoryRef;
+    await initializePreview(request, storyRef.id, base, previewFields(checkpoint));
+
+    const generated = await generateStory({
+      track,
+      lyricsProvider,
+      language,
+      checkpoint,
+      signal: AbortSignal.timeout(Math.max(1, deadline - Date.now())),
+      async saveField(key, value) {
+        await db.runTransaction(async (tx) => {
+          const job = (await tx.get(jobRef)).data();
+          if (job?.owner !== request.worker || job.leaseUntil <= Date.now()) {
+            throw new Error("Story generation lease expired");
+          }
+          tx.update(jobRef, { [`checkpoint.${key}`]: value });
+        });
+
+        // Progress is disposable. Checkpoints remain available if the RTDB write fails.
+        try {
+          const preview = previewFields({ [key]: value } as StoryCheckpoint);
+          await updateActiveRequest(request, (record, updatedAt) => ({ ...record, ...preview, updatedAt }));
+        } catch (error) {
+          logger.warn("Story preview write failed", { error });
+        }
+      },
+    }, {
+      generateSectionBreaks: generateSectionBreaksFlow,
+      generateSectionNotes: generateSectionNotesFlow,
+      generateTranslations: generateLyricsTranslationsFlow,
+      generateOverview: generateTrackOverviewFlow,
+      generateWordNotes: generateWordNotesFlow,
+    });
+
+    stage = "save";
+    const data = GeneratedStoryFieldsSchema.parse(generated);
+    if (
+      data.lyricTranslations.length !== lyrics.length ||
+      data.sectionNotes.length !== data.sectionBreaks.length + 1 ||
+      !validSectionBreaks(data.sectionBreaks, lyrics.length) ||
+      !data.overview.trim()
+    ) throw new KnownError(ERROR_CODES.AI_GENERATION_FAILED);
+
+    const trackRef = db.collection("tracks").doc(trackId) as DocumentReference<Track>;
+    await db.runTransaction(async (tx) => {
+      const job = (await tx.get(jobRef)).data();
+      if (job?.owner !== request.worker || job.leaseUntil <= Date.now()) {
+        throw new Error("Story generation lease expired");
+      }
+      const currentStory = await tx.get(storyRef);
+      const currentTrack = (await tx.get(trackRef)).data();
+      if (!currentTrack) throw new KnownError(ERROR_CODES.TRACK_NOT_FOUND);
+
+      if (currentStory.exists) {
+        tx.update(storyRef, { ...data, lyricsProvider, updatedAt: new Date().toISOString() });
+      } else {
+        tx.create(storyRef, { ...base, ...data });
+        const storyCount = (currentTrack.storyCount ?? 0) + 1;
+        tx.update(trackRef, { storyCount });
+        tx.set(db.collection("trackSummaries").doc(trackId), trackSummary({ ...currentTrack, storyCount }));
+      }
+
+      tx.set(receiptRef, receipt(storyRef.id));
+      tx.delete(jobRef);
+    });
+
+    return storyRef.id;
+  } catch (error) {
+    if (error instanceof KnownError) throw error;
+    logger.error("Story generation job failed", { stage, error });
+    throw new KnownError(stage === "save" ? ERROR_CODES.STORY_SAVE_FAILED : ERROR_CODES.AI_GENERATION_FAILED);
+  } finally {
+    try {
+      await db.runTransaction(async (tx) => {
+        const job = (await tx.get(jobRef)).data();
+        if (job?.owner === request.worker) tx.update(jobRef, { owner: null, leaseUntil: 0 });
+      });
+    } catch (error) {
+      logger.warn("Story generation lease release failed", { error });
+    }
+  }
 }

@@ -1,0 +1,23 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "tracks",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "stats.favoriteCount", "order": "DESCENDING" },
+        { "fieldPath": "stats.viewCount", "order": "DESCENDING" },
+        { "fieldPath": "createdAt", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "trackSummaries",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "stats.favoriteCount", "order": "DESCENDING" },
+        { "fieldPath": "stats.viewCount", "order": "DESCENDING" },
+        { "fieldPath": "createdAt", "order": "ASCENDING" }
+      ]
+    }
+  ],
+  "fieldOverrides": []
+}

@@ -1,0 +1,267 @@
+const assert = require("node:assert/strict");
+const { readFileSync } = require("node:fs");
+const { test } = require("node:test");
+const { setTimeout: delay } = require("node:timers/promises");
+const { initializeTestEnvironment, assertFails, assertSucceeds } = require("@firebase/rules-unit-testing");
+const { initializeApp, deleteApp } = require("firebase-admin/app");
+const { getFirestore } = require("firebase-admin/firestore");
+const { getDatabase } = require("firebase-admin/database");
+const { aiModels } = require("../../apps/functions/lib/apps/functions/src/config/aiModels");
+
+const projectId = "demo-lymo";
+const databaseURL = `https://${projectId}-default-rtdb.firebaseio.com`;
+
+async function anonUser() {
+  const origin = `http://${process.env.FIREBASE_AUTH_EMULATOR_HOST ?? "127.0.0.1:9099"}`;
+  const response = await fetch(`${origin}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=fake-id`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ returnSecureToken: true }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  assert.ok(response.ok, await response.clone().text());
+  return response.json();
+}
+
+function functionsURL(name) {
+  return `http://127.0.0.1:5001/${projectId}/asia-northeast3/${name}`;
+}
+
+async function invoke(name, data, user) {
+  const response = await fetch(functionsURL(name), {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      ...(user ? { authorization: `Bearer ${user.idToken}` } : {}),
+    },
+    body: JSON.stringify({ data }),
+    signal: AbortSignal.timeout(15_000),
+  });
+  return response.json();
+}
+
+async function readRequestAs(user, requestId = "", patch) {
+  const host = process.env.FIREBASE_DATABASE_EMULATOR_HOST ?? "127.0.0.1:9000";
+  const path = requestId ? `storyRequestsV2/${requestId}` : "storyRequestsV2";
+  const url = new URL(`http://${host}/${path}.json`);
+  url.searchParams.set("ns", `${projectId}-default-rtdb`);
+  if (user) url.searchParams.set("auth", user.idToken);
+
+  const response = await fetch(url, {
+    method: patch ? "PATCH" : "GET",
+    body: patch ? JSON.stringify(patch) : undefined,
+    signal: AbortSignal.timeout(10_000),
+  });
+  return { status: response.status, body: await response.json() };
+}
+
+async function waitForTerminal(ref) {
+  for (let attempt = 0; attempt < 120; attempt++) {
+    const status = (await ref.get()).val();
+    if (status?.status === "FINISHED" || status?.status === "FAILED") return status;
+    await delay(250);
+  }
+  assert.fail("Story request did not reach a terminal state");
+}
+
+test("Firebase rules and callables preserve owner boundaries and server-owned state", { timeout: 120_000 }, async (t) => {
+  const env = await initializeTestEnvironment({
+    projectId,
+    firestore: { rules: readFileSync("firestore.rules", "utf8") },
+  });
+  const app = initializeApp({ projectId, databaseURL });
+  t.after(async () => {
+    await env.cleanup();
+    await deleteApp(app);
+  });
+
+  const db = getFirestore(app);
+  const rtdb = getDatabase(app);
+  const [user, other] = await Promise.all([anonUser(), anonUser()]);
+  const ownerContext = env.authenticatedContext(user.localId);
+  const otherContext = env.authenticatedContext(other.localId);
+  const publicContext = env.unauthenticatedContext();
+  const ownerFirestore = ownerContext.firestore();
+
+  const trackId = "test-track";
+  const storyId = "legacy-story-id";
+  const trackRef = db.doc(`tracks/${trackId}`);
+  const storyRef = db.doc(`stories/${storyId}`);
+  const summaryRef = db.doc(`trackSummaries/${trackId}`);
+  const disabledInsight = {
+    scores: { trivia: 0, depth: 0, impact: 0 },
+    generation: aiModels.notification,
+  };
+  const fixtureTrack = {
+    title: "Fixture",
+    artists: ["Fixture artist"],
+    album: null,
+    albumArt: "",
+    createdAt: "2026-01-01T00:00:00.000Z",
+    publishedAt: null,
+    durationInSeconds: 15,
+    lyrics: { lrclib: [{ start: 0, end: 15, text: "fixture line" }] },
+    stats: { favoriteCount: 4, viewCount: 12 },
+    storyCount: 3,
+    scores: { trivia: 0, depth: 0, impact: 0 },
+    insightScores: {
+      koLyricsOnly: disabledInsight,
+      enLyricsOnly: disabledInsight,
+      koWithSources: disabledInsight,
+      enWithSources: disabledInsight,
+    },
+  };
+  const fixtureSearch = {
+    title: fixtureTrack.title,
+    artist: fixtureTrack.artists[0],
+    durationInSeconds: fixtureTrack.durationInSeconds,
+  };
+
+  await trackRef.set(fixtureTrack);
+  await db.doc("retrieveTrackCaches/legacy-cache").set({ ...fixtureSearch, trackId, createdAt: new Date() });
+  await storyRef.set({
+    trackId,
+    trackTitle: fixtureTrack.title,
+    trackArtists: fixtureTrack.artists,
+    trackAlbum: null,
+    trackAlbumArt: "",
+    userId: "bot",
+    userName: "__BOT__",
+    userAvatar: null,
+    language: "ko",
+    lyricsProvider: "lrclib",
+    updatedAt: fixtureTrack.createdAt,
+    stats: { favoriteCount: 4, viewCount: 12 },
+    overview: "개요",
+    sectionBreaks: [],
+    sectionNotes: [null],
+    lyricTranslations: ["테스트 가사"],
+    wordNotes: [],
+  });
+  await storyRef.collection("buckets").doc("1").set({
+    start: 5,
+    end: 10,
+    counts: { "🔥": 2, "🥰": -2 },
+  });
+
+  // The CLI gives background endpoints a generation suffix during emulator discovery.
+  const backfill = await fetch(functionsURL("backfillTrackSummaries-0"), {
+    method: "POST",
+    headers: { "X-CloudScheduler-JobName": "demo-track-summary-backfill" },
+    signal: AbortSignal.timeout(15_000),
+  });
+  assert.ok(backfill.ok, await backfill.clone().text());
+  const backfillState = (await db.doc("maintenance/trackSummariesV1").get()).data();
+  assert.equal(backfillState?.complete, true);
+  assert.equal(backfillState?.skippedCount, 0);
+  const summary = (await summaryRef.get()).data();
+  assert.equal(Object.hasOwn(summary, "lyrics"), false);
+  assert.deepEqual(summary.stats, fixtureTrack.stats);
+  assert.equal(summary.storyCount, 3);
+  await assertSucceeds(ownerFirestore.doc(summaryRef.path).get());
+  await assertFails(publicContext.firestore().doc(summaryRef.path).get());
+
+  assert.equal((await invoke("retrieveTrackV2", { trackId })).error.status, "UNAUTHENTICATED");
+  const trackLookup = await invoke("retrieveTrackV2", { trackId }, user);
+  assert.equal(trackLookup.result?.data?.id, trackId, JSON.stringify(trackLookup));
+  const notificationInput = { ...fixtureSearch, language: "ko" };
+  assert.equal((await invoke("retrieveTrackNotiV2", notificationInput)).error.status, "UNAUTHENTICATED");
+  assert.deepEqual((await invoke("retrieveTrackNotiV2", notificationInput, user)).result, {
+    success: true,
+    data: null,
+  });
+  assert.deepEqual((await invoke("retrieveTrackNotiV2", {
+    ...notificationInput,
+    language: "en",
+    supportsSources: true,
+  }, user)).result, {
+    success: true,
+    data: null,
+  });
+
+  assert.equal((await invoke("requestStory", { trackId, language: "ko" })).error.status, "UNAUTHENTICATED");
+  assert.equal((await invoke("requestStory", { trackId, language: "ko", ownerUid: other.localId }, user)).error.status, "INVALID_ARGUMENT");
+  assert.equal((await invoke("requestStory", { trackId: [trackId], language: "ko" }, user)).error.status, "INVALID_ARGUMENT");
+  assert.equal((await invoke("requestStory", { trackId, language: "ko", extra: "x".repeat(9_000) }, user)).error.status, "INVALID_ARGUMENT");
+
+  const [first, same] = await Promise.all([
+    invoke("requestStory", { trackId, language: "ko" }, user),
+    invoke("requestStory", { trackId, language: "ko" }, user),
+  ]);
+  assert.ok(first.result?.requestId, JSON.stringify(first));
+  assert.equal(first.result.requestId, same.result.requestId);
+  const requestId = first.result.requestId;
+  const requestRef = rtdb.ref(`storyRequestsV2/${requestId}`);
+  const finished = await waitForTerminal(requestRef);
+  assert.deepEqual(finished, {
+    ownerUid: user.localId,
+    status: "FINISHED",
+    storyId,
+    updatedAt: finished.updatedAt,
+  });
+  assert.equal((await trackRef.get()).data().storyCount, 3);
+  assert.deepEqual(await readRequestAs(user, requestId), { status: 200, body: finished });
+  assert.equal((await readRequestAs(other, requestId)).status, 401);
+  assert.equal((await readRequestAs(null, requestId)).status, 401);
+  assert.equal((await readRequestAs(user, requestId, { status: "FAILED" })).status, 401);
+  assert.equal((await readRequestAs(user)).status, 401);
+
+  const retryTarget = "retry-track";
+  const firstRetry = await invoke("requestStory", { trackId: retryTarget, language: "ko" }, user);
+  assert.ok(firstRetry.result?.requestId, JSON.stringify(firstRetry));
+  const retryRef = rtdb.ref(`storyRequestsV2/${firstRetry.result.requestId}`);
+  const failed = await waitForTerminal(retryRef);
+  assert.equal(failed.status, "FAILED");
+  assert.equal(failed.errorCode, "TRACK_NOT_FOUND");
+
+  await db.doc(`tracks/${retryTarget}`).set(fixtureTrack);
+  const repairedStoryId = "retry-legacy-story-id";
+  await db.doc(`stories/${repairedStoryId}`).set({ ...(await storyRef.get()).data(), trackId: retryTarget });
+  const retry = await invoke("requestStory", { trackId: retryTarget, language: "ko", retry: true }, user);
+  assert.equal(retry.result.requestId, firstRetry.result.requestId);
+  assert.equal((await waitForTerminal(retryRef)).storyId, repairedStoryId);
+
+  const favoriteRef = storyRef.collection("favorites").doc(user.localId);
+  const reactionOp = { storyId, timestampInSeconds: 5.4, type: "emoji", content: "🔥", operationId: "retry-id" };
+  await assertFails(ownerFirestore.doc(storyRef.path).update({ "stats.favoriteCount": 99 }));
+  await assertFails(ownerFirestore.doc(trackRef.path).update({ "stats.viewCount": 99 }));
+  await assertFails(ownerFirestore.doc(favoriteRef.path).set({ userId: user.localId }));
+  await assertFails(ownerFirestore.doc(`${storyRef.path}/buckets/1`).set({ start: 5, end: 10, counts: {} }));
+  await assertFails(ownerFirestore.doc(`${storyRef.path}/reactions/manual`).set({ userId: user.localId }));
+
+  const favorites = await Promise.all([
+    invoke("setFavorite", { storyId, favorite: true }, user),
+    invoke("setFavorite", { storyId, favorite: true }, user),
+  ]);
+  assert.deepEqual(favorites.map(({ result }) => result), [
+    { favorite: true, favoriteCount: 5 }, { favorite: true, favoriteCount: 5 },
+  ]);
+  assert.equal((await summaryRef.get()).data().stats.favoriteCount, 5);
+  await assertSucceeds(ownerFirestore.doc(favoriteRef.path).get());
+  await assertFails(otherContext.firestore().doc(favoriteRef.path).get());
+  assert.equal((await invoke("setFavorite", { storyId, favorite: false }, user)).result.favoriteCount, 4);
+  assert.equal((await summaryRef.get()).data().stats.favoriteCount, 4);
+
+  const views = await Promise.all([
+    invoke("recordStoryView", { storyId }, user),
+    invoke("recordStoryView", { storyId }, user),
+  ]);
+  assert.deepEqual(views.map(({ result }) => result.viewCount), [13, 13]);
+  assert.equal((await summaryRef.get()).data().stats.viewCount, 13);
+
+  const reactions = await Promise.all([
+    invoke("createReaction", reactionOp, user),
+    invoke("createReaction", reactionOp, user),
+  ]);
+  assert.deepEqual(reactions.map(({ result }) => result.bucket.counts), [{ "🔥": 3 }, { "🔥": 3 }]);
+  const raw = (await storyRef.collection("reactions").get()).docs;
+  assert.equal(raw.length, 1);
+  assert.equal(raw[0].data().userId, user.localId);
+  await assertFails(ownerFirestore.doc(raw[0].ref.path).get());
+  await assertSucceeds(ownerFirestore.doc(`${storyRef.path}/buckets/1`).get());
+
+  const invalid = await invoke("createReaction", { ...reactionOp, operationId: "past-end", timestampInSeconds: 15 }, user);
+  assert.equal(invalid.error.status, "INVALID_ARGUMENT");
+  const sparse = await invoke("createReaction", { ...reactionOp, operationId: "first-in-bucket", timestampInSeconds: 11 }, user);
+  assert.deepEqual(sparse.result, { bucketId: "2", bucket: { start: 10, end: 15, counts: { "🔥": 1 } } });
+});

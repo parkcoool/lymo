@@ -1,1 +1,1 @@
-export { onStoryRequestCreate } from "./trigger";
+export { processStoryRequest, requestStory } from "./trigger";
