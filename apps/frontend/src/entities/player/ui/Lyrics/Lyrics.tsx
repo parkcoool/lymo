@@ -1,74 +1,61 @@
-import { LyricsProvider, WordNote } from "@lymo/schemas/shared";
-import { Ref } from "react";
+import type { LyricsProvider } from "@lymo/schemas/shared";
+import { memo } from "react";
 import { Text, View } from "react-native";
 
-import useActiveSentence from "@/entities/deviceMedia/hooks/useActiveSentence";
 import type { Section } from "@/entities/player/models/types";
 import Paragraph from "@/entities/player/ui/Paragraph";
 import Sentence from "@/entities/player/ui/Sentence";
 import getLyricsProviderName from "@/entities/story/utils/getLyricsProviderName";
-import { useSyncStore } from "@/shared/models/syncStore";
 
 import { styles } from "./styles";
 
-interface LyricsProps {
-  lyrics: Section[];
-  lyricsProvider?: LyricsProvider;
-  wordNotes?: WordNote[][];
-  activeSentenceRef: Ref<View>;
-  isCompleted?: boolean;
+export interface LyricRow {
+  note: Section["note"];
+  facts?: Section["facts"];
+  sectionIndex: number;
+  lyric: Section["lyrics"][number];
+  startsSection: boolean;
 }
 
-export default function Lyrics({
-  lyrics,
-  lyricsProvider,
-  wordNotes,
-  activeSentenceRef,
-  isCompleted = true,
-}: LyricsProps) {
-  const { isSynced } = useSyncStore();
+interface LyricsProps {
+  row: LyricRow;
+  activeSection: boolean;
+  activeLine: boolean;
+  isCompleted: boolean;
+}
 
-  const [activeSectionIndex, activeSentenceIndex] = useActiveSentence({
-    lyrics,
-    enabled: isSynced,
-  });
+const Lyrics = memo(function Lyrics({ row, activeSection, activeLine, isCompleted }: LyricsProps) {
+  const { lyric, note, facts, startsSection } = row;
 
-  // 가사 제공자 이름
-  const lyricsProviderName = lyricsProvider ? getLyricsProviderName(lyricsProvider) : null;
+  const sentence = (
+    <Sentence
+      sentence={lyric.text}
+      translation={lyric.translation}
+      wordNotes={lyric.wordNotes}
+      active={activeLine}
+    />
+  );
+  return (
+    <View style={[styles.lyrics, startsSection && styles.sectionStart]}>
+      {note ? (
+        <Paragraph note={note} facts={facts} active={activeSection} isCompleted={isCompleted}>
+          {sentence}
+        </Paragraph>
+      ) : (
+        <View style={styles.sentence}>{sentence}</View>
+      )}
+    </View>
+  );
+});
 
+export default Lyrics;
+
+export function LyricsFooter({ provider }: { provider?: LyricsProvider }) {
   return (
     <View style={styles.container}>
-      <View style={styles.lyrics}>
-        {lyrics.map((section, sectionIndex) => (
-          <Paragraph
-            key={sectionIndex}
-            note={section.note}
-            active={activeSectionIndex === sectionIndex}
-            isCompleted={isCompleted}
-          >
-            {section.lyrics.map((lyric, lyricIndex) => {
-              const isActive =
-                activeSectionIndex === sectionIndex && activeSentenceIndex === lyricIndex;
-              const sentenceKey = `${sectionIndex}-${lyricIndex}`;
-
-              return (
-                <Sentence
-                  key={sentenceKey}
-                  sentence={lyric.text}
-                  translation={lyric.translation}
-                  wordNote={wordNotes?.[sectionIndex]?.[lyricIndex]}
-                  active={isActive}
-                  ref={isActive ? activeSentenceRef : undefined}
-                />
-              );
-            })}
-          </Paragraph>
-        ))}
-      </View>
-
-      {lyricsProviderName && (
+      {provider && (
         <View style={styles.lyricsProviderWrapper}>
-          <Text style={styles.lyricsProviderText}>{`가사 제공: ${lyricsProviderName}`}</Text>
+          <Text style={styles.lyricsProviderText}>가사 제공: {getLyricsProviderName(provider)}</Text>
         </View>
       )}
     </View>

@@ -7,9 +7,10 @@ import SettingBottomSheet from "@/entities/setting/ui/SettingBottomSheet";
 
 interface HeaderConfigProps {
   backgroundColor: string;
+  trackId?: string;
 }
 
-export default function HeaderConfig({ backgroundColor }: HeaderConfigProps) {
+export default function HeaderConfig({ backgroundColor, trackId }: HeaderConfigProps) {
   const settingBottomSheetRef = useRef<BottomSheetModal>(null);
 
   const handleSettingOpen = () => {
@@ -33,7 +34,7 @@ export default function HeaderConfig({ backgroundColor }: HeaderConfigProps) {
         }}
       />
 
-      <SettingBottomSheet ref={settingBottomSheetRef} />
+      <SettingBottomSheet ref={settingBottomSheetRef} trackId={trackId} />
     </>
   );
 }

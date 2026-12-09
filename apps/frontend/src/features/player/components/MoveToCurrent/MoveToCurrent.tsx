@@ -6,28 +6,24 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { styles } from "./styles";
 
 interface MoveToCurrentProps {
-  activeSentenceY: number;
+  currentIsAbove: boolean;
   onPress: () => void;
-  height: number;
 }
 
 const slideInDown = SlideInDown.springify();
 const slideOutDown = SlideOutDown.springify();
 
-export default function MoveToCurrent({ activeSentenceY, onPress, height }: MoveToCurrentProps) {
+export default function MoveToCurrent({ currentIsAbove, onPress }: MoveToCurrentProps) {
   const { bottom } = useSafeAreaInsets();
-
-  const scrollDirection =
-    activeSentenceY < 0 ? "up" : activeSentenceY + 100 > height ? "down" : null;
 
   return (
     <View style={[styles.wrapper, { bottom: bottom + 20 }]}>
       <Animated.View entering={slideInDown} exiting={slideOutDown}>
-        <TouchableOpacity style={styles.button} onPress={onPress}>
+        <TouchableOpacity accessibilityRole="button" style={styles.button} onPress={onPress}>
           <MaterialIcons
             style={styles.icon}
             size={20}
-            name={scrollDirection === "up" ? "arrow-upward" : "arrow-downward"}
+            name={currentIsAbove ? "arrow-upward" : "arrow-downward"}
           />
           <Text style={styles.text}>현재 가사로 이동</Text>
         </TouchableOpacity>

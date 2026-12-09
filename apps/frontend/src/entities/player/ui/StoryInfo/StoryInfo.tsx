@@ -1,6 +1,5 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
-import { BaseStoryFields, Track } from "@lymo/schemas/doc";
-import { Suspense } from "react";
+import { BaseStoryFields } from "@lymo/schemas/doc";
 import { View, Text } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 
@@ -14,11 +13,10 @@ import { styles } from "./styles";
 
 interface StoryInfoProps {
   story: { id: string; data: BaseStoryFields };
-  track?: { id: string; data: Track };
   isCompleted: boolean;
 }
 
-export default function StoryInfo({ story, track, isCompleted }: StoryInfoProps) {
+export default function StoryInfo({ story, isCompleted }: StoryInfoProps) {
   const isStoryByBot = story.data.userId === "bot";
 
   return (
@@ -73,18 +71,12 @@ export default function StoryInfo({ story, track, isCompleted }: StoryInfoProps)
 
         {/* 좋아요 수 */}
         {isCompleted ? (
-          <Suspense fallback={<Skeleton style={styles.statSkeleton} opacity={0.3} />}>
-            <Animated.View
-              entering={FadeIn.duration(300)}
-              style={[styles.statWrapper, styles.pressable]}
-            >
-              <Favorite
-                storyId={story.id}
-                trackId={track?.id}
-                favoriteCount={story.data.stats.favoriteCount}
-              />
-            </Animated.View>
-          </Suspense>
+          <Animated.View
+            entering={FadeIn.duration(300)}
+            style={[styles.statWrapper, styles.pressable]}
+          >
+            <Favorite storyId={story.id} favoriteCount={story.data.stats.favoriteCount} />
+          </Animated.View>
         ) : (
           <Skeleton style={styles.statSkeleton} opacity={0.3} />
         )}

@@ -1,6 +1,9 @@
 import { Language } from "@lymo/schemas/shared";
 import { useQuery } from "@tanstack/react-query";
 
+import usePlayerQueriesEnabled from "@/shared/hooks/usePlayerQueriesEnabled";
+import { runWhenForeground } from "@/shared/utils/appForeground";
+
 import getStoryByTrackId from "../apis/getStoryByTrackId";
 
 interface UseTrackAndStoryQueryParams {
@@ -18,13 +21,15 @@ export default function useStoryQuery({
   language,
   enabled = true,
 }: UseTrackAndStoryQueryParams) {
+  const isPlayerActive = usePlayerQueriesEnabled();
   return useQuery({
     queryKey: ["story", trackId, language],
-    queryFn: async () => {
-      if (!trackId || !language) return null;
-      return getStoryByTrackId({ trackId, language });
-    },
-    enabled,
+    queryFn: ({ signal }) =>
+      runWhenForeground(signal, async () => {
+        if (!trackId || !language) return null;
+        return getStoryByTrackId({ trackId, language });
+      }),
+    enabled: enabled && isPlayerActive,
     staleTime: (query) => (query.state.data ? Infinity : 0),
   });
 }

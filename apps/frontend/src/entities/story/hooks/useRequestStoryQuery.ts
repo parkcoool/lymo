@@ -1,147 +1,101 @@
-import { BaseStoryFields, GeneratedStoryFields } from "@lymo/schemas/doc";
-import { RetrieveTrackInput } from "@lymo/schemas/functions";
-import { StoryRequest, StoryRequestSchema } from "@lymo/schemas/rtdb";
-import { Language, StoryGenerationStatus } from "@lymo/schemas/shared";
-import { ref, onValue, Unsubscribe, set, get } from "@react-native-firebase/database";
+import type { BaseStoryFields, GeneratedStoryFields } from "@lymo/schemas/doc";
+import type { RequestStoryInput, RequestStoryOutput } from "@lymo/schemas/functions";
+import { StoryRequestSchema, type StoryRequest } from "@lymo/schemas/rtdb";
+import { onValue, ref } from "@react-native-firebase/database";
+import { httpsCallable } from "@react-native-firebase/functions";
 import { experimental_streamedQuery as streamedQuery, useQuery } from "@tanstack/react-query";
-import * as Crypto from "expo-crypto";
-import { useEffect, useRef } from "react";
 
 import database from "@/core/database";
+import functions from "@/core/functions";
 import KnownError from "@/shared/errors/KnownError";
+import usePlayerQueriesEnabled from "@/shared/hooks/usePlayerQueriesEnabled";
+import { runWhenForeground } from "@/shared/utils/appForeground";
 import { createStreamChannel } from "@/shared/utils/createStreamChannel";
 
-type UseRequestStoryParams = RetrieveTrackInput & { language: Language };
-type UseRequestStoryResult =
-  | {
-      id: string;
-      data: BaseStoryFields & Partial<GeneratedStoryFields>;
-      status: StoryGenerationStatus;
-    }
-  | undefined;
+import getStoryById from "../apis/getStoryById";
 
-/**
- * 해석 생성을 요청하고 스냅샷을 구독하는 쿼리 훅입니다.
- * @param params 요청 파라미터
- * @returns 요청 상태를 반환합니다.
- */
-export default function useRequestStoryQuery(params: UseRequestStoryParams) {
-  const unsubscribe = useRef<Unsubscribe>(null);
+const requestStory = httpsCallable<RequestStoryInput, RequestStoryOutput>(functions, "requestStory");
+const REQUEST_TIMEOUT_MS = 6 * 60 * 1000;
 
-  useEffect(() => {
-    return () => unsubscribe.current?.();
-  }, []);
+type StoryProgress = {
+  id: string;
+  data: BaseStoryFields & Partial<GeneratedStoryFields>;
+  status: "IN_PROGRESS" | "FINISHED";
+};
 
+export default function useRequestStoryQuery(params: RequestStoryInput, userId: string) {
+  const enabled = usePlayerQueriesEnabled();
   return useQuery({
-    queryKey: ["request-story", params],
+    queryKey: ["request-story", userId, params],
+    enabled,
+    queryFn: streamedQuery<StoryProgress, StoryProgress | null>({
+      streamFn: async function* ({ signal }) {
+        const { data } = await runWhenForeground(signal, () => requestStory(params));
+        if (signal.aborted) return;
 
-    queryFn: streamedQuery<StoryRequest, UseRequestStoryResult>({
-      streamFn: async function* (context) {
-        // 1) 요청 문서 생성
-        const id = await Crypto.digestStringAsync(
-          Crypto.CryptoDigestAlgorithm.MD5,
-          JSON.stringify(params)
-        );
-        const storyRequestRef = ref(database, `storyRequests/${id}`);
+        const channel = createStreamChannel<StoryRequest>();
+        const requestRef = ref(database, `storyRequestsV2/${data.requestId}`);
+        const timeout = setTimeout(() => {
+          channel.fail(new Error("해석 생성 응답이 지연되고 있어요."));
+        }, REQUEST_TIMEOUT_MS);
+        signal.addEventListener("abort", channel.close, { once: true });
 
-        // 기존에 문서가 없는 경우에만 새로 생성
-        const existingSnapshot = await get(storyRequestRef);
-        if (!existingSnapshot.exists()) {
-          await set(storyRequestRef, { ...params, status: "PENDING" });
-        }
+        let unsubscribe: (() => void) | undefined;
+        try {
+          unsubscribe = onValue(
+            requestRef,
+            (snapshot) => {
+              const result = StoryRequestSchema.safeParse(snapshot.val());
+              if (!result.success) {
+                channel.fail(new Error("해석 요청 상태를 확인할 수 없어요."));
+                return;
+              }
+              channel.push(result.data);
+            },
+            channel.fail
+          );
 
-        // 2) 스트림 채널 생성
-        const streamChannel = createStreamChannel<StoryRequest>();
-
-        // 3) 기존 구독 해제 및 새 구독 시작
-        unsubscribe.current?.();
-        unsubscribe.current = onValue(
-          storyRequestRef,
-
-          // 3-1) 스냅샷 업데이트 처리
-          async (snapshot) => {
-            const storyRequest = StoryRequestSchema.safeParse(snapshot.val());
-
-            if (!storyRequest.success) {
-              streamChannel.fail(new Error("해석 요청 데이터가 올바르지 않습니다."));
+          for await (const update of channel.iterator()) {
+            if (signal.aborted) return;
+            if (update.status === "FAILED") throw new KnownError(update.errorCode);
+            if (update.status === "FINISHED") {
+              const story = await runWhenForeground(signal, () => getStoryById(update.storyId));
+              if (!signal.aborted) yield { ...story, status: "FINISHED" };
               return;
             }
-
-            // 오류가 발상한 경우
-            if (storyRequest.data.status === "FAILED") {
-              streamChannel.fail(new KnownError(storyRequest.data.errorCode));
+            if (update.status === "IN_PROGRESS") {
+              yield {
+                id: update.storyId,
+                status: "IN_PROGRESS",
+                data: {
+                  ...update,
+                  userAvatar: update.userAvatar ?? null,
+                  sectionNotes: toNullableArray(update.sectionNotes),
+                  lyricTranslations: toNullableArray(update.lyricTranslations),
+                },
+              };
             }
-
-            streamChannel.push(storyRequest.data);
-
-            // 생성이 완료된 경우
-            if (storyRequest.data.status === "FINISHED") {
-              unsubscribe.current?.();
-              streamChannel.close();
-            }
-          },
-
-          // 3-2) 에러 처리
-          async (err) => streamChannel.fail(err)
-        );
-
-        context.signal.addEventListener("abort", () => {
-          streamChannel.close();
-        });
-
-        yield* streamChannel.iterator();
-        unsubscribe.current?.();
-      },
-
-      reducer: (_acc, chunk) => {
-        if (chunk === undefined) return chunk;
-        if (
-          chunk.status === "IN_PROGRESS" ||
-          chunk.status === "COMPLETED" ||
-          chunk.status === "FINISHED"
-        ) {
-          // 1) userAvatar 변환
-          // string | null | undefined -> string | null 타입으로 변환
-          const userAvatar = chunk.userAvatar ?? null;
-
-          // 2) sectionNotes 변환
-          const sectionNotes = convertToNullableArray(chunk.sectionNotes);
-
-          // 3) lyricTranslations 변환
-          const lyricTranslations = convertToNullableArray(chunk.lyricTranslations);
-
-          return {
-            id: chunk.storyId,
-            data: { ...chunk, userAvatar, sectionNotes, lyricTranslations },
-            status: chunk.status,
-          };
+          }
+        } finally {
+          clearTimeout(timeout);
+          unsubscribe?.();
+          signal.removeEventListener("abort", channel.close);
+          channel.close();
         }
-        return undefined;
       },
-
-      initialValue: undefined,
+      reducer: (_previous, next) => next,
+      initialValue: null,
     }),
-
     retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    staleTime: (query) => (query.state.data?.status === "FINISHED" ? Infinity : 0),
   });
 }
 
-/**
- * `Record<number, string>` 또는 `(string | null)[]` 형태의 데이터를 `(string | null)[]` 배열로 변환합니다.
- */
-function convertToNullableArray(
-  data: Record<number, string> | (string | null)[] | undefined
-): (string | null)[] {
-  if (!data) return [];
+function toNullableArray(data?: Record<number, string> | (string | null)[]) {
+  if (data === undefined || Array.isArray(data)) return data;
 
-  if (Array.isArray(data)) {
-    return [...data];
-  }
-
-  const maxIndex = Math.max(...Object.keys(data).map((k) => Number(k)));
-  const result: (string | null)[] = [];
-  for (let i = 0; i <= maxIndex; i++) {
-    result.push(data[i] ?? null);
-  }
-  return result;
+  const maxIndex = Math.max(-1, ...Object.keys(data).map(Number));
+  return Array.from({ length: maxIndex + 1 }, (_, index) => data[index] ?? null);
 }

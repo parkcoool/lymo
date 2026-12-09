@@ -1,28 +1,30 @@
-import { WordNote } from "@lymo/schemas/shared";
+import type { WordNote } from "@lymo/schemas/shared";
 import { Text } from "react-native";
 
 import { styles } from "./styles";
 
-interface ContentProps {
-  sentence: string;
-  wordNote?: WordNote;
-}
+export default function Content({ sentence, wordNotes }: { sentence: string; wordNotes?: WordNote[] }) {
+  if (!wordNotes?.length) return sentence;
 
-export default function Content({ sentence, wordNote }: ContentProps) {
-  if (!wordNote?.word || !sentence.toLowerCase().includes(wordNote.word.toLowerCase())) {
-    return sentence;
+  const lowercase = sentence.toLowerCase();
+  const matches = wordNotes
+    .filter(({ word }) => word.length > 0)
+    .map(({ word }) => ({ start: lowercase.indexOf(word.toLowerCase()), length: word.length }))
+    .filter(({ start }) => start >= 0)
+    .sort((left, right) => left.start - right.start || right.length - left.length);
+
+  const parts = [];
+  let cursor = 0;
+  for (const { start, length } of matches) {
+    if (start < cursor) continue;
+    parts.push(sentence.slice(cursor, start));
+    parts.push(
+      <Text key={start} style={styles.highlight}>
+        {sentence.slice(start, start + length)}
+      </Text>
+    );
+    cursor = start + length;
   }
-
-  const word = wordNote.word;
-  const index = sentence.toLowerCase().indexOf(word.toLowerCase());
-  const before = sentence.substring(0, index);
-  const after = sentence.substring(index + word.length);
-
-  return (
-    <>
-      <Text>{before}</Text>
-      <Text style={styles.highlight}>{word}</Text>
-      <Text>{after}</Text>
-    </>
-  );
+  parts.push(sentence.slice(cursor));
+  return <>{parts}</>;
 }

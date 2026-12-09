@@ -1,149 +1,142 @@
-import { BaseStoryFields, GeneratedStoryFields, Track } from "@lymo/schemas/doc";
+import type { BaseStoryFields, GeneratedStoryFields, Track } from "@lymo/schemas/doc";
 import { useMemo } from "react";
-import { NativeScrollEvent, NativeSyntheticEvent, ScrollView, View } from "react-native";
+import { FlatList, View } from "react-native";
 import Animated, { FadeIn, LayoutAnimationConfig } from "react-native-reanimated";
 
+import usePlaybackClock from "@/entities/deviceMedia/hooks/usePlaybackClock";
+import useProcessLyrics from "@/entities/player/hooks/useProcessLyrics";
+import useTimestampDelayInSeconds from "@/entities/player/hooks/useTimestampDelay";
 import Intro from "@/entities/player/ui/Intro";
 import Lyrics from "@/entities/player/ui/Lyrics";
+import { LyricsFooter, type LyricRow } from "@/entities/player/ui/Lyrics/Lyrics";
 import Overview from "@/entities/player/ui/Overview";
 import StoryInfo from "@/entities/player/ui/StoryInfo";
 import StoryInfoSkeleton from "@/entities/player/ui/StoryInfo/StoryInfoSkeleton";
-import Emojis from "@/entities/reaction/ui";
 import useDominantColorQuery from "@/shared/hooks/useDominantColorQuery";
-import useWindowSize from "@/shared/hooks/useWindowSize";
-import useYOffsetInWindow from "@/shared/hooks/useYOffsetInWindow";
-import { useSyncStore } from "@/shared/models/syncStore";
+import type { DeviceMedia } from "@/shared/types/DeviceMedia";
 import mixColors from "@/shared/utils/mixColors";
 
 import useIncreaseViews from "../../hooks/useIncreaseViews";
-import useProcessLyrics from "../../hooks/useProcessLyrics";
-import useProcessWordNotes from "../../hooks/useProcessWordNotes";
 import useTracking from "../../hooks/useTracking";
 import MoveToCurrent from "../MoveToCurrent";
-import ReactionTrigger from "../ReactionTrigger";
 
 import HeaderConfig from "./HeaderConfig";
+import PlaybackReactions from "./PlaybackReactions";
 import { styles } from "./styles";
 
 interface PlayerViewProps {
   track?: { id: string; data: Track };
   story?: { id: string; data: BaseStoryFields & Partial<GeneratedStoryFields> };
-
-  /**
-   * `track`과 `story`가 모두 완전히 로드되었는지 여부
-   */
+  deviceMedia?: DeviceMedia;
   isCompleted?: boolean;
 }
 
-export default function PlayerView({ track, story, isCompleted = true }: PlayerViewProps) {
-  const { data: coverColor } = useDominantColorQuery(track?.data.albumArt);
+export default function PlayerView({ track, story, deviceMedia, isCompleted = true }: PlayerViewProps) {
+  const art = track?.data.albumArt?.trim() || deviceMedia?.albumArtBase64?.trim() || undefined;
+  const { data: coverColor } = useDominantColorQuery(art);
   const headerBackgroundColor = useMemo(
     () => mixColors([coverColor ?? "#000000", "#000000CC"]),
     [coverColor]
   );
 
-  const { height } = useWindowSize();
-  const { isSynced } = useSyncStore();
-
-  // 현재 활성화된 문장의 y 좌표 (in window)
-  const { y: currentY, measure, ref: currentRef } = useYOffsetInWindow();
-
-  // 트래킹 관련 로직
-  const {
-    isTrackingMode,
-    scrollViewRef,
-    handleScrollViewScroll,
-    handleScrollEnd,
-    handleMoveToCurrent,
-  } = useTracking({
-    currentY,
-    track: track?.data,
-  });
-
-  // 가사 및 단어 해석 처리
-  const processedLyrics = useProcessLyrics({ story: story?.data, track: track?.data });
-  const processedWordNotes = useProcessWordNotes({ story: story?.data, track: track?.data });
-
-  // 스크롤뷰 스크롤 핸들러
-  const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    handleScrollViewScroll(event);
-    measure();
-  };
-
-  // 조회수 증가
-  useIncreaseViews({ trackId: track?.id, storyId: story?.id });
-
-  // 렌더링 여부 결정
-  const shouldShowMoveToCurrent =
-    !isTrackingMode && (currentY < 0 || currentY + 100 > height) && isSynced;
-  const shouldShowReactionTrigger = !!story?.id && isSynced && isCompleted;
+  const clock = usePlaybackClock(track ? deviceMedia?.sessionKey : undefined);
+  const timestamp = clock === undefined ? undefined : clock.position / 1000;
+  const delay = useTimestampDelayInSeconds(track?.id);
+  const sections = useProcessLyrics({ story: story?.data, track: track?.data });
+  const rows = useMemo<LyricRow[]>(
+    () =>
+      sections.flatMap((section, sectionIndex) =>
+        section.lyrics.map((lyric, index) => ({
+          lyric,
+          sectionIndex,
+          note: index === 0 ? section.note : null,
+          facts: index === 0 ? section.facts : undefined,
+          startsSection: index === 0,
+        }))
+      ),
+    [sections]
+  );
+  const lyricTimestamp = timestamp === undefined ? -1 : timestamp + delay;
+  const activeIndex = rows.findIndex(
+    ({ lyric }) => lyric.start <= lyricTimestamp && lyricTimestamp < lyric.end
+  );
+  const activeSection = rows[activeIndex]?.sectionIndex;
+  const tracking = useTracking<LyricRow>(activeIndex);
+  useIncreaseViews(isCompleted ? story?.id : undefined);
+  const reactionTime =
+    isCompleted &&
+    clock?.isPlaying &&
+    timestamp !== undefined &&
+    timestamp >= 0 &&
+    timestamp < (track?.data.durationInSeconds ?? 0)
+      ? timestamp
+      : undefined;
 
   return (
     <>
       <View style={[styles.wrapper, { backgroundColor: coverColor }]}>
-        <ScrollView
+        <FlatList
+          ref={tracking.listRef}
           style={styles.content}
-          ref={scrollViewRef}
-          onScroll={handleScroll}
-          onMomentumScrollEnd={handleScrollEnd}
-        >
-          <View style={styles.topContent}>
-            {/* 곡 정보 */}
-            <Intro
-              title={track?.data.title}
-              artists={track?.data.artists}
-              album={track?.data.album}
-              albumArt={track?.data.albumArt}
-              coverColor={coverColor}
-              publishedAt={track?.data.publishedAt}
-            />
-
-            {/* 해석 정보 */}
-            {story ? (
-              <Animated.View entering={FadeIn.duration(300)}>
-                <StoryInfo story={story} track={track} isCompleted={isCompleted} />
-              </Animated.View>
-            ) : (
-              <StoryInfoSkeleton />
-            )}
-
-            {/* 개요 */}
-            <Overview overview={story?.data.overview} isCompleted={isCompleted} />
-          </View>
-
-          {/* 가사 */}
-          {processedLyrics && (
-            <Animated.View entering={FadeIn.duration(300)}>
-              <Lyrics
-                activeSentenceRef={currentRef}
-                lyrics={processedLyrics}
-                wordNotes={processedWordNotes}
-                lyricsProvider={story?.data.lyricsProvider}
+          data={rows}
+          keyExtractor={(_row, index) => String(index)}
+          initialNumToRender={8}
+          maxToRenderPerBatch={8}
+          windowSize={7}
+          onScrollBeginDrag={tracking.handleDrag}
+          onViewableItemsChanged={tracking.handleViewableItemsChanged}
+          onScrollToIndexFailed={tracking.handleScrollToIndexFailed}
+          ListHeaderComponent={
+            <View style={styles.topContent}>
+              <Intro
+                title={track?.data.title ?? deviceMedia?.title}
+                artists={track?.data.artists ?? (deviceMedia ? [deviceMedia.artist] : undefined)}
+                album={track?.data.album ?? deviceMedia?.album}
+                albumArt={art}
+                coverColor={coverColor}
+                publishedAt={track?.data.publishedAt}
+              />
+              {story ? (
+                <Animated.View entering={FadeIn.duration(300)}>
+                  <StoryInfo story={story} isCompleted={isCompleted} />
+                </Animated.View>
+              ) : (
+                <StoryInfoSkeleton />
+              )}
+              <Overview
+                overview={story?.data.overview}
+                facts={story?.data.generation?.overview?.groundedFacts}
                 isCompleted={isCompleted}
               />
-            </Animated.View>
-          )}
-        </ScrollView>
-
-        <LayoutAnimationConfig skipEntering>
-          {/* 현재 가사로 이동 */}
-          {shouldShowMoveToCurrent && (
-            <MoveToCurrent
-              activeSentenceY={currentY}
-              onPress={handleMoveToCurrent}
-              height={height}
+            </View>
+          }
+          renderItem={({ item, index }) => (
+            <Lyrics
+              row={item}
+              activeSection={activeSection === item.sectionIndex}
+              activeLine={index === activeIndex}
+              isCompleted={isCompleted}
             />
           )}
-
-          {/* 반응 트리거 */}
-          {shouldShowReactionTrigger && <ReactionTrigger storyId={story.id} />}
-
-          {story && <Emojis storyId={story.id} />}
+          ListFooterComponent={<LyricsFooter provider={story?.data.lyricsProvider} />}
+        />
+        <LayoutAnimationConfig skipEntering>
+          {tracking.showMoveToCurrent && (
+            <MoveToCurrent
+              currentIsAbove={tracking.currentIsAbove}
+              onPress={tracking.handleMoveToCurrent}
+            />
+          )}
+          {story && clock && isCompleted && (
+            <PlaybackReactions
+              key={`${story.id}:${clock.sessionKey}:${clock.seekVersion}`}
+              storyId={story.id}
+              seconds={reactionTime}
+            />
+          )}
         </LayoutAnimationConfig>
       </View>
-
-      {/* 헤더 설정 */}
-      <HeaderConfig backgroundColor={headerBackgroundColor} />
+      <HeaderConfig backgroundColor={headerBackgroundColor} trackId={track?.id} />
     </>
   );
 }

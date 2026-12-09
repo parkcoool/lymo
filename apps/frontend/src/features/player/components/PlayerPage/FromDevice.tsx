@@ -1,33 +1,34 @@
-import { useSettingStore } from "@/entities/setting/models/settingStore";
-import useStoryQuery from "@/entities/story/hooks/useStoryQuery";
 import useRetrieveTrack from "@/entities/track/hooks/useRetrieveTrack";
+import { useSyncStore } from "@/shared/models/syncStore";
+import type { DeviceMedia } from "@/shared/types/DeviceMedia";
 
+import ErrorIndicator from "../ErrorIndicator";
 import PlayerView from "../PlayerView";
 
-import StoryRequest from "./StoryRequest";
+import FromManual from "./FromManual";
 
-interface FromDeviceParams {
-  title: string;
-  artist: string;
-  durationInSeconds: number;
-}
+export default function FromDevice(deviceMedia: DeviceMedia) {
+  const { title, artist, durationInSeconds } = deviceMedia;
+  const { isSynced } = useSyncStore();
+  const { data: track, error, isFetching, refetch } = useRetrieveTrack({ title, artist, durationInSeconds });
 
-/**
- * 기기에서 재생 중인 곡의 정보와 그 해석을 불러와서 플레이어를 렌더링하는 컴포넌트입니다.
- */
-export default function FromDevice(params: FromDeviceParams) {
-  const { setting } = useSettingStore();
+  if (!track && error) {
+    return (
+      <ErrorIndicator
+        error={error}
+        retrying={isFetching}
+        retry={async () => void (await refetch())}
+      />
+    );
+  }
+  if (!track) return <PlayerView deviceMedia={deviceMedia} isCompleted={false} />;
 
-  const { data: track } = useRetrieveTrack(params);
-  const { data: story } = useStoryQuery({
-    trackId: track?.id,
-    language: setting.language,
-    enabled: !!track?.id,
-  });
-
-  // 1) 해석이 존재하지 않는 경우
-  if (story === null) return <StoryRequest track={track} {...params} />;
-
-  // 2) 해석이 존재하는 경우
-  return <PlayerView track={track} story={story} />;
+  return (
+    <FromManual
+      key={track.id}
+      trackId={track.id}
+      resolvedTrack={track}
+      deviceMedia={isSynced ? deviceMedia : undefined}
+    />
+  );
 }

@@ -1,4 +1,5 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
+import type { GroundedFact } from "@lymo/schemas/doc";
 import { memo, useEffect } from "react";
 import { View, Text } from "react-native";
 import Animated, {
@@ -16,16 +17,19 @@ import { useSettingStore } from "@/entities/setting/models/settingStore";
 import { colors } from "@/shared/constants/colors";
 import { useTypingAnimation } from "@/shared/hooks/useTypingAnimation";
 
+import GroundedSources from "../GroundedSources/GroundedSources";
+
 import { styles } from "./styles";
 
 interface ParagraphProps {
   note: string | null;
+  facts?: GroundedFact[];
   active: boolean;
   children: React.ReactNode;
   isCompleted?: boolean;
 }
 
-const Paragraph = memo(({ note, active, children, isCompleted = true }: ParagraphProps) => {
+const Paragraph = memo(({ note, facts, active, children, isCompleted = true }: ParagraphProps) => {
   const { setting } = useSettingStore();
 
   const parsedNote = note === "null" ? null : note;
@@ -71,6 +75,7 @@ const Paragraph = memo(({ note, active, children, isCompleted = true }: Paragrap
             </View>
 
             <Text style={styles.note}>{displayedNote}</Text>
+            {isCompleted && <GroundedSources facts={facts} lightBackground />}
           </View>
         </Animated.View>
       )}

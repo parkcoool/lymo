@@ -8,8 +8,16 @@ export const styles = StyleSheet.create({
   },
 
   lyrics: {
-    padding: 8,
-    gap: 20,
+    paddingHorizontal: 8,
+  },
+
+  sectionStart: {
+    paddingTop: 12,
+  },
+
+  sentence: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
   },
 
   lyricsProviderWrapper: {

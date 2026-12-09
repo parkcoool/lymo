@@ -1,29 +1,70 @@
-import { Track } from "@lymo/schemas/doc";
+import type { Track } from "@lymo/schemas/doc";
+import { ERROR_CODES } from "@lymo/schemas/error";
+import { useQuery } from "@tanstack/react-query";
 
 import { useSettingStore } from "@/entities/setting/models/settingStore";
+import getTrackById from "@/entities/story/apis/getTrackById";
 import useStoryQuery from "@/entities/story/hooks/useStoryQuery";
+import KnownError from "@/shared/errors/KnownError";
+import usePlayerQueriesEnabled from "@/shared/hooks/usePlayerQueriesEnabled";
+import type { DeviceMedia } from "@/shared/types/DeviceMedia";
+import { runWhenForeground } from "@/shared/utils/appForeground";
 
+import ErrorIndicator from "../ErrorIndicator";
 import PlayerView from "../PlayerView";
 
 import StoryRequest from "./StoryRequest";
 
 interface FromManualProps {
-  track: { id: string; data: Track };
+  trackId: string;
+  deviceMedia?: DeviceMedia;
+  resolvedTrack?: { id: string; data: Track };
 }
 
-/**
- * 수동으로 제공된 곡의 정보를 받아 그 해석을 불러와서 플레이어를 렌더링하는 컴포넌트입니다.
- */
-export default function FromManual({ track }: FromManualProps) {
+export default function FromManual({ trackId, deviceMedia, resolvedTrack }: FromManualProps) {
   const { setting } = useSettingStore();
-  const { data: story } = useStoryQuery({
-    trackId: track.id,
-    language: setting.language,
+  const isPlayerActive = usePlayerQueriesEnabled();
+  const trackQuery = useQuery({
+    queryKey: ["track-by-id", trackId],
+    queryFn: ({ signal }) =>
+      runWhenForeground(signal, async () => {
+        const data = await getTrackById(trackId);
+        if (!data) throw new KnownError(ERROR_CODES.TRACK_NOT_FOUND);
+        return { id: trackId, data };
+      }),
+    enabled: !resolvedTrack && isPlayerActive,
+    staleTime: 5 * 60 * 1000,
   });
+  const storyQuery = useStoryQuery({ trackId, language: setting.language });
+  const track = resolvedTrack ?? trackQuery.data;
 
-  // 1) 해석이 존재하지 않는 경우
-  if (story === null) return <StoryRequest track={track} />;
+  if (!track && trackQuery.error) {
+    return (
+      <ErrorIndicator
+        error={trackQuery.error}
+        retrying={trackQuery.isFetching}
+        retry={async () => void (await trackQuery.refetch())}
+      />
+    );
+  }
+  if (storyQuery.error) {
+    return (
+      <ErrorIndicator
+        error={storyQuery.error}
+        retrying={storyQuery.isFetching}
+        retry={async () => void (await storyQuery.refetch())}
+      />
+    );
+  }
+  if (track && storyQuery.data === null) {
+    return (
+      <StoryRequest
+        key={`${trackId}:${setting.language}`}
+        track={track}
+        deviceMedia={deviceMedia}
+      />
+    );
+  }
 
-  // 2) 해석이 존재하는 경우
-  return <PlayerView track={track} story={story} />;
+  return <PlayerView track={track} story={storyQuery.data ?? undefined} deviceMedia={deviceMedia} />;
 }

@@ -1,36 +1,43 @@
-import { View } from "react-native";
+import { useUserStore } from "@/entities/auth/model/userStore";
+import { useDeviceMediaStore } from "@/entities/deviceMedia/models/deviceMediaStore";
+import { useSettingStore } from "@/entities/setting/models/settingStore";
 
-import { useTrackSourceStore } from "@/entities/player/models/trackSourceStore";
-
+import ErrorIndicator from "../ErrorIndicator";
 import PlayerView from "../PlayerView";
 
 import FromDevice from "./FromDevice";
 import FromManual from "./FromManual";
-import { styles } from "./styles";
 
-export default function PlayerPage() {
-  const { trackSource } = useTrackSourceStore();
+interface PlayerPageProps {
+  trackId?: string;
+  source?: string;
+}
 
-  return (
-    <>
-      {!trackSource ? (
-        // trackSource가 없는 경우
-        <PlayerView />
-      ) : (
-        // trackSource가 있는 경우
-        <View style={styles.container}>
-          {trackSource.from === "manual" && (
-            <FromManual track={{ id: trackSource.track.id, data: trackSource.track }} />
-          )}
-          {trackSource.from === "device" && (
-            <FromDevice
-              title={trackSource.track.title}
-              artist={trackSource.track.artist}
-              durationInSeconds={trackSource.track.durationInSeconds}
-            />
-          )}
-        </View>
-      )}
-    </>
-  );
+export default function PlayerPage({ trackId, source }: PlayerPageProps) {
+  const { user, authError, retryAuth } = useUserStore();
+  const { ready, loadError, retryLoad } = useSettingStore();
+  const { deviceMedia, observing, retryObservation } = useDeviceMediaStore();
+
+  if (!user && authError) {
+    return <ErrorIndicator error={new Error("로그인에 실패했어요.")} retry={async () => retryAuth()} />;
+  }
+  if (loadError) {
+    return <ErrorIndicator error={new Error("저장된 설정을 불러오지 못했어요.")} retry={async () => retryLoad()} />;
+  }
+  if (!user || !ready) return <PlayerView isCompleted={false} />;
+  if (typeof trackId === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(trackId)) {
+    return <FromManual key={trackId} trackId={trackId} />;
+  }
+  if (source === "device") {
+    if (deviceMedia) return <FromDevice key={deviceMedia.sessionKey} {...deviceMedia} />;
+    if (observing) return <PlayerView isCompleted={false} />;
+    return (
+      <ErrorIndicator
+        error={new Error("재생 중인 곡을 찾을 수 없어요. 음악을 재생하고 다시 시도해주세요.")}
+        retry={async () => retryObservation()}
+      />
+    );
+  }
+
+  return <ErrorIndicator error={new Error("이 링크에 곡 정보가 없어요. 홈에서 곡을 열어주세요.")} />;
 }

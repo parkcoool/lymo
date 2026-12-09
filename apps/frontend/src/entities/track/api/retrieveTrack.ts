@@ -5,7 +5,7 @@ import functions from "@/core/functions";
 
 const retrieveTrack = httpsCallable<RetrieveTrackInput, RetrieveTrackOutput>(
   functions,
-  "retrieveTrack"
+  "retrieveTrackV2"
 );
 
 export default retrieveTrack;

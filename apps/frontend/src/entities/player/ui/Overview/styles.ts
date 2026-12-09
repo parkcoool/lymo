@@ -36,6 +36,10 @@ export const styles = StyleSheet.create({
     color: colors.onBackground,
   },
 
+  sources: {
+    paddingHorizontal: 16,
+  },
+
   invisible: {
     opacity: 0,
   },

@@ -1,4 +1,5 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
+import type { GroundedFact } from "@lymo/schemas/doc";
 import { useState } from "react";
 import { View, Text, TouchableOpacity } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
@@ -6,14 +7,17 @@ import Animated, { FadeIn } from "react-native-reanimated";
 import Skeleton from "@/shared/components/Skeleton";
 import { useTypingAnimation } from "@/shared/hooks/useTypingAnimation";
 
+import GroundedSources from "../GroundedSources/GroundedSources";
+
 import { styles } from "./styles";
 
 interface OverviewProps {
   overview?: string;
+  facts?: GroundedFact[];
   isCompleted?: boolean;
 }
 
-export default function Overview({ overview, isCompleted = true }: OverviewProps) {
+export default function Overview({ overview, facts, isCompleted = true }: OverviewProps) {
   const [expanded, setExpanded] = useState(false);
 
   // 개요 문자열 타이핑 애니메이션 적용
@@ -56,6 +60,9 @@ export default function Overview({ overview, isCompleted = true }: OverviewProps
         <MaterialIcons name={"expand-more"} size={20} style={styles.overviewButtonContent} />
         <Text style={styles.overviewButtonContent}>자세히 보기</Text>
       </TouchableOpacity>
+      {isCompleted && displayedOverview.length > 0 && (
+        <GroundedSources facts={facts} style={styles.sources} />
+      )}
     </View>
   );
 }

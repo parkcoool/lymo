@@ -11,21 +11,17 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import MediaNotificationListenerModule from "modules/media-notification-listener";
-
-import useCreateEmojiReactionMutation from "@/entities/reaction/hooks/useCreateEmojiReactionMutation";
-
 import { styles } from "./styles";
 
 interface ReactionTriggerProps {
-  storyId: string;
+  onReact: (emoji: ReactionEmoji) => void;
+  isPending: boolean;
 }
 
 const slideInDown = SlideInDown.springify();
 const slideOutDown = SlideOutDown.springify();
 
-export default function ReactionTrigger({ storyId }: ReactionTriggerProps) {
-  const { mutate: createEmojiReaction } = useCreateEmojiReactionMutation({ storyId });
+export default function ReactionTrigger({ onReact, isPending }: ReactionTriggerProps) {
   const { bottom } = useSafeAreaInsets();
 
   const [isOpen, setIsOpen] = useState(false);
@@ -34,18 +30,20 @@ export default function ReactionTrigger({ storyId }: ReactionTriggerProps) {
 
   const handleEmojiPress = (emoji: ReactionEmoji) => {
     Vibration.vibrate(10);
-    const mediaSessionInfo = MediaNotificationListenerModule.getCurrentMediaSession();
-    if (!mediaSessionInfo.hasSession) return;
-    const timestampInSeconds = mediaSessionInfo.position / 1000;
-
-    createEmojiReaction({ timestampInSeconds: timestampInSeconds, emoji });
+    onReact(emoji);
   };
 
   return (
     <>
       <View style={[styles.triggerWrapper, { bottom: bottom + 20 }]}>
         <Animated.View entering={slideInDown} exiting={slideOutDown}>
-          <TouchableOpacity style={styles.button} onPress={handleToggleOpen}>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="이모지 반응"
+            accessibilityState={{ expanded: isOpen }}
+            style={styles.button}
+            onPress={handleToggleOpen}
+          >
             <MaterialIcons style={styles.icon} size={20} name="add-reaction" />
           </TouchableOpacity>
         </Animated.View>
@@ -63,7 +61,14 @@ export default function ReactionTrigger({ storyId }: ReactionTriggerProps) {
               key={emoji}
               entering={ZoomIn.springify().delay(Math.max(0, 4 - index) * 50)}
             >
-              <TouchableOpacity style={styles.emojiWrapper} onPress={() => handleEmojiPress(emoji)}>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={`${emoji} 반응 보내기`}
+                accessibilityState={{ disabled: isPending }}
+                disabled={isPending}
+                style={styles.emojiWrapper}
+                onPress={() => handleEmojiPress(emoji)}
+              >
                 <Text style={styles.emoji}>{emoji}</Text>
               </TouchableOpacity>
             </Animated.View>

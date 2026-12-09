@@ -1,21 +1,34 @@
+import type { RecordStoryViewInput, RecordStoryViewOutput } from "@lymo/schemas/functions";
+import { httpsCallable } from "@react-native-firebase/functions";
+import { useMutation } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 
-import useIncreaseViewsMutation from "@/entities/player/hooks/useIncreaseViewsMutation";
+import functions from "@/core/functions";
+import updateCachedStoryStats from "@/entities/story/utils/updateCachedStoryStats";
 
-interface UseIncreaseViewsParams {
-  storyId?: string;
-  trackId?: string;
-}
+const recordStoryView = httpsCallable<RecordStoryViewInput, RecordStoryViewOutput>(
+  functions,
+  "recordStoryView"
+);
 
-export default function useIncreaseViews({ storyId, trackId }: UseIncreaseViewsParams) {
-  const { mutate: increaseViews } = useIncreaseViewsMutation();
-
-  const done = useRef(false);
+export default function useIncreaseViews(storyId?: string) {
+  const recorded = useRef(new Set<string>());
+  const inFlight = useRef(new Set<string>());
+  const { mutate } = useMutation({
+    mutationFn: async (id: string) => (await recordStoryView({ storyId: id })).data,
+    retry: 1,
+    onSuccess: ({ viewCount }, id, _context, { client }) => {
+      recorded.current.add(id);
+      updateCachedStoryStats(client, id, { viewCount });
+    },
+    onSettled: (_data, _error, id) => {
+      inFlight.current.delete(id);
+    },
+  });
 
   useEffect(() => {
-    if (storyId && !done.current) {
-      increaseViews({ storyId, trackId });
-      done.current = true;
-    }
-  }, [storyId, trackId, increaseViews]);
+    if (!storyId || recorded.current.has(storyId) || inFlight.current.has(storyId)) return;
+    inFlight.current.add(storyId);
+    mutate(storyId);
+  }, [storyId, mutate]);
 }

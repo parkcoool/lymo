@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { Text, View } from "react-native";
 import Animated, {
+  cancelAnimation,
   useAnimatedStyle,
   useSharedValue,
   withRepeat,
@@ -10,14 +11,12 @@ import Animated, {
   withDelay,
 } from "react-native-reanimated";
 
-import useEmojiQueue from "../hooks/useEmojiQueue";
+import { EMOJI_LIFETIME_MS, type EmojiItem } from "../utils/createEmojiQueue";
 
 import { styles } from "./styles";
 
-const EMOJI_TIMEOUT_MS = 3000; // >= 2500
-
 interface EmojisProps {
-  storyId: string;
+  items: EmojiItem[];
 }
 
 const FloatingEmoji = ({ emoji }: { emoji: string }) => {
@@ -27,7 +26,7 @@ const FloatingEmoji = ({ emoji }: { emoji: string }) => {
 
   useEffect(() => {
     // 랜덤한 속도로 위로 올라가기
-    const duration = EMOJI_TIMEOUT_MS + Math.random() * 2000;
+    const duration = EMOJI_LIFETIME_MS;
     const distance = -(300 + Math.random() * 100);
 
     translateY.value = withTiming(distance, {
@@ -57,8 +56,14 @@ const FloatingEmoji = ({ emoji }: { emoji: string }) => {
     // 0.5초 동안 나타나고, 대기 후 2초 동안 사라지기
     opacity.value = withSequence(
       withTiming(1, { duration: 500 }),
-      withDelay(EMOJI_TIMEOUT_MS - 2500, withTiming(0, { duration: 2000 }))
+      withDelay(EMOJI_LIFETIME_MS - 2500, withTiming(0, { duration: 2000 }))
     );
+
+    return () => {
+      cancelAnimation(translateX);
+      cancelAnimation(translateY);
+      cancelAnimation(opacity);
+    };
   }, [translateX, translateY, opacity]);
 
   const animatedStyle = useAnimatedStyle(() => ({
@@ -73,12 +78,10 @@ const FloatingEmoji = ({ emoji }: { emoji: string }) => {
   );
 };
 
-export default function Emojis({ storyId }: EmojisProps) {
-  const queue = useEmojiQueue({ storyId });
-
+export default function Emojis({ items }: EmojisProps) {
   return (
-    <View style={styles.container} pointerEvents="none">
-      {queue.map(({ id, emoji }) => (
+    <View style={styles.container} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {items.map(({ id, emoji }) => (
         <FloatingEmoji key={id} emoji={emoji} />
       ))}
     </View>
