@@ -100,7 +100,10 @@ test("Firebase rules and callables preserve owner boundaries and server-owned st
     createdAt: "2026-01-01T00:00:00.000Z",
     publishedAt: null,
     durationInSeconds: 15,
-    lyrics: { lrclib: [{ start: 0, end: 15, text: "fixture line" }] },
+    lyrics: { lrclib: [
+      { start: 0, end: 8, text: "오늘 I waited for you" },
+      { start: 8, end: 15, text: "처음처럼 또" },
+    ] },
     stats: { favoriteCount: 4, viewCount: 12 },
     storyCount: 3,
     scores: { trivia: 0, depth: 0, impact: 0 },
@@ -119,7 +122,7 @@ test("Firebase rules and callables preserve owner boundaries and server-owned st
 
   await trackRef.set(fixtureTrack);
   await db.doc("retrieveTrackCaches/legacy-cache").set({ ...fixtureSearch, trackId, createdAt: new Date() });
-  await storyRef.set({
+  const legacyStory = {
     trackId,
     trackTitle: fixtureTrack.title,
     trackArtists: fixtureTrack.artists,
@@ -135,9 +138,11 @@ test("Firebase rules and callables preserve owner boundaries and server-owned st
     overview: "개요",
     sectionBreaks: [],
     sectionNotes: [null],
-    lyricTranslations: ["테스트 가사"],
+    lyricTranslations: ["오늘 너를 기다렸어", null],
     wordNotes: [],
-  });
+    legacyEditorialMarker: "saved-without-generation-metadata",
+  };
+  await storyRef.set(legacyStory);
   await storyRef.collection("buckets").doc("1").set({
     start: 5,
     end: 10,
@@ -184,6 +189,16 @@ test("Firebase rules and callables preserve owner boundaries and server-owned st
   assert.equal((await invoke("requestStory", { trackId: [trackId], language: "ko" }, user)).error.status, "INVALID_ARGUMENT");
   assert.equal((await invoke("requestStory", { trackId, language: "ko", extra: "x".repeat(9_000) }, user)).error.status, "INVALID_ARGUMENT");
 
+  const sectionRetry = {
+    trackId,
+    language: "ko",
+    retrySectionNotes: true,
+    sectionNotesAttempt: "0aa640f8-33aa-45e0-8fce-b559d39094de",
+  };
+  assert.equal((await invoke("requestStory", sectionRetry)).error.status, "UNAUTHENTICATED");
+  assert.equal((await invoke("requestStory", { ...sectionRetry, sectionNotesAttempt: "invalid" }, user)).error.status, "INVALID_ARGUMENT");
+  assert.equal((await invoke("requestStory", { ...sectionRetry, retry: true }, user)).error.status, "INVALID_ARGUMENT");
+
   const [first, same] = await Promise.all([
     invoke("requestStory", { trackId, language: "ko" }, user),
     invoke("requestStory", { trackId, language: "ko" }, user),
@@ -199,7 +214,8 @@ test("Firebase rules and callables preserve owner boundaries and server-owned st
     storyId,
     updatedAt: finished.updatedAt,
   });
-  assert.equal((await trackRef.get()).data().storyCount, 3);
+  assert.deepEqual((await trackRef.get()).data(), fixtureTrack);
+  assert.deepEqual((await storyRef.get()).data(), legacyStory);
   assert.deepEqual(await readRequestAs(user, requestId), { status: 200, body: finished });
   assert.equal((await readRequestAs(other, requestId)).status, 401);
   assert.equal((await readRequestAs(null, requestId)).status, 401);
@@ -213,13 +229,22 @@ test("Firebase rules and callables preserve owner boundaries and server-owned st
   const failed = await waitForTerminal(retryRef);
   assert.equal(failed.status, "FAILED");
   assert.equal(failed.errorCode, "TRACK_NOT_FOUND");
+  assert.deepEqual((await invoke("requestStory", { trackId: retryTarget, language: "ko" }, user)).result, firstRetry.result);
+  assert.deepEqual((await retryRef.get()).val(), failed);
+  assert.equal((await readRequestAs(other, firstRetry.result.requestId, { status: "PENDING" })).status, 401);
 
   await db.doc(`tracks/${retryTarget}`).set(fixtureTrack);
   const repairedStoryId = "retry-legacy-story-id";
   await db.doc(`stories/${repairedStoryId}`).set({ ...(await storyRef.get()).data(), trackId: retryTarget });
-  const retry = await invoke("requestStory", { trackId: retryTarget, language: "ko", retry: true }, user);
-  assert.equal(retry.result.requestId, firstRetry.result.requestId);
+  const retryInput = { trackId: retryTarget, language: "ko", retry: true };
+  const retries = await Promise.all([
+    invoke("requestStory", retryInput, user),
+    invoke("requestStory", retryInput, user),
+  ]);
+  assert.deepEqual(retries.map(({ result }) => result), [firstRetry.result, firstRetry.result]);
   assert.equal((await waitForTerminal(retryRef)).storyId, repairedStoryId);
+  const receipts = await db.collection("storyCompletionReceipts").where("storyId", "==", repairedStoryId).get();
+  assert.equal(receipts.size, 1);
 
   const favoriteRef = storyRef.collection("favorites").doc(user.localId);
   const reactionOp = { storyId, timestampInSeconds: 5.4, type: "emoji", content: "🔥", operationId: "retry-id" };

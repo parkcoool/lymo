@@ -1,5 +1,6 @@
-import { GeneratedStoryFields, GroundedFact, Track } from "@lymo/schemas/doc";
-import { ERROR_CODES } from "@lymo/schemas/error";
+import { GeneratedStoryFields, GroundedFact, Story, StoryGeneration, Track } from "@lymo/schemas/doc";
+import { ERROR_CODES, ErrorCode } from "@lymo/schemas/error";
+import { StoryProgressFields, StoryReadyFields } from "@lymo/schemas/rtdb";
 import { Language, Lyric, LyricsProvider } from "@lymo/schemas/shared";
 
 import { aiModels } from "@/config/aiModels";
@@ -42,14 +43,66 @@ interface GenerateStoryInput {
   checkpoint: StoryCheckpoint;
   signal: AbortSignal;
   saveField: <K extends keyof StoryStages>(key: K, value: StoryStages[K]) => Promise<void>;
+  onSectionNotesFailed?: () => Promise<void>;
 }
 
-export function previewFields(checkpoint: StoryCheckpoint): Partial<GeneratedStoryFields> {
+export function checkpointFromStory(story: Story): StoryCheckpoint {
+  return {
+    ...(story.overview !== undefined ? {
+      overview: {
+        value: story.overview,
+        preview: null,
+        groundedFacts: story.generation?.overview?.groundedFacts ?? [],
+      },
+    } : {}),
+    ...(story.sectionBreaks !== undefined ? { sectionBreaks: story.sectionBreaks } : {}),
+    ...(story.lyricTranslations !== undefined ? { lyricTranslations: story.lyricTranslations } : {}),
+    ...(story.wordNotes !== undefined ? { wordNotes: story.wordNotes } : {}),
+  };
+}
+
+export function previewFields(
+  checkpoint: StoryCheckpoint,
+  sectionNotesErrorCode?: ErrorCode,
+  previousGeneration?: StoryGeneration
+): StoryProgressFields {
   const { overview, sectionNotes, ...plain } = checkpoint;
+  const configured = previousGeneration ?? aiModels;
+  const readyFields: StoryReadyFields = {};
+  const generation: StoryGeneration = {};
+  if (overview) {
+    readyFields.overview = true;
+    if (configured.overview) generation.overview = { ...configured.overview, groundedFacts: overview.groundedFacts };
+  }
+  if (plain.lyricTranslations) {
+    readyFields.lyricTranslations = true;
+    if (configured.lyricTranslations) generation.lyricTranslations = configured.lyricTranslations;
+  }
+  if (plain.sectionBreaks) {
+    readyFields.sectionBreaks = true;
+    if (configured.sectionBreaks) generation.sectionBreaks = configured.sectionBreaks;
+  }
+  if (plain.wordNotes) {
+    readyFields.wordNotes = true;
+    if (configured.wordNotes) generation.wordNotes = configured.wordNotes;
+  }
+  if (sectionNotes) {
+    readyFields.sectionNotes = true;
+    generation.sectionNotes = { ...aiModels.sectionNotes, groundedFacts: sectionNotes.groundedFacts };
+  }
+
   return {
     ...plain,
+    readyFields,
+    generation,
     ...(overview?.preview ? { overview: overview.preview } : {}),
-    ...(sectionNotes?.preview ? { sectionNotes: sectionNotes.preview } : {}),
+    ...(overview && overview.value !== overview.preview ? { overviewFull: overview.value } : {}),
+    ...(sectionNotes ? {
+      sectionNotes: sectionNotes.preview,
+      ...(sectionNotes.groundedFacts.length ? { sectionNotesFull: sectionNotes.value } : {}),
+    } : {}),
+    sectionNotesStatus: sectionNotes ? "READY" : sectionNotesErrorCode ? "FAILED" : "IN_PROGRESS",
+    ...(sectionNotesErrorCode ? { sectionNotesErrorCode } : {}),
   };
 }
 
@@ -70,6 +123,7 @@ export async function generateStory({
   checkpoint,
   signal,
   saveField,
+  onSectionNotesFailed,
 }: GenerateStoryInput, generators: StoryGenerators): Promise<GeneratedStoryFields> {
   const lyrics = getStoryLyrics(track, lyricsProvider);
   const trackInfo = {
@@ -106,10 +160,21 @@ export async function generateStory({
         start = end + 1;
         return section;
       });
-      const sectionNotes = await stage("sectionNotes", () =>
-        generators.generateSectionNotes({ trackInfo, lyrics: sectionedLyrics, config }, options)
-      );
-      return { sectionBreaks, sectionNotes };
+      try {
+        const sectionNotes = await stage("sectionNotes", async () => {
+          const result = await generators.generateSectionNotes(
+            { trackInfo, lyrics: sectionedLyrics, config }, options
+          );
+          if (result.value.length !== sectionedLyrics.length) {
+            throw new KnownError(ERROR_CODES.AI_GENERATION_FAILED);
+          }
+          return result;
+        });
+        return { sectionBreaks, sectionNotes };
+      } catch {
+        await onSectionNotesFailed?.();
+        return { sectionBreaks, sectionNotes: null };
+      }
     })(),
     stage("lyricTranslations", () => generators.generateTranslations({ lyrics, config }, options)),
     stage("overview", () => generators.generateOverview({ trackInfo, lyrics: lines, config }, options)),
@@ -125,13 +190,17 @@ export async function generateStory({
   const { sectionBreaks, sectionNotes } = sections.value;
   return {
     sectionBreaks,
-    sectionNotes: sectionNotes.value,
+    sectionNotes: sectionNotes?.value ?? Array<string | null>(sectionBreaks.length + 1).fill(null),
+    sectionNotesStatus: sectionNotes ? "READY" : "FAILED",
+    ...(sectionNotes ? {} : { sectionNotesErrorCode: ERROR_CODES.AI_GENERATION_FAILED }),
     lyricTranslations: translations.value,
     overview: overview.value.value,
     wordNotes: words.value,
     generation: {
       sectionBreaks: { ...aiModels.sectionBreaks, ...(lyrics.length < 2 ? { skipped: true } : {}) },
-      sectionNotes: { ...aiModels.sectionNotes, groundedFacts: sectionNotes.groundedFacts },
+      ...(sectionNotes ? {
+        sectionNotes: { ...aiModels.sectionNotes, groundedFacts: sectionNotes.groundedFacts },
+      } : {}),
       lyricTranslations: aiModels.lyricTranslations,
       overview: { ...aiModels.overview, groundedFacts: overview.value.groundedFacts },
       wordNotes: aiModels.wordNotes,

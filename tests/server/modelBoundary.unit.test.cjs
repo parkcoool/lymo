@@ -44,6 +44,7 @@ const translationInput = {
   lyrics: [
     { start: 0, end: 1, text: "오늘 / this still feels new." },
     { start: 1, end: 2, text: "Second line." },
+    { start: 2, end: 3, text: "처음 같은 오늘" },
   ],
   config: { language: "ko" },
 };
@@ -53,16 +54,22 @@ const wordNotesInput = {
   config: { language: "ko" },
 };
 
-test("Genkit JSON generation retries a malformed response and returns the ordered valid response", async () => {
+test("translation retries malformed output and keeps mixed-language lines at their original indices", async () => {
+  const before = structuredClone(translationInput);
   modelReplies.push("malformed", JSON.stringify([
+    { index: 2, text: null },
     { index: 1, text: "두 번째 줄" },
-    { index: 0, text: "첫 번째 줄" },
+    { index: 0, text: "오늘도 아직 새롭게 느껴져" },
   ]));
   const result = await generateLyricsTranslationsFlow(translationInput);
-  assert.deepEqual(result, ["첫 번째 줄", "두 번째 줄"]);
+  assert.deepEqual(result, ["오늘도 아직 새롭게 느껴져", "두 번째 줄", null]);
+  assert.deepEqual(translationInput, before);
   assert.equal(modelReplies.length, 0);
-  assert.equal(requests.at(-1).model, "googleai/gemini-3.8-flash");
-  assert.equal(requests.at(-1).output.jsonSchema.maxItems, 2);
+
+  const request = requests.at(-1);
+  assert.equal(request.model, "googleai/gemini-3.8-flash");
+  assert.equal(request.output.jsonSchema.maxItems, 3);
+  assert.deepEqual(JSON.parse(request.prompt).lyrics, before.lyrics.map(({ text }, index) => ({ index, text })));
 });
 
 test("Genkit story streaming publishes the same validated word notes as its final output", async () => {
@@ -145,6 +152,21 @@ test("overview adds only the fact tied to an actual provider citation", async ()
   assert.equal(request.model, "vertexai/gemini-3.8-flash");
   assert.deepEqual(request.config.googleSearchRetrieval, {});
   assert.equal(request.output.jsonSchema.properties.facts.maxItems, 3);
+});
+
+test("facts-only overview retains its source in final output and emits no uncited preview", async () => {
+  const claim = "이 녹음은 2018년에 발매됐다.";
+  modelReplies.push(citeJson({ interpretation: null, facts: [claim] }, claim));
+  const { stream, output } = generateTrackOverviewFlow.stream(wordNotesInput);
+  const preview = [];
+  for await (const chunk of stream) preview.push(chunk);
+
+  assert.deepEqual(preview, []);
+  assert.deepEqual(await output, {
+    value: claim,
+    preview: null,
+    groundedFacts: [{ claim, sources: [{ url: "https://example.org/liner-notes", title: "Liner notes" }] }],
+  });
 });
 
 test("section results keep their indices and hide facts when provider suggestions cannot be shown", async () => {

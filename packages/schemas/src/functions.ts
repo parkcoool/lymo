@@ -70,6 +70,12 @@ const StoryRequestOptions = {
   retry: z.boolean().optional(),
 };
 export const RequestStoryInputSchema = z.union([
+  z.object({
+    trackId: TrackIdSchema,
+    language: LanguageSchema,
+    retrySectionNotes: z.literal(true),
+    sectionNotesAttempt: z.string().uuid(),
+  }).strict(),
   z.object({ trackId: TrackIdSchema, ...StoryRequestOptions }).strict(),
   TrackSearchSchema.extend(StoryRequestOptions).strict(),
 ]);

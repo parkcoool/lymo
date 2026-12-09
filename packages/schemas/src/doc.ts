@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { errorCode } from "./error";
 import {
   LanguageSchema,
   LyricSchema,
@@ -31,7 +32,7 @@ export const StoryGenerationSchema = z.object({
   lyricTranslations: GenerationMetadataSchema,
   sectionNotes: GenerationMetadataSchema,
   wordNotes: GenerationMetadataSchema,
-});
+}).partial();
 export type StoryGeneration = z.infer<typeof StoryGenerationSchema>;
 
 const InsightScoreValueSchema = z.number().int().min(0).max(100);
@@ -130,6 +131,9 @@ export const GeneratedStoryFieldsSchema = z.object({
   sectionNotes: z.string().nullable().array(),
   wordNotes: WordNoteSchema.array(),
   generation: StoryGenerationSchema.optional(),
+  sectionNotesStatus: z.enum(["READY", "FAILED"]).optional(),
+  sectionNotesErrorCode: errorCode.optional(),
+  sectionNotesAttempt: z.string().uuid().optional(),
 });
 export type GeneratedStoryFields = z.infer<typeof GeneratedStoryFieldsSchema>;
 

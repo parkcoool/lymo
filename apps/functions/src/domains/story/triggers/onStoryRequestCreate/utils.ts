@@ -1,5 +1,6 @@
-import { BaseStoryFields, GeneratedStoryFields, Story, Track } from "@lymo/schemas/doc";
+import { BaseStoryFields, Story, Track } from "@lymo/schemas/doc";
 import { ErrorCode } from "@lymo/schemas/error";
+import { StoryProgressFields } from "@lymo/schemas/rtdb";
 import { Language, LyricsProvider } from "@lymo/schemas/shared";
 import admin from "firebase-admin";
 import { Reference } from "firebase-admin/database";
@@ -26,7 +27,7 @@ export function isRequestStale(data: { updatedAt?: unknown; startedAt?: unknown 
 
 export async function updateActiveRequest(
   { ref, attempt, worker }: ActiveRequest,
-  update: (record: Record<string, unknown>, timestamp: string) => object
+  update: (record: Record<string, unknown>, timestamp: string) => object | undefined
 ) {
   const timestamp = new Date().toISOString();
   await ref.transaction((record) => {
@@ -57,28 +58,41 @@ export function storyFields(track: Track, trackId: string, language: Language, l
   } satisfies Story;
 }
 
-export async function initializePreview(
+export interface FinishedStory {
+  storyId: string;
+  sectionNotesAttempt?: string;
+}
+
+export async function publishPreview(
   request: ActiveRequest,
   storyId: string,
   base: BaseStoryFields,
-  checkpoint: Partial<GeneratedStoryFields>
+  progress: StoryProgressFields,
+  revision: number
 ) {
-  await updateActiveRequest(request, (record, updatedAt) => ({
-    ...record,
-    ...base,
-    ...checkpoint,
-    updatedAt,
-    storyId,
-    status: "IN_PROGRESS",
-  }));
+  await updateActiveRequest(request, (record, updatedAt) => {
+    if (record.status === "IN_PROGRESS" &&
+      typeof record.progressRevision === "number" && record.progressRevision >= revision) return;
+
+    return {
+      ...record,
+      ...base,
+      ...progress,
+      sectionNotesErrorCode: progress.sectionNotesErrorCode ?? null,
+      updatedAt,
+      storyId,
+      status: "IN_PROGRESS",
+      progressRevision: revision,
+    };
+  });
 }
 
-export async function publishFinished(request: ActiveRequest, storyId: string) {
+export async function publishFinished(request: ActiveRequest, story: FinishedStory) {
   await updateActiveRequest(request, ({ ownerUid }, updatedAt) => ({
     ownerUid,
     updatedAt,
     status: "FINISHED",
-    storyId,
+    ...story,
   }));
 }
 

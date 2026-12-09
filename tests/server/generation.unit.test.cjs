@@ -6,7 +6,7 @@ const built = "../../apps/functions/lib/apps/functions/src";
 const parseLyrics = require(built + "/shared/utils/parseLyrics").default;
 const { orderIndexedValues, validSectionBreaks } = require(built + "/shared/utils/indexedValues");
 const { retryGeneration } = require(built + "/shared/utils/retryGeneration");
-const { generateStory, previewFields } = require(built + "/domains/story/flows/generateStory/flow");
+const { checkpointFromStory, generateStory, previewFields } = require(built + "/domains/story/flows/generateStory/flow");
 const { aiModels } = require(built + "/config/aiModels");
 const {
   canCacheInsight, insightScoreKey, readInsightScores,
@@ -155,6 +155,123 @@ test("retry resumes the missing AI stage and preserves completed checkpoints", a
   assert.equal(result.generation.overview.provider, "vertexai");
 });
 
+test("translations and overview publish independently while notes wait, then retry only notes", { timeout: 5_000 }, async () => {
+  const lyrics = [
+    { text: "달 아래 I keep walking", start: 0, end: 1 },
+    { text: "The night is still young", start: 1, end: 2 },
+    { text: "멀어지는 불빛", start: 2, end: 3 },
+  ];
+  const checkpoint = {};
+  const translations = Promise.withResolvers();
+  const overview = Promise.withResolvers();
+  const notes = Promise.withResolvers();
+  const notesStarted = Promise.withResolvers();
+  const translationsSaved = Promise.withResolvers();
+  const overviewSaved = Promise.withResolvers();
+  const track = { title: "달빛 기록", artists: ["예시 가수"], album: null, lyrics: { lrclib: lyrics } };
+  const translated = ["달 아래 나는 계속 걸어가", "밤은 아직 깊지 않았어", null];
+  const description = { value: "달빛을 따라 걸으며 뒤돌아보는 노래.", preview: "달빛을 따라 걸으며 뒤돌아보는 노래.", groundedFacts: [] };
+  const input = {
+    track,
+    lyricsProvider: "lrclib",
+    language: "ko",
+    checkpoint,
+    signal: new AbortController().signal,
+    async saveField(key, value) {
+      checkpoint[key] = structuredClone(value);
+      if (key === "lyricTranslations") translationsSaved.resolve();
+      if (key === "overview") overviewSaved.resolve();
+    },
+  };
+  const pending = generateStory(input, {
+    async generateSectionBreaks() { return [0]; },
+    async generateSectionNotes({ lyrics: sections }) {
+      notesStarted.resolve(sections);
+      return notes.promise;
+    },
+    async generateTranslations({ lyrics: inputLyrics }) {
+      assert.deepEqual(inputLyrics, lyrics);
+      return translations.promise;
+    },
+    async generateOverview() { return overview.promise; },
+    async generateWordNotes() { return []; },
+  });
+  let finished = false;
+  const generation = pending.then((result) => {
+    finished = true;
+    return { result };
+  }, (error) => {
+    finished = true;
+    return { error };
+  });
+
+  assert.deepEqual(await notesStarted.promise, [["달 아래 I keep walking"], ["The night is still young", "멀어지는 불빛"]]);
+  translations.resolve(translated);
+  await translationsSaved.promise;
+  assert.deepEqual(checkpoint.lyricTranslations, translated);
+  assert.equal(Object.hasOwn(checkpoint, "overview"), false);
+  assert.equal(Object.hasOwn(checkpoint, "sectionNotes"), false);
+  const beforeOverview = previewFields(checkpoint);
+  assert.equal(beforeOverview.readyFields.lyricTranslations, true);
+  assert.equal(beforeOverview.readyFields.overview, undefined);
+  assert.equal(beforeOverview.readyFields.sectionNotes, undefined);
+  assert.equal(beforeOverview.sectionNotesStatus, "IN_PROGRESS");
+  assert.equal(finished, false);
+
+  overview.resolve(description);
+  await overviewSaved.promise;
+  assert.deepEqual(checkpoint.overview, description);
+  assert.equal(Object.hasOwn(checkpoint, "sectionNotes"), false);
+  const beforeNotes = previewFields(checkpoint);
+  assert.equal(beforeNotes.readyFields.overview, true);
+  assert.equal(beforeNotes.readyFields.sectionNotes, undefined);
+  assert.equal(beforeNotes.overview, description.value);
+  assert.equal(beforeNotes.sectionNotesStatus, "IN_PROGRESS");
+  assert.equal(finished, false);
+
+  notes.reject(new Error("section provider unavailable"));
+  const { result, error } = await generation;
+  assert.ifError(error);
+  assert.equal(result.sectionNotesStatus, "FAILED");
+  assert.equal(result.sectionNotesErrorCode, "AI_GENERATION_FAILED");
+  assert.deepEqual(result.sectionNotes, [null, null]);
+  assert.equal(Object.hasOwn(result.generation, "sectionNotes"), false);
+  assert.deepEqual(result.lyricTranslations, translated);
+  assert.equal(result.overview, description.value);
+  assert.equal(Object.hasOwn(checkpoint, "sectionNotes"), false);
+
+  const retryCheckpoint = checkpointFromStory(structuredClone(result));
+  assert.equal(Object.hasOwn(retryCheckpoint, "sectionNotes"), false);
+  const failedPreview = previewFields(retryCheckpoint, result.sectionNotesErrorCode, result.generation);
+  assert.equal(failedPreview.sectionNotesStatus, "FAILED");
+  assert.equal(failedPreview.sectionNotesErrorCode, "AI_GENERATION_FAILED");
+  assert.equal(failedPreview.readyFields.lyricTranslations, true);
+  assert.equal(failedPreview.readyFields.overview, true);
+  assert.equal(failedPreview.readyFields.sectionNotes, undefined);
+  assert.equal(failedPreview.overview, undefined);
+  assert.equal(failedPreview.overviewFull, description.value);
+  const writes = [];
+  const recoveredNotes = ["첫 줄의 발걸음은 출발을 뜻한다.", "불빛이 멀어지면서 여운을 남긴다."];
+  const unexpected = (stage) => async () => assert.fail(`Retry called completed stage: ${stage}`);
+  const recovered = await generateStory({
+    ...input,
+    checkpoint: retryCheckpoint,
+    async saveField(key) { writes.push(key); },
+  }, {
+    generateSectionBreaks: unexpected("sectionBreaks"),
+    generateTranslations: unexpected("lyricTranslations"),
+    generateOverview: unexpected("overview"),
+    generateWordNotes: unexpected("wordNotes"),
+    async generateSectionNotes() { return { value: recoveredNotes, preview: recoveredNotes, groundedFacts: [] }; },
+  });
+  assert.deepEqual(writes, ["sectionNotes"]);
+  assert.equal(recovered.sectionNotesStatus, "READY");
+  assert.equal(recovered.sectionNotesErrorCode, undefined);
+  assert.deepEqual(recovered.sectionNotes, recoveredNotes);
+  assert.deepEqual(recovered.lyricTranslations, translated);
+  assert.equal(recovered.overview, description.value);
+});
+
 test("notification scores are isolated by source capability, language, and generation version", () => {
   const scores = { trivia: 5, depth: 10, impact: 15 };
   const lyricsScope = insightScoreKey("ko", false);
@@ -192,7 +309,7 @@ test("notification scores are isolated by source capability, language, and gener
   }), true);
 });
 
-test("RTDB preview projects only lyric interpretation, including restored checkpoints", () => {
+test("facts-only preview uses the cited fields while legacy preview keeps only lyric interpretation", () => {
   const publicationFact = "공개된 날짜는 5월 1일이다.";
   const groundedFacts = [{ claim: publicationFact, sources: [{ url: "https://example.org" }] }];
   const checkpoint = {
@@ -204,9 +321,29 @@ test("RTDB preview projects only lyric interpretation, including restored checkp
     },
     lyricTranslations: ["떠나는 순간."],
   };
-  assert.deepEqual(previewFields(checkpoint), {
-    sectionNotes: ["화자가 떠나는 순간이다.", null],
-    lyricTranslations: ["떠나는 순간."],
+  const progress = previewFields(checkpoint);
+  assert.equal(progress.overview, undefined);
+  assert.equal(progress.overviewFull, publicationFact);
+  assert.deepEqual(progress.generation.overview.groundedFacts, groundedFacts);
+  assert.deepEqual(progress.sectionNotes, ["화자가 떠나는 순간이다.", null]);
+  assert.deepEqual(progress.sectionNotesFull, checkpoint.sectionNotes.value);
+  assert.deepEqual(progress.generation.sectionNotes.groundedFacts, groundedFacts);
+  assert.deepEqual(progress.lyricTranslations, ["떠나는 순간."]);
+  assert.deepEqual(progress.readyFields, { overview: true, lyricTranslations: true, sectionNotes: true });
+  assert.equal(progress.sectionNotesStatus, "READY");
+});
+
+test("mixed overview preserves the legacy lyric preview and sends the extra fact with sources", () => {
+  const interpretation = "멀어지는 불빛을 보며 남겨진 마음을 노래한다.";
+  const claim = "이 곡은 5월 1일에 공개됐다.";
+  const groundedFacts = [{ claim, sources: [{ url: "https://example.org/catalog" }] }];
+  const progress = previewFields({
+    overview: { preview: interpretation, value: interpretation + "\n\n" + claim, groundedFacts },
   });
-  assert.equal(checkpoint.overview.value, publicationFact);
+
+  assert.equal(progress.overview, interpretation);
+  assert.equal(progress.overviewFull, interpretation + "\n\n" + claim);
+  assert.deepEqual(progress.generation.overview.groundedFacts, groundedFacts);
+  assert.equal(progress.readyFields.overview, true);
+  assert.equal(progress.sectionNotesStatus, "IN_PROGRESS");
 });

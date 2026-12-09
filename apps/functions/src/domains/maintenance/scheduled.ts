@@ -116,7 +116,13 @@ export const maintainStoryRequests = onSchedule("every 5 minutes", async () => {
         if (current === null) return null;
         if (current.attempt !== attempt || !isRequestStale(current, now)) return;
         const terminal = receipt?.storyId
-          ? { status: "FINISHED", storyId: receipt.storyId }
+          ? {
+            status: "FINISHED",
+            storyId: receipt.storyId,
+            ...(typeof receipt.sectionNotesAttempt === "string"
+              ? { sectionNotesAttempt: receipt.sectionNotesAttempt }
+              : {}),
+          }
           : { status: "FAILED", errorCode: ERROR_CODES.AI_GENERATION_FAILED };
         return { ownerUid: current.ownerUid, updatedAt: new Date(now).toISOString(), ...terminal };
       }, undefined, false);

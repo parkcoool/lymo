@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { ERROR_CODES } from "@lymo/schemas/error";
 import { RequestStoryInputSchema } from "@lymo/schemas/functions";
 import { StoryRequestSchema } from "@lymo/schemas/rtdb";
+import admin from "firebase-admin";
 import { logger } from "firebase-functions";
 import { onValueWritten } from "firebase-functions/database";
 import { onCall } from "firebase-functions/https";
@@ -15,6 +16,7 @@ import { getOrCreateTrack } from "@/shared/tools/getOrCreateTrack";
 
 import { ensureDefaultStory } from "./helpers";
 import {
+  FinishedStory,
   STORY_WORKER_TIMEOUT_SECONDS,
   STALE_REQUEST_MS,
   isRequestStale,
@@ -27,18 +29,38 @@ const databaseRegion = defineString("LYMO_DATABASE_REGION", { default: "us-centr
 
 export const requestStory = onCall({ enforceAppCheck }, async (request) => {
   const { uid, input } = authenticatedInput(request, RequestStoryInputSchema);
-  const { language, retry, ...search } = input;
-  const requestId = "trackId" in search
-    ? documentKey(uid, language, search.trackId)
-    : documentKey(uid, language, search.title, search.artist, search.durationInSeconds);
+  const { language } = input;
+  const retry = "retry" in input && input.retry === true;
+  const sectionNotesAttempt = "retrySectionNotes" in input ? input.sectionNotesAttempt : undefined;
+  const search = "trackId" in input
+    ? { trackId: input.trackId }
+    : { title: input.title, artist: input.artist, durationInSeconds: input.durationInSeconds };
+  const requestId = "trackId" in input
+    ? documentKey(uid, language, input.trackId)
+    : documentKey(uid, language, input.title, input.artist, input.durationInSeconds);
   const ref = storyRequestRef(requestId);
   const now = Date.now();
   const existing = (await ref.get()).val();
-  const canStart = (record: typeof existing) =>
-    !record ||
-    (record.ownerUid === uid &&
-      (record.status === "FAILED" ? retry === true :
-        record.status !== "FINISHED" && isRequestStale(record, now)));
+  let retryingFinishedStory = false;
+  if (sectionNotesAttempt && existing?.status === "FINISHED" && existing.ownerUid === uid &&
+    typeof existing.storyId === "string") {
+    const story = (await admin.firestore().collection("stories").doc(existing.storyId).get()).data();
+    retryingFinishedStory = story?.userId === "bot" && story.trackId === search.trackId &&
+      story.language === language && story.sectionNotesStatus === "FAILED" &&
+      story.sectionNotesAttempt === sectionNotesAttempt;
+  }
+  const canStart = (record: typeof existing) => {
+    if (!record) return true;
+    if (record.ownerUid !== uid) return false;
+    if (record.status === "FINISHED") {
+      // Another user can update the shared Story without changing this user's older receipt.
+      return retryingFinishedStory && record.storyId === existing.storyId &&
+        record.sectionNotesAttempt === existing.sectionNotesAttempt &&
+        record.updatedAt === existing.updatedAt;
+    }
+    if (record.status === "FAILED") return retry || sectionNotesAttempt !== undefined;
+    return isRequestStale(record, now);
+  };
 
   if (canStart(existing)) {
     await takeQuota("requestStory", uid, 12, 60 * 60 * 1000, 240);
@@ -47,6 +69,7 @@ export const requestStory = onCall({ enforceAppCheck }, async (request) => {
       if (!canStart(current)) return;
       return {
         ...search,
+        ...(sectionNotesAttempt ? { retrySectionNotes: true, sectionNotesAttempt } : {}),
         language,
         ownerUid: uid,
         status: "PENDING",
@@ -98,15 +121,23 @@ export const processStoryRequest = onValueWritten(
     const target = "trackId" in pending
       ? { trackId: pending.trackId }
       : { title: pending.title, artist: pending.artist, durationInSeconds: pending.durationInSeconds };
-    let storyId: string;
+    const sectionNotesAttempt = "retrySectionNotes" in pending && pending.retrySectionNotes
+      ? pending.sectionNotesAttempt
+      : undefined;
+    if ("retrySectionNotes" in pending && pending.retrySectionNotes && !sectionNotesAttempt) {
+      await publishFailed(request, ERROR_CODES.INVALID_INPUT);
+      return;
+    }
+    let story: FinishedStory;
     try {
       const track = await getOrCreateTrack(target);
-      storyId = await ensureDefaultStory({
+      story = await ensureDefaultStory({
         track: track.data,
         trackId: track.id,
         language: pending.language,
         request,
         deadline,
+        sectionNotesAttempt,
       });
     } catch (error) {
       const code = error instanceof KnownError ? error.code : ERROR_CODES.TRACK_LOOKUP_FAILED;
@@ -115,6 +146,6 @@ export const processStoryRequest = onValueWritten(
       return;
     }
 
-    await publishFinished(request, storyId);
+    await publishFinished(request, story);
   }
 );
