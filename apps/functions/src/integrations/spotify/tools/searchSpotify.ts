@@ -1,11 +1,9 @@
-import { defineSecret } from "firebase-functions/params";
 import { z } from "genkit";
 
 import { ai } from "@/config";
-import spotify from "@/integrations/spotify/client";
+import { isDemoFunctionsEmulator } from "@/config/firebaseRuntime";
+import { searchTracks, SpotifyCandidate } from "@/integrations/spotify/client";
 import calculateSimilarity from "@/shared/utils/calculateSimilarity";
-
-const spotifyClientSecret = defineSecret("SPOTIFY_CLIENT_SECRET");
 
 export const SearchSpotifyInputSchema = z.object({
   title: z.string().describe("The title of the song"),
@@ -30,75 +28,66 @@ export const searchSpotify = ai.defineTool(
     name: "searchSpotify",
     inputSchema: SearchSpotifyInputSchema,
     outputSchema: SearchSpotifyOutputSchema,
-    description:
-      "Fetch the official title, artist, album, cover URL, published date and summary of a song given its title and artist from Spotify",
+    description: "Fetch track metadata from Spotify",
   },
-  async ({ title, artist, durationInSeconds }) => {
-    spotify.setClientSecret(spotifyClientSecret.value());
-    const credentialsResponse = await spotify.clientCredentialsGrant();
-    spotify.setAccessToken(credentialsResponse.body["access_token"]);
+  async (input) => {
+    if (isDemoFunctionsEmulator) return null;
 
-    const tracksResponse = await spotify.searchTracks(`${title} ${artist}`, {
-      // market: "KR",
-    });
-    const tracks = tracksResponse.body.tracks?.items;
-    if (!tracks || tracks.length === 0) return null;
-
-    let mostAccurateTrack: SpotifyApi.TrackObjectFull = tracks[0];
-    let highestScore = -1;
-    for (const track of tracks) {
-      const score = getAccuracyScore(track, { title, artist, durationInSeconds });
-      if (score > highestScore) {
-        highestScore = score;
-        mostAccurateTrack = track;
-      }
-    }
-
-    const id = mostAccurateTrack.external_ids.isrc ?? mostAccurateTrack.id;
+    const tracks = await searchTracks(`${input.title} ${input.artist}`);
+    const match = chooseSpotifyTrack(tracks, input);
+    if (!match) return null;
 
     return {
-      id,
-      title: mostAccurateTrack.name,
-      artists: mostAccurateTrack.artists.map((a) => a.name),
-      album: mostAccurateTrack.album.name || null,
-      albumArt: mostAccurateTrack.album.images[0]?.url || "",
-      publishedAt: mostAccurateTrack.album.release_date || null,
-      durationInSeconds: Math.floor(mostAccurateTrack.duration_ms / 1000),
+      id: match.external_ids.isrc ?? match.id,
+      title: match.name,
+      artists: match.artists.map((artist) => artist.name),
+      album: match.album.name || null,
+      albumArt: match.album.images[0]?.url ?? "",
+      publishedAt: match.album.release_date ?? null,
+      durationInSeconds: Math.floor(match.duration_ms / 1000),
     };
   }
 );
 
-const SCORE_WEIGHTS = {
-  title: 0.3,
-  artist: 0.2,
-  durationInSeconds: 0.5,
-};
+const NON_NAME_CHARACTERS = new RegExp("[^\\p{L}\\p{N}]+", "gu");
 
-function getAccuracyScore(
-  track: SpotifyApi.TrackObjectFull,
-  query: { title: string; artist: string; durationInSeconds: number }
-): number {
-  // 1. 제목
-  const title = track.name.toLowerCase().replace(/\(.*?\)/g, "");
-  const titleScore = calculateSimilarity(title, query.title.toLowerCase());
+function normalize(text: string) {
+  const canonical = text.normalize("NFKC").toLowerCase().trim();
+  return canonical.replace(NON_NAME_CHARACTERS, " ").trim() || canonical;
+}
 
-  // 2. 아티스트 점수
-  const artistScores = track.artists.map((artist) =>
-    calculateSimilarity(artist.name.toLowerCase(), query.artist.toLowerCase())
-  );
-  const artistScore = Math.max(...artistScores);
+export function chooseSpotifyTrack(
+  tracks: SpotifyCandidate[],
+  query: z.infer<typeof SearchSpotifyInputSchema>
+) {
+  const title = normalize(query.title);
+  const artist = normalize(query.artist);
+  const tolerance = Math.min(12, Math.max(4, query.durationInSeconds * 0.05));
+  let best: SpotifyCandidate | null = null;
+  let bestScore = -1;
+  for (const track of tracks) {
+    const durationDifference = Math.abs(track.duration_ms / 1000 - query.durationInSeconds);
+    if (durationDifference > tolerance) continue;
 
-  // 3. 재생 시간 점수
-  const durationScore = Math.max(
-    0,
-    1 - Math.abs(track.duration_ms / 1000 - query.durationInSeconds) / query.durationInSeconds
-  );
+    const normalizedName = normalize(track.name);
+    const simpleName = normalize(track.name.replace(/\s+[([][^)\]]+[)\]]$/, ""));
+    const titleScore = Math.max(
+      calculateSimilarity(normalizedName, title),
+      simpleName ? calculateSimilarity(simpleName, title) * 0.92 : 0
+    );
+    const artistScore = Math.max(0, ...track.artists.map(({ name }) => {
+      const candidate = normalize(name);
+      return candidate && ` ${artist} `.includes(` ${candidate} `)
+        ? 1
+        : calculateSimilarity(candidate, artist);
+    }));
 
-  // 4. 가중치를 적용하여 최종 점수 계산
-  const finalScore =
-    titleScore * SCORE_WEIGHTS.title +
-    artistScore * SCORE_WEIGHTS.artist +
-    durationScore * SCORE_WEIGHTS.durationInSeconds;
-
-  return finalScore;
+    if (titleScore < 0.72 || artistScore < 0.7) continue;
+    const score = titleScore * 0.5 + artistScore * 0.3 + (1 - durationDifference / tolerance) * 0.2;
+    if (score > bestScore) {
+      best = track;
+      bestScore = score;
+    }
+  }
+  return best;
 }

@@ -1,35 +1,27 @@
-import { RetrieveTrackCache } from "@lymo/schemas/doc";
 import admin from "firebase-admin";
-import { DocumentReference, FieldValue } from "firebase-admin/firestore";
-import { z } from "genkit";
+import { FieldValue } from "firebase-admin/firestore";
+import { logger } from "firebase-functions";
 
-import { ai } from "@/config";
+import { documentKey } from "@/shared/http/callable";
 
-const InputSchema = z.object({
-  trackId: z.string(),
-  title: z.string(),
-  artist: z.string(),
-  durationInSeconds: z.number(),
-});
+interface CreateRetrieveTrackCacheInput {
+  trackId: string;
+  title: string;
+  artist: string;
+  durationInSeconds: number;
+}
 
-const OutputSchema = z.void();
-
-export const createRetrieveTrackCacheDoc = ai.defineTool(
-  {
-    name: "createRetrieveTrackCacheDoc",
-    inputSchema: InputSchema,
-    outputSchema: OutputSchema,
-    description: "Create a retrieve track cache document in DB",
-  },
-  async (input) => {
-    const RetrieveTrackCacheRef = admin
-      .firestore()
-      .collection("retrieveTrackCaches")
-      .doc() as DocumentReference<RetrieveTrackCache>;
-
-    await RetrieveTrackCacheRef.set({
+export async function createRetrieveTrackCacheDoc(input: CreateRetrieveTrackCacheInput) {
+  const key = documentKey(input.title, input.artist, input.durationInSeconds);
+  try {
+    await admin.firestore().collection("retrieveTrackCaches").doc(key).set({
       ...input,
       createdAt: FieldValue.serverTimestamp(),
     });
+  } catch (error) {
+    logger.warn("Track already stored but its lookup cache could not be saved", {
+      trackId: input.trackId,
+      error,
+    });
   }
-);
+}

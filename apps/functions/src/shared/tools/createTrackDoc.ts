@@ -1,31 +1,19 @@
-import { Track, TrackSchema } from "@lymo/schemas/doc";
+import { Track } from "@lymo/schemas/doc";
 import admin from "firebase-admin";
 import { DocumentReference } from "firebase-admin/firestore";
-import { z } from "genkit";
 
-import { ai } from "@/config";
+import { trackSummary } from "./trackSummary";
 
-const InputSchema = z.object({
-  track: TrackSchema,
-  trackId: z.string(),
-});
+export async function createTrackDoc(trackId: string, candidate: Track) {
+  const db = admin.firestore();
+  const trackRef = db.collection("tracks").doc(trackId) as DocumentReference<Track>;
+  const summaryRef = db.collection("trackSummaries").doc(trackId);
 
-const OutputSchema = z.void();
-
-export const createTrackDoc = ai.defineTool(
-  {
-    name: "createTrackDoc",
-    inputSchema: InputSchema,
-    outputSchema: OutputSchema,
-    description: "Create a track document in DB",
-  },
-  async ({ track, trackId }) => {
-    // trackId 전달 시
-    const trackRequestRef = admin
-      .firestore()
-      .collection("tracks")
-      .doc(trackId) as DocumentReference<Track>;
-
-    await trackRequestRef.set(track);
-  }
-);
+  return db.runTransaction(async (tx) => {
+    const existing = (await tx.get(trackRef)).data();
+    const track = existing ?? candidate;
+    if (!existing) tx.create(trackRef, track);
+    tx.set(summaryRef, trackSummary(track));
+    return track;
+  });
+}

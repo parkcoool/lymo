@@ -1,5 +1,6 @@
 import { Track, TrackSchema } from "@lymo/schemas/doc";
 import { ERROR_CODES } from "@lymo/schemas/error";
+import { RetrieveTrackInputSchema } from "@lymo/schemas/functions";
 import { z } from "genkit";
 
 import { ai } from "@/config";
@@ -11,17 +12,7 @@ import { getTrackDoc } from "@/shared/tools/getTrackDoc";
 
 import { createRetrieveTrackCacheDoc } from "./createRetrieveTrackCacheDoc";
 
-export const InputSchema = z.union([
-  z.object({
-    trackId: z.string(),
-  }),
-
-  z.object({
-    title: z.string(),
-    artist: z.string(),
-    durationInSeconds: z.number(),
-  }),
-]);
+const InputSchema = RetrieveTrackInputSchema;
 
 export const OutputSchema = z.object({
   id: z.string(),
@@ -49,6 +40,12 @@ export const getOrCreateTrack = ai.defineTool(
       if (!spotifyResult) throw new KnownError(ERROR_CODES.EXTERNAL_TRACK_NOT_FOUND);
       const trackId = spotifyResult.id;
 
+      const existingTrack = await getTrackDoc({ trackId });
+      if (existingTrack) {
+        await createRetrieveTrackCacheDoc({ ...input, trackId });
+        return existingTrack;
+      }
+
       // 1-3) LRCLIB에서 가사 검색
       const lrclibResult = await getLyricsFromLRCLIB({
         title: spotifyResult.title,
@@ -72,12 +69,9 @@ export const getOrCreateTrack = ai.defineTool(
         storyCount: 0,
       };
 
-      // 1-5) 캐시 문서 생성
+      const storedTrack = await createTrackDoc(trackId, track);
       await createRetrieveTrackCacheDoc({ ...input, trackId });
-
-      // 1-6) 문서 생성 및 반환
-      await createTrackDoc({ trackId, track });
-      return { id: trackId, data: track };
+      return { id: trackId, data: storedTrack };
     }
 
     // 2) trackId를 전달한 경우

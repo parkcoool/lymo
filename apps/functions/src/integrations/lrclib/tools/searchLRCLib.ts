@@ -1,7 +1,8 @@
-import axios from "axios";
 import { z } from "genkit";
 
 import { ai } from "@/config";
+import { isDemoFunctionsEmulator } from "@/config/firebaseRuntime";
+import { readJsonResponse } from "@/shared/http/readJsonResponse";
 import parseLyrics from "@/shared/utils/parseLyrics";
 
 export const SearchLRCLibInputSchema = z.object({
@@ -26,17 +27,14 @@ export const SearchLRCLibOutputSchema = z
   })
   .nullable();
 
-export interface LRCLIBSearchItem {
-  id: number;
-  name: string;
-  trackName: string;
-  artistName: string;
-  albumName: string;
-  duration: number;
-  instrumental: boolean;
-  plainLyrics: string;
-  syncedLyrics: string | null;
-}
+const CandidateSchema = z.object({
+  name: z.string(),
+  artistName: z.string(),
+  albumName: z.string(),
+  duration: z.number().finite(),
+  syncedLyrics: z.string().nullable(),
+});
+const MAX_RESPONSE_BYTES = 1_000_000;
 
 export const searchLRCLib = ai.defineTool(
   {
@@ -47,41 +45,37 @@ export const searchLRCLib = ai.defineTool(
       "Fetch the lyrics, title, artist and album of a song given its title, artist and duration in seconds from LRCLib",
   },
   async ({ title, artist, duration }) => {
-    const response = await axios.get<LRCLIBSearchItem[]>("https://lrclib.net/api/search", {
-      params: { track_name: title, artist_name: artist },
-    });
+    if (isDemoFunctionsEmulator) return null;
 
-    if (response.status !== 200) throw new Error("Failed to fetch lyrics from LRCLib");
+    const url = new URL("https://lrclib.net/api/search");
+    url.search = new URLSearchParams({ track_name: title, artist_name: artist }).toString();
+    const response = await fetch(url, { signal: AbortSignal.timeout(2500), redirect: "error" });
+    if (!response.ok) throw new Error(`LRCLib search failed: ${response.status}`);
 
-    // 가사 후보들
-    const songs = response.data;
+    const candidates = await readJsonResponse(response, MAX_RESPONSE_BYTES);
+    if (!Array.isArray(candidates) || candidates.length > 500) {
+      throw new Error("Unexpected LRCLib search response");
+    }
 
-    // 후보 검증
-    let song: LRCLIBSearchItem | null = null;
-    for (const candidate of songs) {
+    for (const item of candidates) {
+      const parsed = CandidateSchema.safeParse(item);
+      if (!parsed.success) continue;
+
+      const candidate = parsed.data;
       if (Math.abs(candidate.duration - duration) > 2) continue;
       const { syncedLyrics: lyricsString } = candidate;
-      if (lyricsString === null || lyricsString === "") continue;
-      song = candidate;
-      break;
+      if (typeof lyricsString !== "string" || lyricsString.length > 40_000) continue;
+      const lyrics = parseLyrics(lyricsString, duration);
+      if (lyrics.length === 0 || lyrics.length > 300) continue;
+      if (lyrics.reduce((total, line) => total + line.text.length, 0) > 18_000) continue;
+      return {
+        lyrics,
+        title: candidate.name,
+        artist: candidate.artistName,
+        album: candidate.albumName,
+        duration: candidate.duration,
+      };
     }
-
-    // 적합한 후보가 없으면 null 반환
-    if (song === null) {
-      return null;
-    }
-
-    // 형식 변환
-    const { syncedLyrics } = song;
-    if (!syncedLyrics) throw new Error("Synced lyrics not found");
-    const lyrics = parseLyrics(syncedLyrics, duration);
-
-    return {
-      lyrics,
-      title: song.name,
-      artist: song.artistName,
-      album: song.albumName,
-      duration: song.duration,
-    };
+    return null;
   }
 );
