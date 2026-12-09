@@ -1,0 +1,80 @@
+name: Verify
+
+on:
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source:
+    name: Type checks, Android bundle and unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npm run verify
+        env:
+          GOOGLE_SERVICES_JSON: ${{ github.workspace }}/apps/frontend/config/google-services.demo.json
+      - name: Load the standalone Functions package
+        run: |
+          staged="$RUNNER_TEMP/lymo-functions"
+          mkdir -p "$staged"
+          cp apps/functions/package{,-lock}.json "$staged/"
+          cp -R apps/functions/lib "$staged/lib"
+          npm ci --omit=dev --prefix "$staged"
+          node -e 'require(process.argv[1])' "$staged"
+
+  firebase:
+    name: Firebase emulators and rules tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - run: npm ci
+      - run: npm run build --workspace=@lymo/functions
+      - name: Set local emulator secrets
+        run: |
+          cat > apps/functions/.secret.local <<'SECRETS'
+          SPOTIFY_CLIENT_SECRET=demo
+          GEMINI_API_KEY=demo
+          VERTEX_AI_KEY=demo
+          SECRETS
+      - run: npm run test:emulator
+
+  android:
+    name: Android debug APK and native unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - run: npm ci
+      - run: npm run android:prebuild --workspace=@lymo/frontend
+        env:
+          GOOGLE_SERVICES_JSON: ${{ github.workspace }}/apps/frontend/config/google-services.demo.json
+      - uses: gradle/actions/setup-gradle@v4
+      - working-directory: apps/frontend/android
+        run: >-
+          ./gradlew :media-notification-listener:testDebugUnitTest
+          :media-notification-listener:compileReleaseKotlin :app:assembleDebug
+          -PreactNativeArchitectures=x86_64

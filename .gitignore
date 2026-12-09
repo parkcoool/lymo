@@ -8,3 +8,5 @@ firebase-debug.log
 firestore-debug.log
 database-debug.log
 dev-data
+
+/apps/functions/.secret.local

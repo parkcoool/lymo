@@ -1,4 +1,4 @@
-name: Deploy Firebase Functions
+name: Deploy Firebase
 
 on:
   push:
@@ -7,33 +7,96 @@ on:
     paths:
       - "apps/functions/**"
       - "packages/schemas/**"
+      - "firestore.rules"
+      - "firestore.indexes.json"
+      - "database.rules.json"
+      - "firebase.json"
+      - ".firebaserc"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/verify.yml"
       - ".github/workflows/deploy-functions.yml"
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: Firebase resources to deploy
+        required: true
+        default: prepare-upgrade
+        type: choice
+        options:
+          - prepare-upgrade
+          - cutover-upgrade
+          - rules
+          - all
+
+concurrency:
+  group: firebase-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
 
 jobs:
-  deploy_functions:
+  verify:
+    if: github.event_name == 'workflow_dispatch' || vars.FIREBASE_PAUSE_AUTO_DEPLOY != 'true'
+    uses: ./.github/workflows/verify.yml
+
+  deploy:
+    needs: verify
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout Repo
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: "20"
-          cache: "npm"
-
-      - name: Install Dependencies
-        run: npm ci
-
-      - name: Build Functions
-        working-directory: apps/functions
-        run: npm run build
-
-      - name: Deploy to Firebase
-        uses: firebase/firebase-tools-action@v0.2
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - uses: google-github-actions/auth@v3
         with:
-          args: deploy --only functions
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_KEY }}
+      - name: Deploy the selected Firebase resources
         env:
-          FIREBASE_CONFIG: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_KEY }}
-          PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          DEPLOY_SCOPE: ${{ inputs.scope || 'all' }}
+          AUTO_DEPLOY_PAUSED: ${{ vars.FIREBASE_PAUSE_AUTO_DEPLOY }}
+        run: |
+          project="${FIREBASE_PROJECT_ID:?Missing Firebase project ID}"
+          deploy() {
+            npm exec -- firebase deploy --project "$project" --only "$1" --non-interactive
+          }
+
+          lookup=functions:default:retrieveTrackV2,functions:default:retrieveTrackNotiV2
+          summaries=functions:default:backfillTrackSummaries,functions:default:syncTrackSummary
+          stories=functions:default:requestStory,functions:default:processStoryRequest
+          social=functions:default:setFavorite,functions:default:recordStoryView,functions:default:createReaction
+          maintenance=functions:default:maintainStoryRequests,functions:default:cleanExpiredServerData
+          rules=firestore:rules,database
+
+          case "$DEPLOY_SCOPE" in
+            prepare-upgrade|cutover-upgrade)
+              if [ "$AUTO_DEPLOY_PAUSED" != true ]; then
+                echo 'Set FIREBASE_PAUSE_AUTO_DEPLOY=true before starting an upgrade.'
+                exit 1
+              fi
+              ;;
+          esac
+
+          case "$DEPLOY_SCOPE" in
+            prepare-upgrade)
+              deploy "$lookup,$summaries,firestore:indexes"
+              ;;
+            cutover-upgrade)
+              deploy "$rules"
+              deploy "$lookup,$summaries,$stories,$social,$maintenance"
+              ;;
+            rules)
+              deploy "$rules"
+              ;;
+            all)
+              deploy "functions,$rules,firestore:indexes"
+              ;;
+            *)
+              exit 1
+              ;;
+          esac
