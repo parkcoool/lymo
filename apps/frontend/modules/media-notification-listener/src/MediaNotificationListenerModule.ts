@@ -3,6 +3,7 @@ import { NativeModule, requireNativeModule } from "expo";
 import {
   MediaNotificationListenerModuleEvents,
   MediaSessionInfo,
+  PlaybackClockInfo,
 } from "./MediaNotificationListener.types";
 
 declare class MediaNotificationListenerModule extends NativeModule<MediaNotificationListenerModuleEvents> {
@@ -11,6 +12,7 @@ declare class MediaNotificationListenerModule extends NativeModule<MediaNotifica
    * @returns 현재 미디어 세션 정보
    */
   getCurrentMediaSession(): MediaSessionInfo;
+  getCurrentPlaybackClock(): PlaybackClockInfo;
 
   /**
    * 알림 접근 권한이 부여되었는지 확인합니다

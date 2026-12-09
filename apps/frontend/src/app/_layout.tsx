@@ -7,13 +7,9 @@ import { AppState, AppStateStatus, Platform, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
-import MediaInsightServiceModule from "modules/media-insight-service";
-
 import { UserProvider } from "@/entities/auth/model/userStore";
 import { DeviceMediaProvider } from "@/entities/deviceMedia/models/deviceMediaStore";
 import SyncDeviceMediaProvider from "@/entities/deviceMedia/ui/SyncDeviceMediaProvider";
-import { FavoriteProvider } from "@/entities/player/models/favoriteStore";
-import { TrackSourceProvider } from "@/entities/player/models/trackSourceStore";
 import { SettingProvider } from "@/entities/setting/models/settingStore";
 import { colors } from "@/shared/constants/colors";
 import { SyncProvider } from "@/shared/models/syncStore";
@@ -21,7 +17,6 @@ import { SyncProvider } from "@/shared/models/syncStore";
 import "@/core/firestore";
 import "@/core/functions";
 import "@/core/auth";
-import "@/core/headlessTask";
 import "@/core/database";
 
 const queryClient = new QueryClient();
@@ -34,7 +29,7 @@ function onAppStateChange(status: AppStateStatus) {
 
 export default function RootLayout() {
   useEffect(() => {
-    MediaInsightServiceModule.setEnabled(true);
+    onAppStateChange(AppState.currentState);
     const subscription = AppState.addEventListener("change", onAppStateChange);
     return () => subscription.remove();
   }, []);
@@ -46,29 +41,25 @@ export default function RootLayout() {
           <SettingProvider>
             <DeviceMediaProvider>
               <SyncProvider>
-                <TrackSourceProvider>
-                  <FavoriteProvider>
-                    <GestureHandlerRootView>
-                      <BottomSheetModalProvider>
-                        <SyncDeviceMediaProvider>
-                          <View
-                            style={{
-                              flex: 1,
-                              position: "relative",
-                              backgroundColor: colors.background,
-                            }}
-                          >
-                            <Stack
-                              screenOptions={{
-                                contentStyle: { backgroundColor: "transparent" },
-                              }}
-                            />
-                          </View>
-                        </SyncDeviceMediaProvider>
-                      </BottomSheetModalProvider>
-                    </GestureHandlerRootView>
-                  </FavoriteProvider>
-                </TrackSourceProvider>
+                <GestureHandlerRootView>
+                  <BottomSheetModalProvider>
+                    <SyncDeviceMediaProvider>
+                      <View
+                        style={{
+                          flex: 1,
+                          position: "relative",
+                          backgroundColor: colors.background,
+                        }}
+                      >
+                        <Stack
+                          screenOptions={{
+                            contentStyle: { backgroundColor: "transparent" },
+                          }}
+                        />
+                      </View>
+                    </SyncDeviceMediaProvider>
+                  </BottomSheetModalProvider>
+                </GestureHandlerRootView>
               </SyncProvider>
             </DeviceMediaProvider>
           </SettingProvider>

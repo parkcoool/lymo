@@ -41,3 +41,21 @@ android {
     abortOnError false
   }
 }
+
+dependencies {
+  testImplementation "junit:junit:4.13.2"
+  implementation "androidx.startup:startup-runtime:1.2.0"
+  implementation "androidx.work:work-runtime-ktx:2.10.5"
+  implementation "org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2"
+
+  def firebaseProject = findProject(":@react-native-firebase_app") ?: project(":react-native-firebase_app")
+  def firebaseApp = new groovy.json.JsonSlurper().parse(
+    new File(firebaseProject.projectDir.parentFile, "package.json")
+  )
+  implementation platform("com.google.firebase:firebase-bom:${firebaseApp.sdkVersions.android.firebase}")
+  implementation "com.google.firebase:firebase-appcheck"
+  implementation "com.google.firebase:firebase-auth"
+  implementation "com.google.firebase:firebase-functions"
+  debugImplementation "com.google.firebase:firebase-appcheck-debug"
+  releaseImplementation "com.google.firebase:firebase-appcheck-playintegrity"
+}

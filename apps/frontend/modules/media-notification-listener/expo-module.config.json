@@ -1,6 +1,9 @@
 {
   "platforms": ["android"],
   "android": {
-    "modules": ["expo.modules.medianotificationlistener.MediaNotificationListenerModule"]
+    "modules": [
+      "expo.modules.medianotificationlistener.MediaNotificationListenerModule",
+      "expo.modules.medianotificationlistener.MediaInsightServiceModule"
+    ]
   }
 }

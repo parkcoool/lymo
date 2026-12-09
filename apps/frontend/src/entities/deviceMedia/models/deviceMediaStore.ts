@@ -1,41 +1,54 @@
-import { createElement, useState, ReactNode } from "react";
+import { createElement, useCallback, useState, type ReactNode } from "react";
 import { buildContext } from "react-simplikit";
 
 import type { DeviceMedia } from "@/shared/types/DeviceMedia";
 
-interface DeviceMediaContextStates {
-  /**
-   * 기기에서 재생되는 미디어
-   */
+interface DeviceMediaContextValues {
   deviceMedia: DeviceMedia | null;
-}
-
-interface DeviceMediaContextActions {
-  /**
-   * 기기에서 재생되는 미디어를 설정합니다.
-   * @param deviceMedia 기기에서 재생되는 미디어
-   */
+  observing: boolean;
+  observationError: boolean;
+  observationAttempt: number;
   setData: (deviceMedia: DeviceMedia | null) => void;
+  setObserving: (observing: boolean) => void;
+  setObservationError: (failed: boolean) => void;
+  retryObservation: () => void;
 }
-
-type DeviceMediaContextValues = DeviceMediaContextStates & DeviceMediaContextActions;
 
 const [DeviceMediaContextProvider, useDeviceMediaStore] = buildContext<DeviceMediaContextValues>(
   "DeviceMediaContext",
   {
     deviceMedia: null,
+    observing: true,
+    observationError: false,
+    observationAttempt: 0,
     setData: () => {},
+    setObserving: () => {},
+    setObservationError: () => {},
+    retryObservation: () => {},
   }
 );
 
 function DeviceMediaProvider({ children }: { children: ReactNode }) {
-  const [data, setData] = useState<DeviceMedia | null>(null);
+  const [deviceMedia, setData] = useState<DeviceMedia | null>(null);
+  const [observing, setObserving] = useState(true);
+  const [observationError, setObservationError] = useState(false);
+  const [observationAttempt, setObservationAttempt] = useState(0);
 
-  // react-simplikit의 buildContext에서 생성된 Provider는 children을 props로 받도록 설계됨
+  const retryObservation = useCallback(() => {
+    setObservationError(false);
+    setObservationAttempt((attempt) => attempt + 1);
+  }, []);
+
   // eslint-disable-next-line react/no-children-prop
   return createElement(DeviceMediaContextProvider, {
-    deviceMedia: data,
+    deviceMedia,
+    observing,
+    observationError,
+    observationAttempt,
     setData,
+    setObserving,
+    setObservationError,
+    retryObservation,
     children,
   });
 }

@@ -24,12 +24,12 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     },
     permissions: [
       "INTERNET",
-      "READ_EXTERNAL_STORAGE",
-      "WRITE_EXTERNAL_STORAGE",
       "VIBRATE",
-      "WAKE_LOCK",
       "POST_NOTIFICATIONS",
-      "BIND_NOTIFICATION_LISTENER_SERVICE",
+    ],
+    blockedPermissions: [
+      "android.permission.READ_EXTERNAL_STORAGE",
+      "android.permission.WRITE_EXTERNAL_STORAGE",
     ],
     googleServicesFile: process.env.GOOGLE_SERVICES_JSON ?? "./google-services.json",
   },
@@ -41,7 +41,6 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   plugins: [
     "@react-native-firebase/app",
     "@react-native-firebase/auth",
-    "./modules/media-insight-service/app.plugin.js",
   ],
   extra: {
     eas: {
