@@ -45,11 +45,11 @@ npm run verify:load --workspace=@lymo/functions
 
 첫 터미널의 `JAVA_HOME`을 JDK 21 경로로 설정합니다. Functions를 빌드하고 로컬 에뮬레이터를 엽니다. 예시 데이터의 홈과 해석에는 실제 외부 서비스 키가 필요 없습니다.
 
-`demo-*` 프로젝트의 Functions 에뮬레이터는 외부 호출 없이 예시 데이터로 동작합니다. 실제 Firebase 프로젝트로 로컬 에뮬레이터를 실행하고 해당 프로젝트의 키를 설정하면 외부 서비스 연동을 별도로 실측할 수 있습니다.
+`demo-*` 프로젝트의 Functions 에뮬레이터는 외부 호출 없이 예시 데이터로 동작합니다. 실제 Firebase 프로젝트로 로컬 에뮬레이터를 실행하고 해당 프로젝트를 사용할 수 있는 ADC를 설정하면 Vertex AI 연동을 별도로 실측할 수 있습니다.
 
 ```sh
 if [ ! -e apps/functions/.secret.local ]; then
-  printf '%s\n' SPOTIFY_CLIENT_SECRET=demo GEMINI_API_KEY=demo VERTEX_AI_KEY=demo > apps/functions/.secret.local
+  printf '%s\n' SPOTIFY_CLIENT_SECRET=demo > apps/functions/.secret.local
 fi
 npm run build --workspace=@lymo/functions
 npm run be:start -- --project demo-lymo --only auth,database,firestore,functions
@@ -86,17 +86,19 @@ npm run test:emulator
 
 | 생성 작업 | 제공 경로 | 모델 |
 |---|---|---|
-| 가사 번역, 단어 해설 | Google AI | `gemini-3.8-flash` |
-| 곡 개요, 문단 해설 | Vertex AI Express | `gemini-3.8-flash` |
-| 문단 나누기, 인사이트 알림 | Google AI | `gemini-3.5-flash-lite` |
+| 가사 번역, 단어 해설 | Vertex AI Global | `gemini-3.8-flash` |
+| 곡 개요, 문단 해설 | Vertex AI Global | `gemini-3.8-flash` |
+| 문단 나누기, 인사이트 알림 | Vertex AI Global | `gemini-3.5-flash-lite` |
 
-Google AI는 `GEMINI_API_KEY`, Vertex AI Express는 `VERTEX_AI_KEY`를 사용합니다. 두 공급자의 키와 지역에서 해당 모델을 사용할 수 있어야 합니다. 곡 개요와 문단 해설은 검색과 구조화 응답으로 먼저 요청합니다. 실패 시 검색을 유지한 채 JSON을 요청하고 서버에서 검증합니다. 알림에서 외부 사실은 Android가 출처를 열 수 있고 문장 전체에 HTTPS 근거가 붙을 때만 표시합니다. 곡 개요, 문단 해설, 알림 모두 Google 검색 제안이 응답에 포함되면 외부 사실을 빼고 가사 해석만 남깁니다. 가사에서 뒷받침할 내용이 없으면 알림을 보내지 않습니다.
+여섯 호출은 Genkit 1.45의 Vertex AI 플러그인에서 `global` 리전과 `v1beta1` Interactions API를 사용합니다. 프로젝트는 Firebase 런타임의 `GCLOUD_PROJECT`에서 가져오고, 인증에는 Functions 런타임 서비스 계정의 Application Default Credentials(ADC)를 사용합니다. 운영 프로젝트에서 Vertex AI API 및 결제를 켜고, 런타임 계정에 Interactions 생성 권한(`aiplatform.interactions.create`)과 요청의 쿼터 프로젝트 사용 권한(`serviceusage.services.use`)이 있는지 확인합니다. [Google Cloud ADC](https://docs.cloud.google.com/gemini/platform/models/start/gcp-auth)
+
+곡 개요와 문단 해설은 검색과 구조화 응답으로 먼저 요청합니다. 실패 시 검색을 유지한 채 JSON을 요청하고 서버에서 검증합니다. 알림에서 외부 사실은 Android가 출처를 열 수 있고 문장 전체에 HTTPS 근거가 붙을 때만 표시합니다. 곡 개요, 문단 해설, 알림 모두 Google 검색 제안이 응답에 포함되면 외부 사실을 빼고 가사 해석만 남깁니다. 가사에서 뒷받침할 내용이 없으면 알림을 보내지 않습니다.
 
 ```sh
 node --test tests/server/providerTransport.unit.test.cjs
 ```
 
-모의 검증은 Genkit 1.45의 실제 HTTP 요청을 가로챕니다. 두 3.x 모델이 두 공급자 경로에서 Interactions API의 `tools`와 `response_format`을 사용하는지 확인합니다. 인용 정보는 텍스트 응답의 `annotations`에 있습니다. 이전 GenerateContent 응답의 근거는 `candidates[].groundingMetadata`에 있습니다. [Google 검색 근거 문서](https://aistudio.google.com/docs/google-search) · [구조화 응답과 도구](https://aistudio.google.com/docs/structured-output#tools) · [Vertex GenerateContent 응답](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/reference/rest/v1/GenerateContentResponse)
+모의 검증은 Genkit 1.45의 HTTP 전송을 가로채 Vertex AI Global Interactions 경로, OAuth 인증, `tools`, `response_format`을 확인합니다. 인용 정보는 텍스트 응답의 `annotations`에 있습니다. [Google 검색 근거 문서](https://aistudio.google.com/docs/google-search) · [구조화 응답과 도구](https://aistudio.google.com/docs/structured-output#tools) · [Vertex GenerateContent 응답](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/reference/rest/v1/GenerateContentResponse)
 
 실제 모델을 검증할 때는 공급자별 요청 수락 여부, 응답 검증 통과율, 사실 문장 전체에 출처가 붙는 비율, 출처 확인에서 제외되는 비율을 기록합니다. 곡 길이와 언어별 지연 시간, 토큰 사용량, 검색 비용도 측정합니다. 모의 테스트는 공급자의 실측 결과를 포함하지 않습니다.
 
@@ -104,7 +106,7 @@ node --test tests/server/providerTransport.unit.test.cjs
 
 운영 앱은 실제 Firebase 프로젝트의 Android 설정 파일을 `GOOGLE_SERVICES_JSON`으로 지정합니다. Firebase의 익명 로그인을 켭니다. App Check에 배포 앱 서명의 SHA-256을 등록하고 Play Integrity를 연결합니다. 운영 Firebase 설정으로 디버그 앱을 검증할 때는 로그에 출력되는 디버그 토큰을 Firebase 콘솔에 등록합니다. `demo-lymo` 디버그 빌드는 로컬 Firebase로 연결합니다.
 
-함수는 프로젝트 설정에서 Realtime Database 주소를 읽습니다. 기본 지역은 `us-central1`입니다. 다른 위치는 `LYMO_DATABASE_REGION`이나 `LYMO_DATABASE_URL`로 지정합니다. Spotify Client ID는 `SPOTIFY_CLIENT_ID`에 설정합니다. Firebase Secret Manager에 `SPOTIFY_CLIENT_SECRET`, `GEMINI_API_KEY`, `VERTEX_AI_KEY`를 등록합니다.
+함수는 프로젝트 설정에서 Realtime Database 주소를 읽습니다. 기본 지역은 `us-central1`입니다. 다른 위치는 `LYMO_DATABASE_REGION`이나 `LYMO_DATABASE_URL`로 지정합니다. Spotify Client ID는 `SPOTIFY_CLIENT_ID`에 설정합니다. Firebase Secret Manager에 `SPOTIFY_CLIENT_SECRET`을 등록합니다.
 
 배포 워크플로의 GitHub 저장소 비밀값은 `FIREBASE_PROJECT_ID`와 `FIREBASE_SERVICE_ACCOUNT_KEY`입니다. 서비스 계정에는 Functions, Firestore 색인과 규칙, Realtime Database 규칙을 배포할 권한이 필요합니다.
 

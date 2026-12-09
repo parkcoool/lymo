@@ -67,7 +67,7 @@ test("translation retries malformed output and keeps mixed-language lines at the
   assert.equal(modelReplies.length, 0);
 
   const request = requests.at(-1);
-  assert.equal(request.model, "googleai/gemini-3.8-flash");
+  assert.equal(request.model, "vertexai/gemini-3.8-flash");
   assert.equal(request.output.jsonSchema.maxItems, 3);
   assert.deepEqual(JSON.parse(request.prompt).lyrics, before.lyrics.map(({ text }, index) => ({ index, text })));
 });
@@ -81,6 +81,7 @@ test("Genkit story streaming publishes the same validated word notes as its fina
 
   assert.deepEqual(chunks, [notes]);
   assert.deepEqual(await output, notes);
+  assert.equal(requests.at(-1).model, "vertexai/gemini-3.8-flash");
   assert.equal(modelReplies.length, 0);
 });
 
@@ -129,7 +130,7 @@ test("section boundaries use the Flash-Lite model with a native bounded schema",
   }));
   assert.deepEqual(await generateSectionBreaksFlow({ lyrics }), [1, 3]);
   const request = requests.at(-1);
-  assert.equal(request.model, "googleai/gemini-3.5-flash-lite");
+  assert.equal(request.model, "vertexai/gemini-3.5-flash-lite");
   assert.equal(request.output.jsonSchema.items.maximum, 3);
   assert.equal(Object.hasOwn(request.config, "temperature"), false);
 });
@@ -182,6 +183,7 @@ test("section results keep their indices and hide facts when provider suggestion
   assert.equal(result.groundedFacts[0].sectionIndex, 1);
   assert.ok(result.value[1].includes(claim));
   assert.deepEqual(result.preview, [null, rows[0].interpretation]);
+  assert.equal(requests.at(-1).model, "vertexai/gemini-3.8-flash");
 
   modelReplies.push(citeJson(rows, claim, { suggestions: true }));
   const withoutSuggestionsUi = await generateSectionNotesFlow(input);
@@ -224,4 +226,7 @@ test("notification requires exact grounding and falls back to independently vali
   assert.equal(result.message, claim);
   assert.equal(result.generation.groundedFacts[0].claim, claim);
   assert.equal(result.generation.modelId, "gemini-3.5-flash-lite");
+  assert.equal(result.generation.provider, "vertexai");
+  assert.equal(result.generation.providerRoute, "vertex-global-adc");
+  assert.equal(requests.at(-1).model, "vertexai/gemini-3.5-flash-lite");
 });

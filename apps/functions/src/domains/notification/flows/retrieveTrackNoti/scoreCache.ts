@@ -19,6 +19,7 @@ export function readInsightScores(track: { insightScores?: unknown }, key: Retur
   if (
     generation.modelId !== model.modelId ||
     generation.provider !== model.provider ||
+    generation.providerRoute !== model.providerRoute ||
     generation.promptVersion !== model.promptVersion
   ) return null;
   return parsed.data.scores;

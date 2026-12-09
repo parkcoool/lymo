@@ -50,8 +50,6 @@ jobs:
         run: |
           cat > apps/functions/.secret.local <<'SECRETS'
           SPOTIFY_CLIENT_SECRET=demo
-          GEMINI_API_KEY=demo
-          VERTEX_AI_KEY=demo
           SECRETS
       - run: npm run test:emulator
 

@@ -9,7 +9,7 @@ import { onValueWritten } from "firebase-functions/database";
 import { onCall } from "firebase-functions/https";
 import { defineString } from "firebase-functions/params";
 
-import { geminiApiKey, spotifyClientSecret, vertexAiKey } from "@/config/secrets";
+import { spotifyClientSecret } from "@/config/secrets";
 import KnownError from "@/shared/errors/KnownError";
 import { authenticatedInput, documentKey, enforceAppCheck, takeQuota } from "@/shared/http/callable";
 import { getOrCreateTrack } from "@/shared/tools/getOrCreateTrack";
@@ -91,7 +91,7 @@ export const processStoryRequest = onValueWritten(
     maxInstances: 5,
     concurrency: 4,
     retry: true,
-    secrets: [spotifyClientSecret, geminiApiKey, vertexAiKey],
+    secrets: [spotifyClientSecret],
   },
   async (event) => {
     const attempt = event.data.after.val();

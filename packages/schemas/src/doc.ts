@@ -20,6 +20,7 @@ export type GroundedFact = z.infer<typeof GroundedFactSchema>;
 export const GenerationMetadataSchema = z.object({
   modelId: z.string(),
   provider: z.enum(["googleai", "vertexai"]),
+  providerRoute: z.literal("vertex-global-adc").optional(),
   promptVersion: z.string(),
   skipped: z.boolean().optional(),
   groundedFacts: GroundedFactSchema.array().optional(),
@@ -45,7 +46,12 @@ export type InsightScores = z.infer<typeof InsightScoresSchema>;
 
 export const InsightScoreCacheSchema = z.object({
   scores: InsightScoresSchema,
-  generation: GenerationMetadataSchema.pick({ modelId: true, provider: true, promptVersion: true }),
+  generation: GenerationMetadataSchema.pick({
+    modelId: true,
+    provider: true,
+    providerRoute: true,
+    promptVersion: true,
+  }),
 });
 const ScopedInsightScoresSchema = z.object({
   koLyricsOnly: InsightScoreCacheSchema.optional(),

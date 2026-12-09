@@ -2,27 +2,23 @@ const assert = require("node:assert/strict");
 const { createRequire } = require("node:module");
 const { test } = require("node:test");
 
+const built = "../../apps/functions/lib/apps/functions/src";
 const fromFunctions = createRequire(require.resolve("../../apps/functions/package.json"));
-const { genkit } = fromFunctions("genkit");
-const { googleAI, vertexAI } = fromFunctions("@genkit-ai/google-genai");
+const { GoogleAuth } = createRequire(fromFunctions.resolve("@genkit-ai/google-genai"))("google-auth-library");
+const { modelName } = require(built + "/config/aiModels");
+const { resolveGroundedClaims } = require(built + "/shared/utils/groundedClaims");
 
-const providers = [
-  {
-    name: "Google AI",
-    host: "generativelanguage.googleapis.com",
-    plugin: () => googleAI({ apiKey: "fixture-google", store: false }),
-    model: (name) => googleAI.model(name),
-    interactionPath: /\/interactions$/,
-  },
-  {
-    name: "Vertex AI Express",
-    host: "aiplatform.googleapis.com",
-    plugin: () => vertexAI({ apiKey: "fixture-vertex", store: false }),
-    model: (name) => vertexAI.model(name),
-    interactionPath: /\/locations\/global\/interactions$/,
-  },
+const projectId = "lymo-vertex-transport-test";
+const fakeToken = "fixture-oauth-token";
+const interactionPath = `/v1beta1/projects/${projectId}/locations/global/interactions`;
+const models = [
+  { task: "lyricTranslations", name: "gemini-3.8-flash", search: false },
+  { task: "wordNotes", name: "gemini-3.8-flash", search: false },
+  { task: "overview", name: "gemini-3.8-flash", search: true },
+  { task: "sectionNotes", name: "gemini-3.8-flash", search: true },
+  { task: "sectionBreaks", name: "gemini-3.5-flash-lite", search: false },
+  { task: "notification", name: "gemini-3.5-flash-lite", search: true },
 ];
-const models = ["gemini-3.8-flash", "gemini-3.5-flash-lite"];
 const claim = "달빛 산책은 2009년에 발표됐어요.";
 const payload = { claims: [claim] };
 const bodyText = JSON.stringify(payload);
@@ -34,98 +30,112 @@ const schema = {
 const source = "https://example.test/record";
 const firstByte = Buffer.byteLength(bodyText.slice(0, bodyText.indexOf(claim)));
 const lastByte = firstByte + Buffer.byteLength(claim);
+const annotations = [{ type: "url_citation", url: source, start_index: firstByte, end_index: lastByte }];
 
-function transport(t, provider, verify, reply) {
+// Load the deployed configuration with a fake project and no environment credential files.
+process.env.FUNCTIONS_EMULATOR = "true";
+process.env.GCLOUD_PROJECT = projectId;
+process.env.GOOGLE_CLOUD_PROJECT = projectId;
+delete process.env.FIREBASE_CONFIG;
+delete process.env.GCLOUD_SERVICE_ACCOUNT_CREDS;
+delete process.env.GOOGLE_APPLICATION_CREDENTIALS;
+
+function configuredAi(t) {
+  t.mock.method(fromFunctions("dotenv"), "config", () => ({ parsed: {} }));
+  const path = require.resolve(built + "/config/genkit");
+  delete require.cache[path];
+  t.after(() => { delete require.cache[path]; });
+  return require(path).default;
+}
+
+function transport(t, verify, reply) {
   return t.mock.method(globalThis, "fetch", async (input, init) => {
     const url = new URL(input);
-    assert.equal(url.hostname, provider.host);
+    assert.equal(url.origin, "https://aiplatform.googleapis.com");
+    assert.equal(url.search, "");
     assert.equal(init.method, "POST");
+    const headers = new Headers(init.headers);
+    assert.equal(headers.get("authorization"), `Bearer ${fakeToken}`);
+    assert.equal(headers.has("x-goog-api-key"), false);
+    assert.equal(headers.get("x-goog-user-project"), projectId);
     verify(url, JSON.parse(init.body));
     return Response.json(reply);
   });
 }
 
-for (const provider of providers) {
-  for (const name of models) {
-    test(`Genkit serializes grounded structured output through ${provider.name} / ${name}`, async (t) => {
-      const mock = {
-        id: "fixture-interaction",
-        status: "completed",
-        steps: [{
-          type: "model_output",
-          content: [{
-            type: "text",
-            text: bodyText,
-            annotations: [{ type: "url_citation", url: source, start_index: firstByte, end_index: lastByte }],
-          }],
-        }],
-      };
-      const fetchFixture = transport(t, provider, (url, body) => {
-        assert.match(url.pathname, provider.interactionPath);
-        assert.equal(body.model, name);
-        assert.equal(body.store, false);
-        assert.deepEqual(body.tools, [{ type: "google_search" }]);
-        const format = [body.response_format].flat()[0];
-        assert.equal(format.type, "text");
-        assert.equal(format.mime_type, "application/json");
-        assert.equal(format.schema.type, "object");
-        assert.deepEqual(format.schema.required, ["claims"]);
-        assert.equal(format.schema.properties.claims.items.type, "string");
-      }, mock);
+function interaction(withSources) {
+  return {
+    id: "fixture-interaction",
+    status: "completed",
+    steps: [{
+      type: "model_output",
+      content: [{ type: "text", text: bodyText, ...(withSources ? { annotations } : {}) }],
+    }],
+  };
+}
 
-      const ai = genkit({ plugins: [provider.plugin()] });
-      const response = await ai.generate({
-        model: provider.model(name),
-        prompt: "Return the release facts.",
-        config: { googleSearchRetrieval: {} },
-        output: { format: "json", jsonSchema: schema },
-      });
-      assert.equal(fetchFixture.mock.callCount(), 1);
-      assert.deepEqual(response.output, payload);
-      assert.deepEqual(response.custom.steps[0].content[0].annotations, mock.steps[0].content[0].annotations);
-      assert.equal(response.raw.steps[0].type, "model_output");
-    });
-  }
+for (const { task, name, search } of models) {
+  test(`${task} uses global Vertex OAuth with ${name}`, async (t) => {
+    const auth = t.mock.method(GoogleAuth.prototype, "getAccessToken", async () => fakeToken);
+    const fetchFixture = transport(t, (url, body) => {
+      assert.equal(url.pathname, interactionPath);
+      assert.equal(body.model, name);
+      assert.equal(body.store, false);
+      assert.deepEqual(body.tools, search ? [{ type: "google_search" }] : undefined);
+      const format = [body.response_format].flat()[0];
+      assert.equal(format.type, "text");
+      assert.equal(format.mime_type, "application/json");
+      assert.equal(format.schema.type, "object");
+      assert.deepEqual(format.schema.required, ["claims"]);
+      assert.equal(format.schema.properties.claims.items.type, "string");
+    }, interaction(search));
 
-  test(`Genkit exposes legacy GenerateContent grounding through ${provider.name}`, async (t) => {
-    const metadata = {
-      groundingChunks: [{ web: { uri: source, title: "Catalog" } }],
-      groundingSupports: [{ segment: { startIndex: 0, endIndex: Buffer.byteLength(claim), text: claim }, groundingChunkIndices: [0] }],
-    };
-    const fetchFixture = transport(t, provider, (url, body) => {
-      assert.match(url.pathname, /\/gemini-2\.5-flash:generateContent$/);
-      assert.deepEqual(body.tools, [{ googleSearch: {} }]);
-    }, {
-      candidates: [{ content: { role: "model", parts: [{ text: claim }] }, finishReason: "STOP", groundingMetadata: metadata }],
+    const response = await configuredAi(t).generate({
+      model: modelName(task),
+      prompt: "Return the release facts.",
+      ...(search ? { config: { googleSearchRetrieval: {} } } : {}),
+      output: { format: "json", jsonSchema: schema },
     });
-    const ai = genkit({ plugins: [provider.plugin()] });
-    const response = await ai.generate({
-      model: provider.model("gemini-2.5-flash"),
-      prompt: "Find the release fact.",
-      config: { googleSearchRetrieval: {} },
-    });
+
+    assert.equal(auth.mock.callCount(), 1);
     assert.equal(fetchFixture.mock.callCount(), 1);
-    assert.equal(response.text, claim);
-    assert.deepEqual(response.custom.candidates[0].groundingMetadata, metadata);
+    assert.deepEqual(response.output, payload);
+    if (search) {
+      assert.deepEqual(response.custom.steps[0].content[0].annotations, annotations);
+      assert.deepEqual(resolveGroundedClaims([claim], response.custom), [
+        { claim, sources: [{ url: source }] },
+      ]);
+    }
   });
 }
 
-test("Vertex retry keeps the search tool while removing the enforced JSON schema", async (t) => {
-  const provider = providers[1];
-  const fetchFixture = transport(t, provider, (url, body) => {
-    assert.match(url.pathname, provider.interactionPath);
+test("Vertex search-only retry sends no enforced JSON schema", async (t) => {
+  t.mock.method(GoogleAuth.prototype, "getAccessToken", async () => fakeToken);
+  const fetchFixture = transport(t, (url, body) => {
+    assert.equal(url.pathname, interactionPath);
+    assert.equal(body.model, "gemini-3.8-flash");
     assert.deepEqual(body.tools, [{ type: "google_search" }]);
     assert.equal(body.response_format, undefined);
-  }, {
-    status: "completed",
-    steps: [{ type: "model_output", content: [{ type: "text", text: bodyText }] }],
-  });
-  const ai = genkit({ plugins: [provider.plugin()] });
-  const response = await ai.generate({
-    model: provider.model("gemini-3.8-flash"),
+  }, interaction(true));
+  const response = await configuredAi(t).generate({
+    model: modelName("overview"),
     prompt: "Return the release facts as JSON.",
     config: { googleSearchRetrieval: {} },
   });
   assert.equal(fetchFixture.mock.callCount(), 1);
   assert.deepEqual(JSON.parse(response.text), payload);
+});
+
+test("OAuth failure stops before contacting the model", async (t) => {
+  const auth = t.mock.method(GoogleAuth.prototype, "getAccessToken", async () => {
+    throw new Error("fixture credentials unavailable");
+  });
+  const fetchFixture = t.mock.method(globalThis, "fetch", async () => assert.fail("Transport ran without access credentials"));
+
+  await assert.rejects(configuredAi(t).generate({
+    model: modelName("notification"),
+    prompt: "Write a notification.",
+  }));
+  assert.equal(auth.mock.callCount(), 1);
+  assert.equal(fetchFixture.mock.callCount(), 0);
 });

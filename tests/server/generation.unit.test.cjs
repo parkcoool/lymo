@@ -153,6 +153,7 @@ test("retry resumes the missing AI stage and preserves completed checkpoints", a
   assert.equal(result.overview, "곡 개요");
   assert.equal(result.generation.overview.modelId, "gemini-3.8-flash");
   assert.equal(result.generation.overview.provider, "vertexai");
+  assert.equal(result.generation.overview.providerRoute, "vertex-global-adc");
 });
 
 test("translations and overview publish independently while notes wait, then retry only notes", { timeout: 5_000 }, async () => {
@@ -289,7 +290,7 @@ test("notification scores are isolated by source capability, language, and gener
   assert.equal(readInsightScores({ scores }, lyricsScope), null);
 
   for (const changed of [
-    { provider: "vertexai" },
+    { provider: "googleai" },
     { modelId: "previous-model" },
     { promptVersion: "previous-prompt" },
   ]) {
