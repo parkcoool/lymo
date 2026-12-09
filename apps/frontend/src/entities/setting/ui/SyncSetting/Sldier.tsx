@@ -12,6 +12,7 @@ interface SliderProps {
 export default function Slider({ value, onValueChange }: SliderProps) {
   return (
     <OriginalSlider
+      accessibilityLabel="가사 싱크 조절"
       minimumValue={-10000}
       maximumValue={10000}
       step={100}

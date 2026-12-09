@@ -3,7 +3,6 @@ import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { TouchableOpacity, View, Image, Text } from "react-native";
 
-import { useTrackSourceStore } from "@/entities/player/models/trackSourceStore";
 import getMetadataString from "@/entities/track/utils/getTrackDetailString";
 import { colors } from "@/shared/constants/colors";
 import { useSyncStore } from "@/shared/models/syncStore";
@@ -13,19 +12,15 @@ import { styles } from "./styles";
 
 interface DeviceMediaProps {
   deviceMedia: DeviceMediaType;
+  onConnect: () => void;
+  connectDisabled: boolean;
 }
 
-export default function DeviceMedia({ deviceMedia }: DeviceMediaProps) {
-  const { setTrackSource } = useTrackSourceStore();
+export default function DeviceMedia({ deviceMedia, onConnect, connectDisabled }: DeviceMediaProps) {
   const { isSynced, setIsSynced } = useSyncStore();
-
-  // 연동 버튼 핸들러
-  const handleConnect = () => {
-    if (!deviceMedia) return;
-    setIsSynced(true);
-    setTrackSource({ from: "device", track: deviceMedia });
-    router.push("/player");
-  };
+  const artwork = deviceMedia.albumArtBase64?.trim();
+  const disabled = !isSynced && connectDisabled;
+  const connectLabel = isSynced ? "연동 해제하기" : "기기와 연동하기";
 
   // 연동 해제 버튼 핸들러
   const handleDisconnect = () => {
@@ -35,8 +30,7 @@ export default function DeviceMedia({ deviceMedia }: DeviceMediaProps) {
   // 감상 버튼 핸들러
   const handleListen = () => {
     if (!deviceMedia) return;
-    setTrackSource({ from: "device", track: deviceMedia });
-    router.push("/player");
+    router.push({ pathname: "/player", params: { source: "device" } });
   };
 
   // 미디어가 감지되었을 때
@@ -44,7 +38,7 @@ export default function DeviceMedia({ deviceMedia }: DeviceMediaProps) {
     <View style={styles.wrapper}>
       <View style={[styles.coverWrapper]}>
         {/* 커버 이미지 */}
-        <Image source={{ uri: deviceMedia.albumArtBase64 }} style={styles.cover} />
+        {artwork ? <Image source={{ uri: artwork }} style={styles.cover} /> : null}
 
         {/* 그라데이션 오버레이 */}
         <LinearGradient
@@ -75,11 +69,15 @@ export default function DeviceMedia({ deviceMedia }: DeviceMediaProps) {
       <View style={styles.footer}>
         {/* 연동 및 연동 해제 버튼 */}
         <TouchableOpacity
-          style={styles.button}
-          onPress={isSynced ? handleDisconnect : handleConnect}
+          accessibilityRole="button"
+          accessibilityLabel={connectLabel}
+          accessibilityState={{ disabled, busy: disabled }}
+          disabled={disabled}
+          style={[styles.button, disabled && styles.disabledButton]}
+          onPress={isSynced ? handleDisconnect : onConnect}
         >
           <MaterialIcons name={isSynced ? "close" : "sync"} size={20} style={styles.buttonIcon} />
-          <Text style={styles.buttonText}>{isSynced ? "연동 해제하기" : "기기와 연동하기"}</Text>
+          <Text style={styles.buttonText}>{disabled ? "설정 확인 중" : connectLabel}</Text>
         </TouchableOpacity>
 
         {/* 감상 버튼 */}

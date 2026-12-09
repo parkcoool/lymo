@@ -13,6 +13,8 @@ interface OptionProps {
 export default function Option({ title, description, value, onPress, disabled }: OptionProps) {
   return (
     <TouchableOpacity
+      accessibilityRole="radio"
+      accessibilityState={{ checked: value, disabled }}
       onPress={onPress}
       style={[styles.option, disabled && styles.disabledOption]}
       disabled={disabled}

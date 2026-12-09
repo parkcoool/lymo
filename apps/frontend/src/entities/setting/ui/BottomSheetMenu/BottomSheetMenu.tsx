@@ -1,6 +1,5 @@
 import { View } from "react-native";
 
-import useCurrentTrack from "@/entities/player/hooks/useCurrentTrack";
 import { useSettingStore } from "@/entities/setting/models/settingStore";
 import type { SettingViews } from "@/entities/setting/models/types";
 import getLanguageName from "@/entities/setting/utils/getLanguageName";
@@ -12,20 +11,20 @@ import ToggleItem from "./ToggleItem";
 
 interface SettingMenuProps {
   setView: (view: SettingViews) => void;
+  trackId?: string;
 }
 
-export default function BottomSheetMenu({ setView }: SettingMenuProps) {
-  const currentTrack = useCurrentTrack();
+export default function BottomSheetMenu({ setView, trackId }: SettingMenuProps) {
   const { setting, updateSetting } = useSettingStore();
 
   return (
     <View style={styles.container}>
       {/* 곡 별 가사 싱크 */}
-      {currentTrack && (
+      {trackId && (
         <MenuItem
           icon="sync"
           label="곡 별 가사 싱크"
-          content={getSyncText(setting.sync.get(currentTrack.id) ?? 0)}
+          content={getSyncText(setting.sync.get(trackId) ?? 0)}
           onPress={() => setView("sync")}
         />
       )}

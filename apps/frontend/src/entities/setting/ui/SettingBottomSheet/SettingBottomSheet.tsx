@@ -13,9 +13,10 @@ import { styles } from "./styles";
 interface SettingBottomSheetProps {
   ref?: React.Ref<BottomSheetModal>;
   defaultView?: SettingViews;
+  trackId?: string;
 }
 
-export default function SettingBottomSheet({ ref, defaultView = "menu" }: SettingBottomSheetProps) {
+export default function SettingBottomSheet({ ref, defaultView = "menu", trackId }: SettingBottomSheetProps) {
   const { bottom } = useSafeAreaInsets();
   const [view, setView] = useState<SettingViews>(defaultView);
 
@@ -27,9 +28,9 @@ export default function SettingBottomSheet({ ref, defaultView = "menu" }: Settin
   const renderContent = () => {
     switch (view) {
       case "menu":
-        return <SettingMenu setView={setView} />;
+        return <SettingMenu setView={setView} trackId={trackId} />;
       case "sync":
-        return <Sync />;
+        return <Sync trackId={trackId} />;
       case "language":
         return <Language />;
       default:

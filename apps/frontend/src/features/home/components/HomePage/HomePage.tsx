@@ -6,7 +6,6 @@ import Header from "@/entities/layout/ui/Header";
 import NewTracksSection from "@/features/home/components/NewTracksSection";
 import PopularTracksSection from "@/features/home/components/PopularTracksSection";
 
-import HomeOverlay from "../HomeOverlay";
 import HomeTop from "../HomeTop";
 
 import { styles } from "./styles";
@@ -33,9 +32,6 @@ export default function HomePage() {
           <NewTracksSection />
         </View>
       </ScrollView>
-
-      {/* 오버레이 */}
-      <HomeOverlay />
 
       <Stack.Screen
         options={{

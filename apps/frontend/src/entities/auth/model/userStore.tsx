@@ -8,43 +8,54 @@ import { buildContext } from "react-simplikit";
 
 import auth from "@/core/auth";
 
-interface UserContextStates {
+interface UserContextValues {
   user: FirebaseAuthTypes.User | null;
+  authError: boolean;
+  retryAuth: () => void;
 }
-
-interface UserContextActions {
-  setUser: React.Dispatch<React.SetStateAction<FirebaseAuthTypes.User | null>>;
-}
-
-type UserContextValues = UserContextStates & UserContextActions;
 
 const [UserContextProvider, useUserStore] = buildContext<UserContextValues>("UserContext", {
   user: null,
-  setUser: () => {},
+  authError: false,
+  retryAuth: () => {},
 });
 
 function UserProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<UserContextStates["user"]>(null);
+  const [user, setUser] = useState<FirebaseAuthTypes.User | null>(null);
+  const [authError, setAuthError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      // 사용자가 로그인되어 있으면 상태 업데이트
-      if (user) {
-        setUser(user);
+    let active = true;
+    let signingIn = false;
+    const unsubscribe = onAuthStateChanged(auth, (next) => {
+      if (!active) return;
+      setUser(next);
+      if (next) {
+        signingIn = false;
+        setAuthError(false);
+        return;
       }
+      if (signingIn) return;
 
-      // 로그인되지 않았으면 익명 로그인
-      else {
-        await signInAnonymously(auth);
-      }
+      signingIn = true;
+      signInAnonymously(auth).catch(() => {
+        if (active) setAuthError(true);
+      });
     });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [attempt]);
 
-    return unsubscribe;
-  }, []);
+  const retryAuth = () => {
+    setAuthError(false);
+    setAttempt((previous) => previous + 1);
+  };
 
-  // react-simplikit의 buildContext에서 생성된 Provider는 children을 props로 받도록 설계됨
   // eslint-disable-next-line react/no-children-prop
-  return createElement(UserContextProvider, { user, setUser, children });
+  return createElement(UserContextProvider, { user, authError, retryAuth, children });
 }
 
 export { UserProvider, useUserStore };

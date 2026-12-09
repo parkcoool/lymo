@@ -24,7 +24,7 @@ export default function formatRelativeTime(dateString: string): string {
     return `${diffInHours}시간`;
   } else if (diffInDays < 30) {
     return `${diffInDays}일`;
-  } else if (diffInMonths < 12) {
+  } else if (diffInDays < 365) {
     return `${diffInMonths}달`;
   } else {
     return `${diffInYears}년`;

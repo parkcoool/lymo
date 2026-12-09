@@ -10,6 +10,8 @@ interface SettingContextStates {
    * 앱 설정
    */
   setting: Setting;
+  ready: boolean;
+  loadError: boolean;
 }
 
 interface SettingContextActions {
@@ -17,6 +19,7 @@ interface SettingContextActions {
    * 설정을 업데이트합니다.
    * @param setting 업데이트할 설정
    */
+  retryLoad: () => void;
   updateSetting: React.Dispatch<React.SetStateAction<Setting>>;
 }
 
@@ -30,17 +33,23 @@ const [SettingContextProvider, useSettingStore] = buildContext<SettingContextVal
       language: "ko",
       showSectionNotes: true,
     },
+    ready: false,
+    loadError: false,
+    retryLoad: () => {},
     updateSetting: () => {},
   }
 );
 
 function SettingProvider({ children }: { children: ReactNode }) {
-  const { setting, handleUpdateSetting } = useHandleSetting();
+  const { setting, handleUpdateSetting, ready, loadError, retryLoad } = useHandleSetting();
 
   // react-simplikit의 buildContext에서 생성된 Provider는 children을 props로 받도록 설계됨
   // eslint-disable-next-line react/no-children-prop
   return createElement(SettingContextProvider, {
     setting,
+    ready,
+    loadError,
+    retryLoad,
     updateSetting: handleUpdateSetting,
     children,
   });

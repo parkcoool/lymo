@@ -28,6 +28,8 @@ export default function Controller({
       {/* 감소 버튼 */}
       <TouchableOpacity
         style={styles.arrowButton}
+        accessibilityRole="button"
+        accessibilityLabel="가사를 0.1초 늦추기"
         onPress={onMinusPress}
         onLongPress={onMinusLongPress}
         onPressOut={onPressOut}
@@ -41,6 +43,8 @@ export default function Controller({
       {/* 증가 버튼 */}
       <TouchableOpacity
         style={styles.arrowButton}
+        accessibilityRole="button"
+        accessibilityLabel="가사를 0.1초 앞당기기"
         onPress={onPlusPress}
         onLongPress={onPlusLongPress}
         onPressOut={onPressOut}

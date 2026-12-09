@@ -1,5 +1,5 @@
 import { LinearGradient } from "expo-linear-gradient";
-import { Image, Text, TouchableOpacity } from "react-native";
+import { Image, Text, TouchableOpacity, View } from "react-native";
 
 import { styles } from "./styles";
 
@@ -10,9 +10,15 @@ interface CompactTrackProps {
 }
 
 export default function CompactTrack({ albumArt, title, onPress }: CompactTrackProps) {
+  const artwork = albumArt?.trim();
+
   return (
     <TouchableOpacity style={styles.wrapper} onPress={onPress}>
-      <Image source={{ uri: albumArt }} style={styles.albumArt} />
+      {artwork ? (
+        <Image source={{ uri: artwork }} style={styles.albumArt} />
+      ) : (
+        <View style={styles.albumArt} />
+      )}
       <LinearGradient colors={["transparent", "rgba(0, 0, 0, 0.8)"]} style={styles.overlay}>
         <Text numberOfLines={2} style={styles.title}>
           {title}

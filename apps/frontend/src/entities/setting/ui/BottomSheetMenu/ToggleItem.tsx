@@ -18,7 +18,13 @@ export default function ToggleItem({ icon, label, value, onValueChange }: Toggle
   };
 
   return (
-    <TouchableOpacity style={styles.itemWrapper} onPress={handlePress}>
+    <TouchableOpacity
+      accessibilityRole="switch"
+      accessibilityLabel={label}
+      accessibilityState={{ checked: value }}
+      style={styles.itemWrapper}
+      onPress={handlePress}
+    >
       <View style={styles.itemLeft}>
         <MaterialIcons name={icon} size={24} style={styles.itemIcon} />
         <Text style={styles.itemText}>{label}</Text>

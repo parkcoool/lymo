@@ -19,13 +19,14 @@ export interface Setting {
   /**
    * 알림 표시 빈도
    */
+  insightConsent?: boolean;
   notificationFrequency?: "always" | "normal" | "minimal" | "never";
 }
 
 /**
  * AsyncStorage에 저장하기 위한 JSON 형태의 `Setting` 타입
  */
-export type SettingJSON = Omit<Setting, "sync" | "notificationFrequency"> & {
+export type SettingJSON = Omit<Setting, "sync" | "notificationFrequency" | "insightConsent"> & {
   /**
    * 곡 별 가사 싱크 지연 시간 (ms)
    */

@@ -38,6 +38,7 @@ export const styles = StyleSheet.create({
 
   footer: {
     alignSelf: "stretch",
+    gap: 8,
   },
 
   button: {
@@ -49,7 +50,13 @@ export const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: colors.surface,
     borderRadius: 16,
-    flex: 1,
+    minHeight: 44,
+  },
+
+  secondaryButton: {
+    backgroundColor: colors.background,
+    borderColor: colors.onBackgroundSubtle,
+    borderWidth: 1,
   },
 
   buttonIcon: {

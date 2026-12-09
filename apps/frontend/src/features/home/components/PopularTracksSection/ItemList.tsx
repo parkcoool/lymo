@@ -1,15 +1,27 @@
 import { Link } from "expo-router";
 import { FlatList, ScrollView } from "react-native";
 
-import useHandlePlayTrack from "@/entities/home/hooks/useHandlePlayTrack";
+import { useUserStore } from "@/entities/auth/model/userStore";
 import usePopularTracksQuery from "@/entities/home/hooks/usePopularTracksQuery";
 import NormalTrack from "@/entities/home/ui/NormalTrack";
 
+import TrackListStatus from "../TrackListStatus";
+
+import Fallback from "./Fallback";
 import { styles } from "./styles";
 
 export default function ItemList() {
-  const { data: popularTracks } = usePopularTracksQuery();
-  const handlePlayTrack = useHandlePlayTrack();
+  const { user, authError, retryAuth } = useUserStore();
+  const { data: popularTracks, isError, refetch } = usePopularTracksQuery(!!user);
+
+  if (!user && authError) {
+    return <TrackListStatus message="로그인에 실패했어요." onRetry={retryAuth} />;
+  }
+  if (isError) {
+    return <TrackListStatus message="곡 목록을 불러오지 못했어요." onRetry={() => void refetch()} />;
+  }
+  if (!user || !popularTracks) return <Fallback />;
+  if (popularTracks.length === 0) return <TrackListStatus message="표시할 곡이 없어요." />;
 
   // 4개 행으로 열 우선 정렬
   const numRows = 4;
@@ -38,13 +50,8 @@ export default function ItemList() {
         data={reorderedTracks}
         keyExtractor={(item) => item.id}
         renderItem={({ item: track }) => (
-          <Link href={`/player`} key={track.id} asChild>
-            <NormalTrack
-              title={track.title}
-              artists={track.artists}
-              albumArt={track.albumArt}
-              onPress={() => handlePlayTrack(track.id, track)}
-            />
+          <Link href={{ pathname: "/player", params: { trackId: track.id } }} key={track.id} asChild>
+            <NormalTrack title={track.title} artists={track.artists} albumArt={track.albumArt} />
           </Link>
         )}
       />

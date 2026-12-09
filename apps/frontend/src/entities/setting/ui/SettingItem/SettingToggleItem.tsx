@@ -27,6 +27,9 @@ export default function SettingItem({
 
   return (
     <TouchableOpacity
+      accessibilityRole="switch"
+      accessibilityLabel={title}
+      accessibilityState={{ checked: value, disabled }}
       style={[styles.wrapper, disabled && styles.disabledWrapper]}
       onPress={handlePress}
       disabled={disabled}

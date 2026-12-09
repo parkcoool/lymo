@@ -1,79 +1,136 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Alert, AppState } from "react-native";
 
-import MediaInsightServiceModule from "modules/media-insight-service/src/MediaInsightServiceModule";
+import MediaInsightServiceModule from "modules/media-insight-service";
 
 import type { Setting } from "../models/types";
 import convertSettingToJSON from "../utils/convertSettingToJSON";
 import isSettingJSON from "../utils/isSettingJSON";
 import parseSettingJSON from "../utils/parseSettingJSON";
 
-/**
- * 앱 설정을 AsyncStorage에서 불러오고 업데이트하는 훅
- * @returns 설정과 설정 업데이트 함수
- */
+const INITIAL_SETTING: Setting = {
+  sync: new Map(),
+  language: "ko",
+  showSectionNotes: true,
+};
+const SAVE_DELAY_MS = 350;
+
+function applyInsightSetting(setting: Setting) {
+  const { notificationFrequency, insightConsent, language } = setting;
+  if (notificationFrequency === undefined) return true;
+
+  try {
+    const enabled = insightConsent === true && notificationFrequency !== "never";
+    MediaInsightServiceModule.applySettings(enabled, notificationFrequency, language);
+    return true;
+  } catch {
+    Alert.alert("인사이트 알림 설정을 적용하지 못했어요.");
+    return false;
+  }
+}
+
 export default function useHandleSetting() {
-  const [setting, setSetting] = useState<Setting>({
-    sync: new Map(),
-    language: "ko",
-    showSectionNotes: true,
-  });
+  const [setting, setSetting] = useState(INITIAL_SETTING);
+  const [ready, setReady] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const latest = useRef(setting);
+  const dirty = useRef(false);
+  const pendingSave = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const writes = useRef(Promise.resolve());
 
-  // 마운트 시
-  useEffect(() => {
-    // AsyncStorage에서 설정 불러오기
-    AsyncStorage.getItem("setting").then((value) => {
-      if (!value) return;
-
-      try {
-        const settingJSON = JSON.parse(value);
-        if (!isSettingJSON(settingJSON)) return;
-
-        const parsed = parseSettingJSON(settingJSON);
-        setSetting((prev) => ({ ...prev, ...parsed }));
-      } catch {}
-    });
-
-    // MediaInsightService에서 알림 빈도 설정 불러오기
-    const notificationFrequency = MediaInsightServiceModule.getNotificationFrequency() ?? undefined;
-    setSetting((prev) => ({ ...prev, notificationFrequency }));
-    MediaInsightServiceModule.setEnabled(
-      notificationFrequency !== "never" && notificationFrequency !== undefined
-    );
-  }, []);
-
-  // 설정 업데이트 함수
-  const handleUpdateSetting = async (newSetting: Setting | ((prev: Setting) => Setting)) => {
-    if (typeof newSetting === "function") {
-      setSetting((prev) => {
-        const updated = newSetting(prev);
-
-        const settingJSON = convertSettingToJSON(updated);
-        AsyncStorage.setItem("setting", JSON.stringify(settingJSON));
-
-        const { notificationFrequency } = updated;
-        if (notificationFrequency)
-          MediaInsightServiceModule.setNotificationFrequency(notificationFrequency);
-        MediaInsightServiceModule.setEnabled(
-          notificationFrequency !== "never" && notificationFrequency !== undefined
-        );
-
-        return updated;
-      });
-    } else {
-      setSetting(newSetting);
-
-      const settingJSON = convertSettingToJSON(newSetting);
-      AsyncStorage.setItem("setting", JSON.stringify(settingJSON));
-
-      const { notificationFrequency } = newSetting;
-      if (notificationFrequency)
-        MediaInsightServiceModule.setNotificationFrequency(notificationFrequency);
-      MediaInsightServiceModule.setEnabled(
-        notificationFrequency !== "never" && notificationFrequency !== undefined
-      );
-    }
+  const retryLoad = () => {
+    setLoadError(false);
+    setLoadAttempt((attempt) => attempt + 1);
   };
 
-  return { setting, handleUpdateSetting };
+  useEffect(() => {
+    let active = true;
+    async function restore() {
+      try {
+        const saved = await AsyncStorage.getItem("setting");
+        const stored = saved ? JSON.parse(saved) : null;
+        const parsed = isSettingJSON(stored) ? parseSettingJSON(stored) : INITIAL_SETTING;
+        if (!active) return;
+
+        latest.current = {
+          ...parsed,
+          notificationFrequency: MediaInsightServiceModule.getNotificationFrequency() ?? undefined,
+          insightConsent: MediaInsightServiceModule.getInsightConsent(),
+        };
+        applyInsightSetting(latest.current);
+        setSetting(latest.current);
+        setReady(true);
+      } catch {
+        if (active) setLoadError(true);
+      }
+    }
+    void restore();
+    return () => {
+      active = false;
+    };
+  }, [loadAttempt]);
+
+  const flush = useCallback(function flushSettings() {
+    clearTimeout(pendingSave.current);
+    if (!dirty.current) return;
+
+    dirty.current = false;
+    const serialized = JSON.stringify(convertSettingToJSON(latest.current));
+    writes.current = writes.current
+      .then(() => AsyncStorage.setItem("setting", serialized))
+      .catch(() => {
+        if (JSON.stringify(convertSettingToJSON(latest.current)) !== serialized) return;
+        dirty.current = true;
+        Alert.alert("설정을 저장하지 못했어요.", "저장을 다시 시도할 수 있어요.", [
+          { text: "닫기", style: "cancel" },
+          { text: "다시 시도", onPress: flushSettings },
+        ]);
+      });
+  }, []);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state !== "active") flush();
+    });
+    return () => {
+      subscription.remove();
+      flush();
+    };
+  }, [flush]);
+
+  const handleUpdateSetting = useCallback(
+    (update: Setting | ((previous: Setting) => Setting)) => {
+      if (!ready) return;
+      const previous = latest.current;
+      const next = typeof update === "function" ? update(previous) : update;
+      if (Object.is(previous, next)) return;
+
+      const insightChanged =
+        next.insightConsent !== previous.insightConsent ||
+        next.notificationFrequency !== previous.notificationFrequency ||
+        next.language !== previous.language;
+      if (insightChanged && !applyInsightSetting(next)) return;
+
+      latest.current = next;
+      setSetting(next);
+      if (
+        next.language === previous.language &&
+        next.sync === previous.sync &&
+        next.showSectionNotes === previous.showSectionNotes
+      ) return;
+
+      dirty.current = true;
+      if (next.language !== previous.language) {
+        flush();
+      } else {
+        clearTimeout(pendingSave.current);
+        pendingSave.current = setTimeout(flush, SAVE_DELAY_MS);
+      }
+    },
+    [flush, ready]
+  );
+
+  return { setting, handleUpdateSetting, ready, loadError, retryLoad };
 }

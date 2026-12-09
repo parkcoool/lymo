@@ -37,8 +37,7 @@ export default function Sync() {
       <SettingItem
         icon={<MaterialIcons name="notifications" style={styles.icon} size={24} />}
         title="인사이트 알림"
-        description={getNotificationFrequencyText(setting.notificationFrequency)}
-        disabled={!granted}
+        description={getNotificationFrequencyText(setting.insightConsent ? setting.notificationFrequency : "never")}
         onPress={handleUpdateInsightNotification}
       />
     </>

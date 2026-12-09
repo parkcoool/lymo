@@ -44,7 +44,7 @@ export default function NotificationAccessRequired() {
         </View>
 
         <Text style={styles.descriptionText}>
-          알림 접근 권한을 허용해주시면, 듣고 있는 음악을 자동으로 인식할게요.
+          알림 접근을 허용하면 재생 중인 곡을 감지해요. 가사 해석과 인사이트를 찾기 위해 제목, 가수, 재생 길이를 서버로 보내요. 인사이트 알림을 켜면 앱이 백그라운드에 있을 때도 이 정보를 보내요.
         </Text>
 
         {/* 푸터 */}

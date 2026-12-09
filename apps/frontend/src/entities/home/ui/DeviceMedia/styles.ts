@@ -94,6 +94,10 @@ export const styles = StyleSheet.create({
     flex: 1,
   },
 
+  disabledButton: {
+    opacity: 0.55,
+  },
+
   buttonIcon: {
     color: colors.onSurface,
   },

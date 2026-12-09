@@ -10,6 +10,7 @@ interface AvatarProps extends ViewProps {
 
 export default function Avatar({ photo, style, ...props }: AvatarProps) {
   const [width, setWidth] = useState(0);
+  const uri = photo?.trim();
 
   const handleLayout = (event: LayoutChangeEvent) => {
     const { width: layoutWidth } = event.nativeEvent.layout;
@@ -18,8 +19,8 @@ export default function Avatar({ photo, style, ...props }: AvatarProps) {
 
   return (
     <View style={[styles.wrapper, style]} onLayout={handleLayout} {...props}>
-      {photo ? (
-        <Image source={{ uri: photo }} />
+      {uri ? (
+        <Image source={{ uri }} />
       ) : (
         <MaterialIcons name="person" size={Math.max(width * 0.8, 12)} style={styles.icon} />
       )}

@@ -1,4 +1,4 @@
-import { useRef, useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Vibration } from "react-native";
 
 import { useSettingStore } from "@/entities/setting/models/settingStore";
@@ -6,84 +6,53 @@ import getNewSyncValue from "@/entities/setting/utils/getNewSyncValue";
 
 export default function useSyncControl(trackId?: string) {
   const { setting, updateSetting } = useSettingStore();
-  const intervalRef = useRef<number>(null);
-
-  // 현재 값 가져오기
+  const intervalRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
   const value = trackId ? setting.sync.get(trackId) ?? 0 : 0;
 
-  // 컴포넌트 언마운트 시 interval 정리
   useEffect(() => {
     return () => {
-      if (intervalRef.current) {
-        clearInterval(intervalRef.current);
-        intervalRef.current = null;
-      }
+      clearInterval(intervalRef.current);
+      intervalRef.current = undefined;
     };
-  }, []);
+  }, [trackId]);
 
   const stopInterval = () => {
-    if (intervalRef.current) {
-      clearInterval(intervalRef.current);
-      intervalRef.current = null;
-    }
+    clearInterval(intervalRef.current);
+    intervalRef.current = undefined;
   };
 
-  const updateValue = (newValue: number) => {
+  const setSync = (update: (value: number) => number) => {
     if (!trackId) return;
+    updateSetting((previous) => {
+      const current = previous.sync.get(trackId) ?? 0;
+      const rounded = Math.round(update(current) / 100) * 100;
+      if (rounded === current) return previous;
 
-    const rounded = Math.round(newValue / 100) * 100;
-
-    updateSetting((prev) => {
-      const newDelayMap = new Map(prev.sync);
-      if (rounded === 0) newDelayMap.delete(trackId);
-      else newDelayMap.set(trackId, rounded);
-      return { ...prev, sync: newDelayMap };
+      const sync = new Map(previous.sync);
+      if (rounded === 0) sync.delete(trackId);
+      else sync.set(trackId, rounded);
+      return { ...previous, sync };
     });
-
     Vibration.vibrate(2);
   };
 
-  // 핸들러: 단일 클릭
-  const handlePress = (direction: -1 | 1) => () => {
-    updateValue(getNewSyncValue(value, direction));
-  };
-
-  // 핸들러: 롱프레스 시작
-  const handleLongPressIn = (direction: -1 | 1) => () => {
+  const move = (direction: -1 | 1) => setSync((current) => getNewSyncValue(current, direction));
+  const startRepeating = (direction: -1 | 1) => {
     stopInterval();
-
-    updateValue(getNewSyncValue(value, direction));
-    intervalRef.current = setInterval(() => {
-      updateSetting((prev) => {
-        if (!trackId) return prev;
-
-        const currentVal = prev.sync.get(trackId) ?? 0;
-        const nextVal = getNewSyncValue(currentVal, direction);
-        const rounded = Math.round(nextVal / 100) * 100;
-
-        const newDelayMap = new Map(prev.sync);
-        newDelayMap.set(trackId, rounded);
-
-        return { ...prev, sync: newDelayMap };
-      });
-
-      Vibration.vibrate(2);
-    }, 100);
+    move(direction);
+    intervalRef.current = setInterval(() => move(direction), 100);
   };
-
-  // 핸들러: 값 초기화
-  const handleReset = () => updateValue(0);
 
   return {
     value,
     handlers: {
-      onValueChange: updateValue,
-      onMinusPress: handlePress(-1),
-      onPlusPress: handlePress(1),
-      onMinusLongPress: handleLongPressIn(-1),
-      onPlusLongPress: handleLongPressIn(1),
+      onValueChange: (value: number) => setSync(() => value),
+      onMinusPress: () => move(-1),
+      onPlusPress: () => move(1),
+      onMinusLongPress: () => startRepeating(-1),
+      onPlusLongPress: () => startRepeating(1),
       onPressOut: stopInterval,
-      onReset: handleReset,
+      onReset: () => setSync(() => 0),
     },
   };
 }

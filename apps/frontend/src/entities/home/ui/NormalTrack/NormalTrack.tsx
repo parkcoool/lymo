@@ -11,9 +11,15 @@ interface NormalTrackProps {
 }
 
 export default function NormalTrack({ albumArt, title, artists, onPress }: NormalTrackProps) {
+  const artwork = albumArt?.trim();
+
   return (
     <TouchableOpacity style={styles.wrapper} onPress={onPress}>
-      <Image source={{ uri: albumArt }} style={styles.albumArt} />
+      {artwork ? (
+        <Image source={{ uri: artwork }} style={styles.albumArt} />
+      ) : (
+        <View style={styles.albumArt} />
+      )}
       <View style={styles.textContainer}>
         <Text style={styles.title} numberOfLines={2}>
           {title}

@@ -1,6 +1,5 @@
 import { View, Text, TouchableOpacity } from "react-native";
 
-import useCurrentTrack from "@/entities/player/hooks/useCurrentTrack";
 import getSyncText from "@/entities/setting/utils/getSyncText";
 
 import useSyncControl from "../../hooks/useSyncControl";
@@ -8,11 +7,10 @@ import useSyncControl from "../../hooks/useSyncControl";
 import Controller from "./Controller";
 import { styles } from "./styles";
 
-export default function SyncSetting() {
-  const currentTrack = useCurrentTrack();
+export default function SyncSetting({ trackId }: { trackId?: string }) {
 
-  const syncControl = useSyncControl(currentTrack?.id);
-  if (syncControl === null) return null;
+  const syncControl = useSyncControl(trackId);
+  if (!trackId) return null;
 
   const { value, handlers } = syncControl;
 
