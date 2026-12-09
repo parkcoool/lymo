@@ -7,6 +7,56 @@
       "$requestId": {
         ".read": "auth != null && data.child('ownerUid').val() === auth.uid"
       }
+    },
+    "stage0_waitlist": {
+      ".read": false,
+      "$id": {
+        ".write": "!data.exists() && newData.exists()",
+        "email": {
+          ".validate": "newData.isString() && newData.val().length >= 5 && newData.val().length <= 254 && newData.val().matches(/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/)"
+        },
+        "variant": {
+          ".validate": "newData.val() === 'A' || newData.val() === 'B'"
+        },
+        "ts": {
+          ".validate": "newData.isNumber()"
+        },
+        "visitorId": {
+          ".validate": "newData.isString() && newData.val().length <= 64"
+        },
+        "message": {
+          ".validate": "newData.isString() && newData.val().length <= 500"
+        },
+        "$other": {
+          ".validate": false
+        },
+        ".validate": "newData.hasChildren(['email', 'variant', 'ts'])"
+      }
+    },
+    "stage0_events": {
+      ".read": false,
+      "$id": {
+        ".write": "!data.exists() && newData.exists()",
+        "type": {
+          ".validate": "newData.val() === 'impression' || newData.val() === 'conversion'"
+        },
+        "variant": {
+          ".validate": "newData.val() === 'A' || newData.val() === 'B'"
+        },
+        "ts": {
+          ".validate": "newData.isNumber()"
+        },
+        "visitorId": {
+          ".validate": "newData.isString() && newData.val().length <= 64"
+        },
+        "ref": {
+          ".validate": "newData.isString() && newData.val().length <= 256"
+        },
+        "$other": {
+          ".validate": false
+        },
+        ".validate": "newData.hasChildren(['type', 'variant', 'ts'])"
+      }
     }
   }
 }
