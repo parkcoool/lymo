@@ -1,17 +1,21 @@
 import { LanguageSchema } from "@lymo/schemas/shared";
 import { z } from "genkit";
 
+import { GroundedFactsSchema } from "@/shared/utils/groundedDraft";
+
 export const InputSchema = z.object({
   trackInfo: z.object({
-    title: z.string().describe("The title of the song"),
-    artists: z.string().array().describe("The artists of the song"),
-    album: z.string().nullable().describe("The album of the song"),
+    title: z.string(),
+    artists: z.string().array(),
+    album: z.string().nullable(),
   }),
-  config: z.object({
-    language: LanguageSchema.describe("The language for the summary"),
-  }),
+  lyrics: z.string().array(),
+  config: z.object({ language: LanguageSchema }),
 });
 
-export const StreamSchema = z.string().describe("The summary append event");
-
-export const OutputSchema = z.string().describe("A chunk of the summary for the song");
+export const StreamSchema = z.string();
+export const OutputSchema = z.object({
+  value: z.string(),
+  preview: z.string().nullable(),
+  groundedFacts: GroundedFactsSchema,
+});

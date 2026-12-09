@@ -1,2 +1,2 @@
 // Notification domain exports
-export { retrieveTrackNoti } from "./flows/retrieveTrackNoti";
+export { retrieveTrackNotiV2 } from "./flows/retrieveTrackNoti";

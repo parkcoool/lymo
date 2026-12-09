@@ -1,0 +1,205 @@
+const assert = require("node:assert/strict");
+const { createRequire } = require("node:module");
+const { test } = require("node:test");
+
+process.env.FUNCTIONS_EMULATOR = "true";
+delete process.env.ENABLE_FIREBASE_MONITORING;
+
+const built = "../../apps/functions/lib/apps/functions/src";
+const configPath = require.resolve(built + "/config");
+const { genkit } = createRequire(configPath)("genkit");
+const ai = genkit({});
+require.cache[configPath] = { id: configPath, filename: configPath, loaded: true, exports: { ai } };
+const { generateLyricsTranslationsFlow } = require(built + "/domains/lyric/flows/generateLyricTranslations/flow");
+const { generateWordNotesFlow } = require(built + "/domains/lyric/flows/generateWordNotes/flow");
+
+const { generateSectionBreaksFlow } = require(built + "/domains/story/flows/generateSectionBreaks/flow");
+const { generateSectionNotesFlow } = require(built + "/domains/story/flows/generateSectionNotes/flow");
+const { generateTrackInsightFlow } = require(built + "/domains/track/flows/generateTrackInsight/flow");
+const { generateTrackOverviewFlow } = require(built + "/domains/track/flows/generateTrackOverview/flow");
+
+const modelReplies = [];
+const requests = [];
+
+const model = ai.defineModel({
+  name: "test-model-output",
+  info: { supports: { constrained: "all", output: ["text"] } },
+}, async (request) => {
+  assert.ok(modelReplies.length > 0, "All model calls must have a local fixture");
+  const provided = modelReplies.shift();
+  const reply = typeof provided === "string" ? { text: provided } : provided;
+  return {
+    finishReason: "stop",
+    message: { role: "model", content: [{ text: reply.text }] },
+    ...(reply.custom ? { custom: reply.custom } : {}),
+  };
+});
+const generate = ai.generate.bind(ai);
+ai.generate = (options) => {
+  requests.push(options);
+  return generate({ ...options, model });
+};
+
+const translationInput = {
+  lyrics: [
+    { start: 0, end: 1, text: "오늘 / this still feels new." },
+    { start: 1, end: 2, text: "Second line." },
+  ],
+  config: { language: "ko" },
+};
+const wordNotesInput = {
+  trackInfo: { title: "Test Track", artists: ["Test Artist"], album: null },
+  lyrics: ["A lyric with a backstory."],
+  config: { language: "ko" },
+};
+
+test("Genkit JSON generation retries a malformed response and returns the ordered valid response", async () => {
+  modelReplies.push("malformed", JSON.stringify([
+    { index: 1, text: "두 번째 줄" },
+    { index: 0, text: "첫 번째 줄" },
+  ]));
+  const result = await generateLyricsTranslationsFlow(translationInput);
+  assert.deepEqual(result, ["첫 번째 줄", "두 번째 줄"]);
+  assert.equal(modelReplies.length, 0);
+  assert.equal(requests.at(-1).model, "googleai/gemini-3.8-flash");
+  assert.equal(requests.at(-1).output.jsonSchema.maxItems, 2);
+});
+
+test("Genkit story streaming publishes the same validated word notes as its final output", async () => {
+  const notes = [{ lyricIndex: 0, word: "backstory", note: "곡의 배경 이야기" }];
+  modelReplies.push(JSON.stringify(notes));
+  const { stream, output } = generateWordNotesFlow.stream(wordNotesInput);
+  const chunks = [];
+  for await (const chunk of stream) chunks.push(chunk);
+
+  assert.deepEqual(chunks, [notes]);
+  assert.deepEqual(await output, notes);
+  assert.equal(modelReplies.length, 0);
+});
+
+test("Genkit rejects oversized word notes without returning a final result", async () => {
+  modelReplies.push(JSON.stringify([
+    { lyricIndex: 0, word: "backstory", note: "가".repeat(64_001) },
+  ]));
+  await assert.rejects(generateWordNotesFlow(wordNotesInput));
+  assert.equal(modelReplies.length, 0);
+});
+
+function citeJson(value, claim, { suggestions = false } = {}) {
+  const text = JSON.stringify(value);
+  const claimStart = text.indexOf(claim);
+  const startIndex = Buffer.byteLength(text.slice(0, claimStart));
+  return {
+    text,
+    custom: {
+      steps: [
+        ...(suggestions ? [{ type: "google_search_result", result: [{ search_suggestions: "provider UI" }] }] : []),
+        {
+          type: "model_output",
+          content: [{
+            type: "text",
+            text,
+            annotations: [{
+              type: "url_citation",
+              start_index: startIndex,
+              end_index: startIndex + Buffer.byteLength(claim),
+              url: "https://example.org/liner-notes",
+              title: "Liner notes",
+            }],
+          }],
+        },
+      ],
+    },
+  };
+}
+
+test("section boundaries use the Flash-Lite model with a native bounded schema", async () => {
+  modelReplies.push("[1,3]");
+  const lyrics = Array.from({ length: 5 }, (_, index) => ({
+    start: index,
+    end: index + 1,
+    text: "테스트 가사",
+  }));
+  assert.deepEqual(await generateSectionBreaksFlow({ lyrics }), [1, 3]);
+  const request = requests.at(-1);
+  assert.equal(request.model, "googleai/gemini-3.5-flash-lite");
+  assert.equal(request.output.jsonSchema.items.maximum, 3);
+  assert.equal(Object.hasOwn(request.config, "temperature"), false);
+});
+
+test("overview adds only the fact tied to an actual provider citation", async () => {
+  const interpretation = "한 사람을 기다리는 마음을 노래한다.";
+  const claim = "이 녹음은 2018년에 발매됐다.";
+  modelReplies.push(citeJson({ interpretation, facts: [claim, "확인되지 않은 주장."] }, claim));
+  const { stream, output } = generateTrackOverviewFlow.stream(wordNotesInput);
+  const preview = [];
+  for await (const chunk of stream) preview.push(chunk);
+  const result = await output;
+
+  assert.deepEqual(preview, [interpretation]);
+  assert.equal(result.preview, interpretation);
+
+  assert.equal(result.value, interpretation + "\n\n" + claim);
+  assert.equal(result.groundedFacts[0].claim, claim);
+  const request = requests.at(-1);
+  assert.equal(request.model, "vertexai/gemini-3.8-flash");
+  assert.deepEqual(request.config.googleSearchRetrieval, {});
+  assert.equal(request.output.jsonSchema.properties.facts.maxItems, 3);
+});
+
+test("section results keep their indices and hide facts when provider suggestions cannot be shown", async () => {
+  const claim = "이 부분에는 초판 녹음이 쓰였다.";
+  const rows = [
+    { index: 1, interpretation: "반복되는 문장이 긴장감을 키운다.", facts: [claim] },
+    { index: 0, interpretation: null, facts: [] },
+  ];
+  const input = { ...wordNotesInput, lyrics: [["첫 부분"], ["둘째 부분"]] };
+  modelReplies.push(citeJson(rows, claim));
+  const result = await generateSectionNotesFlow(input);
+  assert.equal(result.value[0], null);
+  assert.equal(result.groundedFacts[0].sectionIndex, 1);
+  assert.ok(result.value[1].includes(claim));
+  assert.deepEqual(result.preview, [null, rows[0].interpretation]);
+
+  modelReplies.push(citeJson(rows, claim, { suggestions: true }));
+  const withoutSuggestionsUi = await generateSectionNotesFlow(input);
+  assert.deepEqual(withoutSuggestionsUi.value, [null, rows[0].interpretation]);
+  assert.deepEqual(withoutSuggestionsUi.groundedFacts, []);
+});
+
+test("notification requires exact grounding and falls back to independently validated lyrics", async () => {
+  const claim = "이 곡의 보컬은 한 번에 녹음됐다.";
+  const external = { message: claim, scores: { trivia: 100, depth: 70, impact: 90 } };
+  const lyric = {
+    message: "숨겨진 이야기가 가사에 여운을 남겨요.",
+    lyricQuote: "backstory",
+    scores: { trivia: 55, depth: 80, impact: 85 },
+  };
+  const draft = { external, lyric };
+  const input = { ...wordNotesInput, lyrics: wordNotesInput.lyrics.join(" ") };
+
+  modelReplies.push(citeJson(draft, claim));
+  assert.equal((await generateTrackInsightFlow(input)).message, lyric.message);
+  assert.equal(requests.at(-1).config.googleSearchRetrieval, undefined);
+
+  input.config = { ...input.config, supportsSources: true };
+  modelReplies.push(JSON.stringify(draft));
+  assert.equal((await generateTrackInsightFlow(input)).message, lyric.message);
+
+  modelReplies.push(citeJson(draft, claim, { suggestions: true }));
+  const fallback = await generateTrackInsightFlow(input);
+  assert.equal(fallback.message, lyric.message);
+  assert.deepEqual(fallback.scores, lyric.scores);
+  assert.equal(fallback.generation.groundedFacts, undefined);
+
+  modelReplies.push(citeJson({ external, lyric: { ...lyric, lyricQuote: "absent phrase" } }, claim, {
+    suggestions: true,
+  }));
+  assert.equal((await generateTrackInsightFlow(input)).message, null);
+
+  modelReplies.push(citeJson(draft, claim));
+  const result = await generateTrackInsightFlow(input);
+  assert.equal(result.message, claim);
+  assert.equal(result.generation.groundedFacts[0].claim, claim);
+  assert.equal(result.generation.modelId, "gemini-3.5-flash-lite");
+});

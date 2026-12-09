@@ -1,20 +1,36 @@
+import { GenerationMetadataSchema, InsightScoresSchema } from "@lymo/schemas/doc";
 import { LanguageSchema } from "@lymo/schemas/shared";
 import { z } from "genkit";
 
 export const InputSchema = z.object({
   trackInfo: z.object({
-    title: z.string().describe("The title of the song"),
-    artists: z.string().array().describe("The artists of the song"),
-    album: z.string().nullable().describe("The album of the song"),
+    title: z.string(),
+    artists: z.string().array(),
+    album: z.string().nullable(),
   }),
-  lyrics: z
-    .array(z.string().describe("A sentence from the lyrics"))
-    .describe("The lyrics of the song"),
+  lyrics: z.string(),
   config: z.object({
-    language: LanguageSchema.describe("The language for the insight"),
-    datetime: z.string().optional().describe("The date and time context for the insight"),
-    weather: z.string().optional().describe("The weather context for the insight"),
+    language: LanguageSchema,
+    datetime: z.string().optional(),
+    weather: z.string().optional(),
+    supportsSources: z.boolean().optional(),
   }),
 });
 
-export const OutputSchema = z.string().describe("The generated track insight");
+export const ExternalCandidateSchema = z.object({
+  message: z.string().trim().min(1).max(100),
+  scores: InsightScoresSchema,
+});
+export const LyricCandidateSchema = ExternalCandidateSchema.extend({
+  lyricQuote: z.string().trim().min(1).max(160),
+});
+
+export const InsightDraftSchema = z.object({
+  lyric: z.unknown(),
+  external: z.unknown(),
+});
+
+export const OutputSchema = ExternalCandidateSchema.extend({
+  message: ExternalCandidateSchema.shape.message.nullable(),
+  generation: GenerationMetadataSchema,
+});

@@ -1,20 +1,21 @@
-import { Track } from "@lymo/schemas/doc";
 import {
   RetrieveTrackNotiInputSchema as InputSchema,
   RetrieveTrackNotiOutputSchema as OutputSchema,
 } from "@lymo/schemas/functions";
+import admin from "firebase-admin";
 import { logger } from "firebase-functions";
 
 import { ai } from "@/config";
 import { generateTrackInsightFlow } from "@/domains/track/flows/generateTrackInsight/flow";
+import { insightScore, SCORE_THRESHOLD } from "@/domains/track/flows/generateTrackInsight/scoring";
 import { searchSpotify } from "@/integrations/spotify";
 import KnownError from "@/shared/errors/KnownError";
+import { createRetrieveTrackCacheDoc } from "@/shared/tools/createRetrieveTrackCacheDoc";
 import { getTrackDoc } from "@/shared/tools/getTrackDoc";
 
-const TRIVIA_SCORE_WEIGHT = 0.5;
-const DEPTH_SCORE_WEIGHT = 0.3;
-const IMPACT_SCORE_WEIGHT = 0.2;
-const SCORE_THRESHOLD = 6.0;
+import { canCacheInsight, insightScoreKey, readInsightScores } from "./scoreCache";
+
+const noNotification = { success: true, data: null } as const;
 
 export const retrieveTrackNoti = ai.defineFlow(
   {
@@ -22,54 +23,55 @@ export const retrieveTrackNoti = ai.defineFlow(
     inputSchema: InputSchema,
     outputSchema: OutputSchema,
   },
-  async ({ language, datetime, weather, ...trackInfo }) => {
+  async ({ language, datetime, weather, supportsSources, ...trackInfo }) => {
     try {
-      let track: Track | undefined = undefined;
+      let track = await getTrackDoc(trackInfo);
+      if (!track) {
+        const spotify = await searchSpotify(trackInfo);
+        if (!spotify) return noNotification;
 
-      // 1) 캐시 조회
-      const cachedTrack = await getTrackDoc(trackInfo);
-      if (cachedTrack) track = cachedTrack.data;
-
-      // 2) 캐시 miss 시 외부 API에서 조회
-      const spotifyResult = await searchSpotify(trackInfo);
-      if (!spotifyResult) return { success: true as const, data: null };
-      const retrievedTrack = await getTrackDoc({ trackId: spotifyResult.id });
-      if (retrievedTrack) track = retrievedTrack.data;
-      if (!track) return { success: true as const, data: null };
-
-      // 3) 점수 계산
-      if (track.scores) {
-        const score =
-          (track.scores.trivia * TRIVIA_SCORE_WEIGHT +
-            track.scores.depth * DEPTH_SCORE_WEIGHT +
-            track.scores.impact * IMPACT_SCORE_WEIGHT) /
-          10;
-        if (0 < score && score < SCORE_THRESHOLD) return { success: true as const, data: null };
+        track = await getTrackDoc({ trackId: spotify.id });
+        if (!track) return noNotification;
+        await createRetrieveTrackCacheDoc({ ...trackInfo, trackId: track.id });
       }
 
-      // 4) 문구 생성
+      const { id: trackId, data } = track;
+      const key = insightScoreKey(language, supportsSources);
+      const previous = readInsightScores(data, key);
+      if (previous && insightScore(previous) < SCORE_THRESHOLD) return noNotification;
+
       const insight = await generateTrackInsightFlow({
         trackInfo: {
-          title: track.title,
-          artists: track.artists,
-          album: track.album,
+          title: data.title.slice(0, 200),
+          artists: data.artists.slice(0, 8).map((name) => name.slice(0, 200)),
+          album: data.album?.slice(0, 200) ?? null,
         },
-        lyrics: track.lyrics.lrclib?.map((lyric) => lyric.text) ?? [],
-        config: {
-          language,
-          datetime,
-          weather,
-        },
-      });
+        lyrics: (data.lyrics.lrclib ?? []).slice(0, 100).map((lyric) => lyric.text).join("\n").slice(0, 6_000),
+        config: { language, datetime, weather, supportsSources },
+      }, { abortSignal: AbortSignal.timeout(25_000) });
 
-      // 5) 결과 반환
-      return { success: true as const, data: insight };
+      if (!previous && insight.message && canCacheInsight(supportsSources, insight.generation)) {
+        const db = admin.firestore();
+        const ref = db.collection("tracks").doc(trackId);
+        await db.runTransaction(async (tx) => {
+          const current = (await tx.get(ref)).data();
+          if (current && !readInsightScores(current, key)) {
+            tx.update(ref, {
+              [`insightScores.${key}`]: { scores: insight.scores, generation: insight.generation },
+              insightGeneration: insight.generation,
+            });
+          }
+        });
+      }
+
+      if (!insight.message || insightScore(insight.scores) < SCORE_THRESHOLD) return noNotification;
+      return { success: true as const, data: { trackId, message: insight.message, generation: insight.generation } };
     } catch (error) {
       if (error instanceof KnownError) {
-        logger.info(`An error occurred in \`retrieveTrackNoti\`: ${error.code}`, error);
+        logger.info("Track insight request failed", { code: error.code });
         return { success: false as const, error: error.code, message: error.message };
       }
-      logger.error(`An unexpected error in \`retrieveTrackNoti\``, error);
+      logger.error("Unexpected track insight error", { error });
       throw error;
     }
   }

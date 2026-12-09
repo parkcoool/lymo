@@ -15,8 +15,8 @@ export const InputSchema = z.object({
 
 export const OutputSchema = z
   .object({
-    lyricIndex: z.number().describe("The index of the lyric section"),
-    word: z.string().describe("The word to be noted"),
-    note: z.string().describe("The note for the word"),
+    lyricIndex: z.number().int().nonnegative().describe("The index of the lyric section"),
+    word: z.string().min(1).max(160).describe("The word to be noted"),
+    note: z.string().trim().min(1).max(500).describe("The note for the word"),
   })
   .array();

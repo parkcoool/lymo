@@ -1,169 +1,140 @@
-import { GeneratedStoryFields } from "@lymo/schemas/doc";
+import { GeneratedStoryFields, GroundedFact, Track } from "@lymo/schemas/doc";
 import { ERROR_CODES } from "@lymo/schemas/error";
+import { Language, Lyric, LyricsProvider } from "@lymo/schemas/shared";
 
-import { ai } from "@/config";
-import { generateWordNotesFlow, generateLyricsTranslationsFlow } from "@/domains/lyric";
-import { generateSectionBreaksFlow, generateSectionNotesFlow } from "@/domains/story";
-import { generateTrackOverviewFlow } from "@/domains/track";
+import { aiModels } from "@/config/aiModels";
 import KnownError from "@/shared/errors/KnownError";
 
-import { InputSchema, OutputSchema, StreamSchema } from "./schemas";
+type GenerationOptions = { abortSignal: AbortSignal };
+type StoryConfig = { language: Language };
+type TrackInfo = { title: string; artists: string[]; album: string | null };
+type GroundedStage<T, Preview = T> = { value: T; preview: Preview; groundedFacts: GroundedFact[] };
+type StoryStages = Pick<GeneratedStoryFields, "sectionBreaks" | "lyricTranslations" | "wordNotes"> & {
+  overview: GroundedStage<string, string | null>;
+  sectionNotes: GroundedStage<(string | null)[]>;
+};
+export type StoryCheckpoint = Partial<StoryStages>;
 
-export const generateStoryFlow = ai.defineFlow(
-  {
-    name: "generateStoryFlow",
-    inputSchema: InputSchema,
-    streamSchema: StreamSchema,
-    outputSchema: OutputSchema,
-  },
-  async ({ track, config: { lyricsProvider, language } }, { sendChunk }) => {
-    // 1) 데이터 준비
-    const lyrics = track.lyrics[lyricsProvider];
-    if (!lyrics)
-      throw new KnownError(
-        ERROR_CODES.LYRICS_NOT_FOUND,
-        `가사 제공자 ${lyricsProvider}의 가사를 찾을 수 없습니다.`
-      );
+interface StoryGenerators {
+  generateSectionBreaks: (input: { lyrics: Lyric[] }, options: GenerationOptions) => Promise<number[]>;
+  generateSectionNotes: (
+    input: { trackInfo: TrackInfo; lyrics: string[][]; config: StoryConfig },
+    options: GenerationOptions
+  ) => Promise<StoryStages["sectionNotes"]>;
+  generateTranslations: (
+    input: { lyrics: Lyric[]; config: StoryConfig },
+    options: GenerationOptions
+  ) => Promise<StoryStages["lyricTranslations"]>;
+  generateOverview: (
+    input: { trackInfo: TrackInfo; lyrics: string[]; config: StoryConfig },
+    options: GenerationOptions
+  ) => Promise<StoryStages["overview"]>;
+  generateWordNotes: (
+    input: { trackInfo: TrackInfo; lyrics: string[]; config: StoryConfig },
+    options: GenerationOptions
+  ) => Promise<StoryStages["wordNotes"]>;
+}
 
-    const result: GeneratedStoryFields = {
-      overview: "",
-      sectionBreaks: [],
-      sectionNotes: [],
-      lyricTranslations: [],
-      wordNotes: [],
-    };
+interface GenerateStoryInput {
+  track: Track;
+  lyricsProvider: LyricsProvider;
+  language: Language;
+  checkpoint: StoryCheckpoint;
+  signal: AbortSignal;
+  saveField: <K extends keyof StoryStages>(key: K, value: StoryStages[K]) => Promise<void>;
+}
 
-    await Promise.all([
-      // 2) 섹션 구분, 섹션 해석, 단어 해석 생성
-      (async () => {
-        const sectionedLyrics: string[][] = [];
+export function previewFields(checkpoint: StoryCheckpoint): Partial<GeneratedStoryFields> {
+  const { overview, sectionNotes, ...plain } = checkpoint;
+  return {
+    ...plain,
+    ...(overview?.preview ? { overview: overview.preview } : {}),
+    ...(sectionNotes?.preview ? { sectionNotes: sectionNotes.preview } : {}),
+  };
+}
 
-        // 2-1) 섹션 구분 생성
-        {
-          // 2-1-1) generateSectionBreaksFlow 실행
-          const { output } = generateSectionBreaksFlow.stream({
-            lyrics,
-          });
-          const sectionBreaks = await output;
+export function getStoryLyrics(track: Track, lyricsProvider: LyricsProvider): Lyric[] {
+  const lyrics = track.lyrics[lyricsProvider];
+  if (!lyrics?.length) throw new KnownError(ERROR_CODES.LYRICS_NOT_FOUND);
 
-          // 2-1-2) 섹션 구분에 따라 가사 분할
-          let lastSectionBreak = -1;
-          for (const sectionBreak of [...sectionBreaks, lyrics.length - 1]) {
-            sectionedLyrics.push(
-              lyrics.slice(lastSectionBreak + 1, sectionBreak + 1).map((lyric) => lyric.text)
-            );
-            lastSectionBreak = sectionBreak;
-          }
-
-          // 2-1-3) 결과 처리
-          result.sectionBreaks = sectionBreaks;
-          sendChunk({ sectionBreaks });
-        }
-
-        // 2-2) 섹션 해석 생성
-        {
-          // 2-2-1) generateSectionNotesFlow 실행
-          const { output, stream } = generateSectionNotesFlow.stream({
-            trackInfo: { title: track.title, artists: track.artists, album: track.album },
-            lyrics: sectionedLyrics,
-            config: { language },
-          });
-          let sectionNotes: (string | null)[] = [];
-
-          // 2-2-2) 스트림 처리
-          for await (const chunk of stream) {
-            // type이 append인 경우
-            if (chunk.type === "append") {
-              const { sectionIndex, text } = chunk;
-              if (typeof sectionNotes[sectionIndex] === "string")
-                sectionNotes[sectionIndex] += text;
-              else sectionNotes[sectionIndex] = text;
-            }
-
-            // type이 update인 경우
-            else if (chunk.type === "update") {
-              const { sectionIndex, text } = chunk;
-              sectionNotes[sectionIndex] = text;
-            }
-
-            sendChunk({ sectionNotes });
-          }
-
-          // 2-2-3) 결과 처리
-          sectionNotes = await output;
-          result.sectionNotes = sectionNotes;
-          sendChunk({ sectionNotes });
-        }
-
-        // 2-3) 단어 해석 생성
-        {
-          // 2-3-1) generateWordNotesFlow 실행
-          const { output, stream } = generateWordNotesFlow.stream({
-            trackInfo: { title: track.title, artists: track.artists, album: track.album },
-            lyrics: lyrics.map((lyric) => lyric.text),
-            config: { language },
-          });
-
-          // 2-3-2) 스트림 처리
-          for await (const chunk of stream) {
-            sendChunk({ wordNotes: chunk });
-          }
-
-          // 2-3-3) 결과 처리
-          const wordNotes = await output;
-          result.wordNotes = wordNotes;
-          sendChunk({ wordNotes });
-        }
-      })(),
-
-      // 3) 가사 해석 생성
-      (async () => {
-        // 3-1) generateLyricsTranslationsFlow 실행
-        const { output, stream } = generateLyricsTranslationsFlow.stream({
-          lyrics,
-          config: { language },
-        });
-
-        let lyricTranslations: (string | null)[] = [];
-
-        // 3-2) 스트림 처리
-        for await (const chunk of stream) {
-          const { sentenceIndex, translation } = chunk;
-          lyricTranslations[sentenceIndex] = translation;
-
-          sendChunk({ lyricTranslations });
-        }
-
-        // 3-3) 결과 처리
-        lyricTranslations = await output;
-        result.lyricTranslations = lyricTranslations;
-        sendChunk({ lyricTranslations });
-      })(),
-
-      // 4) 곡 개요 생성
-      (async () => {
-        // 4-1) generateTrackOverviewFlow 실행
-        const { output, stream } = generateTrackOverviewFlow.stream({
-          trackInfo: { title: track.title, artists: track.artists, album: track.album },
-          config: { language },
-        });
-
-        let overview: string = "";
-
-        // 4-2) 스트림 처리
-        for await (const chunk of stream) {
-          overview += chunk;
-          sendChunk({ overview });
-        }
-
-        // 4-3) 결과 처리
-        overview = await output;
-        result.overview = overview;
-        sendChunk({ overview });
-      })(),
-    ]);
-
-    // 5) 최종 결과 반환
-    return result;
+  if (lyrics.length > 300 || lyrics.reduce((total, line) => total + line.text.length, 0) > 18_000) {
+    throw new KnownError(ERROR_CODES.LYRICS_TOO_LONG);
   }
-);
+  return lyrics;
+}
+
+export async function generateStory({
+  track,
+  lyricsProvider,
+  language,
+  checkpoint,
+  signal,
+  saveField,
+}: GenerateStoryInput, generators: StoryGenerators): Promise<GeneratedStoryFields> {
+  const lyrics = getStoryLyrics(track, lyricsProvider);
+  const trackInfo = {
+    title: track.title.slice(0, 200),
+    artists: track.artists.slice(0, 8).map((name) => name.slice(0, 200)),
+    album: track.album?.slice(0, 200) ?? null,
+  };
+  const config = { language };
+  const options = { abortSignal: signal };
+  const lines = lyrics.map((line) => line.text);
+
+  async function stage<K extends keyof StoryStages>(
+    key: K,
+    generate: () => Promise<StoryStages[K]>
+  ) {
+    signal.throwIfAborted();
+    const cached = checkpoint[key];
+    if (cached !== undefined) return cached;
+
+    const value = await generate();
+    signal.throwIfAborted();
+    await saveField(key, value);
+    return value;
+  }
+
+  const results = await Promise.allSettled([
+    (async () => {
+      const sectionBreaks = await stage("sectionBreaks", () =>
+        generators.generateSectionBreaks({ lyrics }, options)
+      );
+      let start = 0;
+      const sectionedLyrics = [...sectionBreaks, lyrics.length - 1].map((end) => {
+        const section = lines.slice(start, end + 1);
+        start = end + 1;
+        return section;
+      });
+      const sectionNotes = await stage("sectionNotes", () =>
+        generators.generateSectionNotes({ trackInfo, lyrics: sectionedLyrics, config }, options)
+      );
+      return { sectionBreaks, sectionNotes };
+    })(),
+    stage("lyricTranslations", () => generators.generateTranslations({ lyrics, config }, options)),
+    stage("overview", () => generators.generateOverview({ trackInfo, lyrics: lines, config }, options)),
+    stage("wordNotes", () => generators.generateWordNotes({ trackInfo, lyrics: lines, config }, options)),
+  ] as const);
+
+  const [sections, translations, overview, words] = results;
+  if (sections.status === "rejected") throw sections.reason;
+  if (translations.status === "rejected") throw translations.reason;
+  if (overview.status === "rejected") throw overview.reason;
+  if (words.status === "rejected") throw words.reason;
+
+  const { sectionBreaks, sectionNotes } = sections.value;
+  return {
+    sectionBreaks,
+    sectionNotes: sectionNotes.value,
+    lyricTranslations: translations.value,
+    overview: overview.value.value,
+    wordNotes: words.value,
+    generation: {
+      sectionBreaks: { ...aiModels.sectionBreaks, ...(lyrics.length < 2 ? { skipped: true } : {}) },
+      sectionNotes: { ...aiModels.sectionNotes, groundedFacts: sectionNotes.groundedFacts },
+      lyricTranslations: aiModels.lyricTranslations,
+      overview: { ...aiModels.overview, groundedFacts: overview.value.groundedFacts },
+      wordNotes: aiModels.wordNotes,
+    },
+  };
+}
