@@ -8,16 +8,22 @@
     "apps/*"
   ],
   "scripts": {
+    "postinstall": "node scripts/use-worklets-prefab.mjs",
     "build": "npm run build --ws --if-present",
     "be:start": "firebase emulators:start",
     "be:dev": "concurrently \"npm run build:watch --workspace=@lymo/functions\" \"firebase emulators:start --import=./dev-data --export-on-exit=./dev-data\"",
     "be:deploy": "npm run deploy --workspace=@lymo/functions",
     "fe:start": "npm run start --workspace=@lymo/frontend",
     "fe:start:prod": "npm run start --workspace=@lymo/frontend -- --no-dev",
-    "lint": "eslint --fix",
-    "postinstall": "patch-package"
+    "lint": "eslint apps/frontend apps/functions packages/schemas --max-warnings 0",
+    "lint:fix": "npm run lint -- --fix",
+    "test:unit": "node --test tests/server/*.unit.test.cjs tests/frontend/*.unit.test.cjs",
+    "test:emulator": "firebase emulators:exec --project demo-lymo --only auth,database,firestore,functions \"node --test tests/server/*.emulator.test.cjs\"",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "verify": "npm run lint && npm run typecheck && npm run build && npm run test:unit"
   },
   "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.0",
     "@typescript-eslint/eslint-plugin": "^8.46.3",
     "@typescript-eslint/parser": "^8.46.3",
     "concurrently": "^9.2.1",
@@ -26,7 +32,11 @@
     "eslint-import-resolver-typescript": "^4.4.4",
     "eslint-plugin-import": "^2.32.0",
     "eslint-plugin-react": "^7.37.5",
-    "patch-package": "^8.0.1",
+    "firebase": "^12.0.0",
+    "firebase-tools": "15.38.1",
     "typescript-eslint": "^8.44.1"
+  },
+  "engines": {
+    "node": "22.x"
   }
 }
