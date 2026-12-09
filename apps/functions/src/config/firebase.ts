@@ -1,11 +1,13 @@
 import * as admin from "firebase-admin";
-import { applicationDefault } from "firebase-admin/app";
 import { setGlobalOptions } from "firebase-functions";
 
-admin.initializeApp({
-  credential: applicationDefault(),
-  databaseURL: "https://lymo-65c4d-default-rtdb.firebaseio.com",
-});
+const projectId = process.env.GCLOUD_PROJECT ?? process.env.GOOGLE_CLOUD_PROJECT;
+const databaseURL = process.env.LYMO_DATABASE_URL ??
+  (process.env.FIREBASE_DATABASE_EMULATOR_HOST && projectId
+    ? `https://${projectId}-default-rtdb.firebaseio.com`
+    : undefined);
+
+admin.initializeApp(databaseURL ? { databaseURL, projectId } : undefined);
 
 setGlobalOptions({ maxInstances: 10, region: "asia-northeast3" });
 

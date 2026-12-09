@@ -9,20 +9,62 @@ import {
   WordNoteSchema,
 } from "./shared";
 
+export const GroundedFactSchema = z.object({
+  claim: z.string(),
+  sources: z.object({ url: z.string().regex(/^https:\/\//u), title: z.string().optional() }).array(),
+  sectionIndex: z.number().int().nonnegative().optional(),
+});
+export type GroundedFact = z.infer<typeof GroundedFactSchema>;
+
+export const GenerationMetadataSchema = z.object({
+  modelId: z.string(),
+  provider: z.enum(["googleai", "vertexai"]),
+  promptVersion: z.string(),
+  skipped: z.boolean().optional(),
+  groundedFacts: GroundedFactSchema.array().optional(),
+});
+export type GenerationMetadata = z.infer<typeof GenerationMetadataSchema>;
+
+export const StoryGenerationSchema = z.object({
+  overview: GenerationMetadataSchema,
+  sectionBreaks: GenerationMetadataSchema,
+  lyricTranslations: GenerationMetadataSchema,
+  sectionNotes: GenerationMetadataSchema,
+  wordNotes: GenerationMetadataSchema,
+});
+export type StoryGeneration = z.infer<typeof StoryGenerationSchema>;
+
+const InsightScoreValueSchema = z.number().int().min(0).max(100);
+export const InsightScoresSchema = z.object({
+  trivia: InsightScoreValueSchema,
+  depth: InsightScoreValueSchema,
+  impact: InsightScoreValueSchema,
+});
+export type InsightScores = z.infer<typeof InsightScoresSchema>;
+
+export const InsightScoreCacheSchema = z.object({
+  scores: InsightScoresSchema,
+  generation: GenerationMetadataSchema.pick({ modelId: true, provider: true, promptVersion: true }),
+});
+const ScopedInsightScoresSchema = z.object({
+  koLyricsOnly: InsightScoreCacheSchema.optional(),
+  enLyricsOnly: InsightScoreCacheSchema.optional(),
+  koWithSources: InsightScoreCacheSchema.optional(),
+  enWithSources: InsightScoreCacheSchema.optional(),
+});
+
 // ==============================
 // track 관련 스키마
 // ==============================
 
 // `tracks/{trackId}` 문서 스키마
-export const TrackSchema = z.object({
+export const TrackSummarySchema = z.object({
   title: z.string(),
   artists: z.string().array(),
   album: z.string().nullable(),
   albumArt: z.string(),
   durationInSeconds: z.number(),
   publishedAt: z.string().nullable(),
-  lyrics: z.record(LyricsProviderSchema, LyricSchema.array().optional()),
-
   createdAt: z.string(),
   stats: z.object({
     favoriteCount: z.number(),
@@ -37,6 +79,13 @@ export const TrackSchema = z.object({
       impact: z.number(),
     })
     .optional(),
+});
+export type TrackSummary = z.infer<typeof TrackSummarySchema>;
+
+export const TrackSchema = TrackSummarySchema.extend({
+  lyrics: z.record(LyricsProviderSchema, LyricSchema.array().optional()),
+  insightGeneration: GenerationMetadataSchema.optional(),
+  insightScores: ScopedInsightScoresSchema.optional(),
 });
 export type Track = Omit<z.infer<typeof TrackSchema>, "lyrics"> & {
   lyrics: Partial<Record<LyricsProvider, z.infer<typeof LyricSchema>[]>>;
@@ -80,6 +129,7 @@ export const GeneratedStoryFieldsSchema = z.object({
   lyricTranslations: z.string().nullable().array(),
   sectionNotes: z.string().nullable().array(),
   wordNotes: WordNoteSchema.array(),
+  generation: StoryGenerationSchema.optional(),
 });
 export type GeneratedStoryFields = z.infer<typeof GeneratedStoryFieldsSchema>;
 
@@ -136,3 +186,29 @@ export const RetrieveTrackCacheSchema = z.object({
   createdAt: z.string(),
 });
 export type RetrieveTrackCache = z.infer<typeof RetrieveTrackCacheSchema>;
+
+// Firestore SDKs expose different Timestamp classes. The stored shape is shared.
+const StoredTimestampSchema = z.object({
+  seconds: z.number().int(),
+  nanoseconds: z.number().int().min(0).max(999_999_999),
+});
+export const StoredFavoriteSchema = FavoriteSchema.extend({
+  userId: z.string(),
+  createdAt: StoredTimestampSchema,
+});
+export const StoredReactionSchema = z.union([
+  BaseReactionFieldsSchema.extend({
+    createdAt: StoredTimestampSchema,
+    type: z.literal("emoji"),
+    content: ReactionEmojiSchema,
+  }),
+  BaseReactionFieldsSchema.extend({
+    createdAt: StoredTimestampSchema,
+    type: z.literal("comment"),
+    content: z.string(),
+  }),
+]);
+export const StoredRetrieveTrackCacheSchema = RetrieveTrackCacheSchema.extend({
+  createdAt: StoredTimestampSchema,
+});
+export type StoredRetrieveTrackCache = z.infer<typeof StoredRetrieveTrackCacheSchema>;

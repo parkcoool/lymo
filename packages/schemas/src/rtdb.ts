@@ -7,9 +7,10 @@ import {
 import { errorCode } from "./error";
 import { LanguageSchema } from "./shared";
 
-// ==============================
-// storyRequest 관련 스키마
-// ==============================
+const RequestMetadataSchema = z.object({
+  ownerUid: z.string(),
+  updatedAt: z.string(),
+});
 
 export const BaseStoryFieldsSchema = OriginalBaseStoryFieldsSchema.extend({
   userAvatar: OriginalBaseStoryFieldsSchema.shape.userAvatar.optional(),
@@ -24,44 +25,28 @@ export const GeneratedStoryFieldsSchema = OriginalGeneratedStoryFieldsSchema.ext
   ]),
 });
 
-// `storyRequests/{storyRequestId}` 값 스키마
+const PendingMetadataSchema = RequestMetadataSchema.extend({
+  status: z.literal("PENDING"),
+  language: LanguageSchema,
+});
+
 export const StoryRequestSchema = z.union([
-  // status가 PENDING일 경우
-  z.union([
-    z.object({
-      status: z.literal("PENDING"),
-      language: LanguageSchema,
-      trackId: z.string(),
-    }),
-
-    z.object({
-      status: z.literal("PENDING"),
-      language: LanguageSchema,
-      title: z.string(),
-      artist: z.string(),
-      durationInSeconds: z.number(),
-    }),
-  ]),
-
-  // status가 IN_PROGRESS일 경우
-  BaseStoryFieldsSchema.merge(GeneratedStoryFieldsSchema.partial()).extend({
-    status: z.literal("IN_PROGRESS"),
+  PendingMetadataSchema.extend({ trackId: z.string() }),
+  PendingMetadataSchema.extend({
+    title: z.string(),
+    artist: z.string(),
+    durationInSeconds: z.number(),
   }),
-
-  // status가 COMPLETED일 경우
-  BaseStoryFieldsSchema.merge(GeneratedStoryFieldsSchema.partial()).extend({
-    status: z.literal("COMPLETED"),
-  }),
-
-  // status가 FINISHED일 경우
-  BaseStoryFieldsSchema.merge(GeneratedStoryFieldsSchema.partial()).extend({
+  BaseStoryFieldsSchema.merge(GeneratedStoryFieldsSchema.partial())
+    .merge(RequestMetadataSchema)
+    .extend({ status: z.literal("IN_PROGRESS") }),
+  RequestMetadataSchema.extend({
     status: z.literal("FINISHED"),
+    storyId: z.string(),
   }),
-
-  // status가 FAILED일 경우
-  z.object({
+  RequestMetadataSchema.extend({
     status: z.literal("FAILED"),
-    errorCode: errorCode,
+    errorCode,
   }),
 ]);
 export type StoryRequest = z.infer<typeof StoryRequestSchema>;

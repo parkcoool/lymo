@@ -20,7 +20,6 @@ export type LyricsProvider = z.infer<typeof LyricsProviderSchema>;
 export const StoryGenerationStatusSchema = z.enum([
   "PENDING",
   "IN_PROGRESS",
-  "COMPLETED",
   "FINISHED",
   "FAILED",
 ]);
