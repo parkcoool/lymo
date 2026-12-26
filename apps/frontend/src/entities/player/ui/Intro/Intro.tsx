@@ -1,3 +1,4 @@
+import type { ImageRef } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import type { ReactNode } from "react";
 import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
@@ -12,7 +13,7 @@ interface IntroProps {
   title?: string;
   artists?: string[];
   album?: string | null;
-  albumArt?: string;
+  image?: ImageRef;
   coverColor: string;
   publishedAt?: string | null;
   sample?: boolean;
@@ -26,7 +27,7 @@ export default function Intro({ coverColor, sample, children, ...track }: IntroP
   const size = width / fontScale < 340 ? 64 : 85;
   return (
     <LinearGradient style={styles.wrapper} colors={[coverColor, colors.background]}>
-      {track.title ? <Artwork sample={sample} title={track.title} uri={track.albumArt} size={size} radius={10} />
+      {track.title ? <Artwork sample={sample} title={track.title} image={track.image} size={size} radius={10} />
         : <Skeleton height={size} width={size} />}
       <View style={styles.info}>
         {track.title ? <Text accessibilityRole="header" style={styles.title} numberOfLines={3}>{track.title}</Text> :

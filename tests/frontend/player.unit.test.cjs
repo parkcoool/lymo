@@ -1208,3 +1208,16 @@ test("opening halfway through a track follows an offscreen line unless the user 
   player.tick(2000);
   assert.deepEqual(player.scrolls, [72]);
 });
+
+test("album backdrops reuse a single-component sRGB sample and accept no file URIs", () => {
+  const { coverTone, coverUri } = require("../../apps/frontend/src/shared/utils/coverTone.ts");
+  assert.equal(coverTone("00TSUA"), "#ffffff");
+  assert.equal(coverTone("004{b%"), "#2b4052");
+  assert.equal(coverTone("000000"), "#000000");
+  assert.equal(coverTone("00TI:j"), "#ff0000");
+  for (const bad of [null, "xxTSUA", "00~~~!", "00~~~~", "00a"]) assert.equal(coverTone(bad), undefined);
+  assert.equal(coverUri(" https://test.invalid/cover "), "https://test.invalid/cover");
+  assert.equal(coverUri("data:image/webp;base64,AA"), "data:image/webp;base64,AA");
+  for (const bad of ["http://test.invalid", "file:///a.png", "content://media", "asset:/a", "data:image/svg+xml;base64,AA"])
+    assert.equal(coverUri(bad), undefined);
+});

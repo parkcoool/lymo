@@ -28,7 +28,7 @@ import { suggestSearch } from "@/features/search/searchDraft";
 import { albumPalette } from "@/shared/components/Artwork";
 import Glyph from "@/shared/components/Glyph";
 import { colors } from "@/shared/constants/colors";
-import useDominantColorQuery from "@/shared/hooks/useDominantColorQuery";
+import useAlbumCover from "@/shared/hooks/useAlbumCover";
 import { useSyncStore } from "@/shared/models/syncStore";
 import type { DeviceMedia } from "@/shared/types/DeviceMedia";
 import mixColors from "@/shared/utils/mixColors";
@@ -72,7 +72,8 @@ export default function PlayerView({
   const { bottom, left, right } = useSafeAreaInsets();
   const title = track?.data.title ?? deviceMedia?.title;
   const art = track?.data.albumArt?.trim() || deviceMedia?.albumArtBase64?.trim() || undefined;
-  const { data: coverColor } = useDominantColorQuery(art, albumPalette(title ?? "Lymo")[1]);
+  const cover = useAlbumCover(sample ? undefined : art);
+  const coverColor = cover?.tone ?? albumPalette(title ?? "Lymo")[1];
   const background = useMemo(() => sample ? "#372633" : mixColors([coverColor ?? "#151721", "#0E0E10B5"]), [coverColor, sample]);
   const target = story?.data.language ?? language ?? setting.language;
   const [menu, setMenu] = useState<Menu>();
@@ -224,7 +225,7 @@ export default function PlayerView({
           ListHeaderComponent={
             <View style={styles.topContent}>
               <Intro title={title} artists={track?.data.artists ?? (deviceMedia ? [deviceMedia.artist] : undefined)}
-                album={track?.data.album ?? deviceMedia?.album} albumArt={art} coverColor={background}
+                album={track?.data.album ?? deviceMedia?.album} image={cover?.image} coverColor={background}
                 sample={sample} publishedAt={track?.data.publishedAt}>
                 {story && isCompleted && !sample && <Favorite storyId={story.id} favoriteCount={story.data.stats.favoriteCount} />}
               </Intro>
