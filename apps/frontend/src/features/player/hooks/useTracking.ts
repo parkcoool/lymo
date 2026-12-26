@@ -82,7 +82,9 @@ export default function useTracking(activeIndex: number, opening: Opening = "non
       if (scrollTarget.current !== index) return;
       const list = listRef.current;
       if (list && list.getLayout(index)) {
-        void list.scrollToIndex({ index, viewPosition, animated });
+        // Stay just inside the first row's padding when pinning it to the
+        // top. A fractional pixel of the previous row can change the bookmark.
+        void list.scrollToIndex({ index, viewPosition, viewOffset: viewPosition === 0 ? 1 : 0, animated });
       } else if (attempt < 4) {
         retryTimer.current = setTimeout(() => align(attempt + 1), 80);
       }
@@ -107,13 +109,18 @@ export default function useTracking(activeIndex: number, opening: Opening = "non
     const previous = priorLayout.current;
     priorLayout.current = { lineIndices, topNote };
     const list = listRef.current;
-    if (!list || previous.lineIndices === lineIndices || !lineIndices) return;
+    if (!list || !lineIndices) return;
     const restore = hiddenNote.current;
+    if (previous.lineIndices === lineIndices) {
+      // Mouse, keyboard and accessibility scrolling need not begin a drag.
+      if (restore !== undefined && (restore < first || restore > last)) hiddenNote.current = undefined;
+      return;
+    }
     if (!following && restore !== undefined && restore < lineIndices.length &&
       lineIndices[restore] > (restore === 0 ? 0 : lineIndices[restore - 1] + 1)) {
       // Rounding at a row boundary sometimes leaves a pixel of the previous
       // row on screen. Preserving that key would insert the entire note below it.
-      jumpToLine(restore, false);
+      jumpToLine(restore, false, 0);
       return;
     }
     const line = previous.topNote;
@@ -125,7 +132,7 @@ export default function useTracking(activeIndex: number, opening: Opening = "non
       jumpToLine(line, false, 0);
       hiddenNote.current = line;
     }
-  }, [following, jumpToLine, lineIndices, topNote]);
+  }, [first, following, jumpToLine, last, lineIndices, topNote]);
 
   // A plain tap must neither restart the first follow delay nor scroll a
   // second time. Only an actual drag can pause automatic tracking.
