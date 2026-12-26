@@ -12,8 +12,8 @@ const { modelName } = require("./lib/apps/functions/src/config/aiModels");
 
 // Only the isolated --check run shares this file between emulator workers.
 // Observe the real subscriptions, leaving their snapshots and unsubscribe callbacks intact.
-const joins = resolve(__dirname, "../../pending-joins.log");
-const requireOverlap = existsSync(joins);
+const events = resolve(__dirname, "../../fixture-events.log");
+const requireOverlap = existsSync(events);
 if (requireOverlap) {
   const { DocumentReference } = require("firebase-admin/firestore");
   const listen = DocumentReference.prototype.onSnapshot;
@@ -24,7 +24,7 @@ if (requireOverlap) {
       const job = snapshot.data();
       if (!recorded && job?.attempt && !("result" in job)) {
         recorded = true;
-        appendFileSync(joins, job.attempt + "\n");
+        appendFileSync(events, "joined " + job.attempt + "\n");
       }
       next(snapshot);
     }, ...rest);
@@ -34,9 +34,9 @@ if (requireOverlap) {
 async function waitForOverlap() {
   const deadline = Date.now() + 15_000;
   while (Date.now() < deadline) {
-    const attempts = readFileSync(joins, "utf8").split("\n").filter(Boolean);
+    const attempts = readFileSync(events, "utf8").split("\n").filter(event => event.startsWith("joined "));
     if (attempts.length === 2 && attempts[0] === attempts[1]) {
-      console.log("LYMO_FIXTURE_OVERLAP");
+      appendFileSync(events, "overlap\n");
       return;
     }
     await delay(50);
@@ -50,7 +50,8 @@ ai.generate = async ({ model, prompt }) => {
   if (model !== modelName("notification") || trackInfo?.title !== "달빛 산책" || !lyrics.includes(lyricQuote)) {
     throw new Error("Unexpected notification fixture request");
   }
-  console.log("LYMO_FIXTURE_INSIGHT");
+  if (requireOverlap) appendFileSync(events, "generate\n");
+  else console.log("LYMO_FIXTURE_INSIGHT");
   await delay(1500);
   if (requireOverlap) await waitForOverlap();
   return {

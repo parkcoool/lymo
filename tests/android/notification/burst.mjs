@@ -2,11 +2,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 
-// Count the actual test model calls across all emulator worker processes.
+// Workers append synchronously before returning. CLI console output may arrive later.
 const log = process.argv[2];
-assert.ok(log, "Pass the dedicated log file from tests/android/notification/start.sh");
-const calls = () => readFileSync(log, "utf8").split("LYMO_FIXTURE_INSIGHT").length - 1;
-const before = calls();
+assert.ok(log, "Use tests/android/notification/start.sh --check");
+assert.equal(readFileSync(log, "utf8"), "", "Each run needs its own empty fixture file");
 
 // Only the Auth and Functions emulators, never an installed app or remote project.
 const signup = await fetch("http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=fake-id", {
@@ -43,7 +42,7 @@ const results = await Promise.all([0, 660, 1050].map(async (offset) => {
 }));
 assert.deepEqual(results[0], results[1]);
 assert.deepEqual(results[1], results[2]);
-for (let i = 0; i < 20 && calls() === before; i++) await delay(100);
-assert.equal(calls() - before, 1, "Expected a single model call for the three requests");
-assert.match(readFileSync(log, "utf8"), /LYMO_FIXTURE_OVERLAP/, "Expected two pending subscriptions");
+const events = readFileSync(log, "utf8").trim().split("\n");
+assert.equal(events.filter(event => event === "generate").length, 1, "Expected a single model call");
+assert.equal(events.at(-1), "overlap", "The model should wait for two pending subscriptions");
 console.log("PASS  Three authenticated replies, two pending subscriptions and one test model call.");
