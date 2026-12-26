@@ -88,32 +88,41 @@ export default function useTracking<Item>(activeIndex: number, opening: Opening 
   // A plain tap must neither restart the first follow delay nor scroll a
   // second time. Only an actual drag can pause automatic tracking.
   const contact = useRef(false);
-  const [dragging, setDragging] = useState(false);
-  const handleContactStart = useCallback(() => { contact.current = true; }, []);
+  // A drag and the native contact may arrive in either order. Keep the
+  // drag until release or the end of a quiet period without contact.
+  const [drag, setDrag] = useState<{ touching: boolean } | null>(null);
+  const handleContactStart = useCallback(() => {
+    contact.current = true;
+    setDrag(current => current && !current.touching ? { touching: true } : current);
+  }, []);
   const handleContactEnd = useCallback(() => {
     contact.current = false;
-    setDragging(false);
+    setDrag(null);
   }, []);
   useEffect(() => {
     if (!active) handleContactEnd();
   }, [active, handleContactEnd]);
   const isVisible = activeIndex >= visible.first && activeIndex <= visible.last;
   useEffect(() => {
-    if (tracking || !isVisible || !active || dragging) return;
-    const timer = setTimeout(() => setTracking(true), 700);
+    if (tracking || !isVisible || !active || drag?.touching) return;
+    const timer = setTimeout(() => {
+      setDrag(null);
+      setTracking(true);
+    }, 700);
     return () => clearTimeout(timer);
-  }, [active, dragging, isVisible, tracking]);
+  }, [active, drag, isVisible, tracking]);
 
   const handleExpand = () => {
     if (hold === "opening") setHold("details");
   };
   const handleMoveToCurrent = () => {
+    setDrag(null);
     setHold(null);
     setTracking(true);
   };
   const handleDrag = () => {
-    // A late ScrollView event after native cancellation has no matching end.
-    setDragging(contact.current);
+    // A fresh object also restarts the 700ms delay after an early cancellation.
+    setDrag({ touching: contact.current });
     setHold(null);
     setTracking(false);
     scrollTarget.current = -1;

@@ -1121,3 +1121,33 @@ test("a tap without a drag does not restart the 700ms follow delay or realign th
   player.tick(20);
   assert.deepEqual(player.scrolls, [0, 1]);
 });
+
+test("a cancelled drag resets the initial timer even if there was no prior follow", t => {
+  const player = trackingPlayer(t, "none");
+  player.tick(500);
+  player.view.handleContactStart();
+  player.tick(100);
+  player.view.handleContactEnd();
+  player.tick(20);
+  player.view.handleDrag();
+  player.tick(0);
+  player.tick(699);
+  assert.deepEqual(player.scrolls, []);
+  player.tick(1);
+  assert.deepEqual(player.scrolls, [0]);
+});
+
+test("a contact arriving after the list drag keeps manual control until release", t => {
+  const player = trackingPlayer(t, "none");
+  player.tick(1000);
+  player.view.handleDrag();
+  player.tick(0);
+  player.view.handleContactStart();
+  player.tick(0);
+  player.tick(5000);
+  assert.deepEqual(player.scrolls, [0]);
+  player.view.handleContactEnd();
+  player.tick(0);
+  player.tick(700);
+  assert.deepEqual(player.scrolls, [0, 0]);
+});
