@@ -460,9 +460,14 @@ test("three simultaneous visitors reserve a single private opening, even across 
     const sentence = "유리창 너머로 사라진 계절을 그리워해요.";
     const generate = async () => { calls++; await delay(20); return sentence; };
     const outcomes = await Promise.all(records.map(record => startOpening(record, generate, 15_000)));
-    assert.deepEqual(outcomes.slice().sort(), ["queued", "skipped", "skipped"]);
+    assert.deepEqual(outcomes, ["queued", "queued", "queued"]);
     assert.equal(calls, 1);
-    const winner = records[outcomes.indexOf("queued")];
+    for (const record of records) {
+      const individual = (await record.ref.get()).val();
+      assert.equal(individual.ownerUid, record.ownerUid);
+      assert.equal(individual.overview, sentence);
+    }
+    const winner = records[0];
     const worker = { ...winner, worker: "unique" };
     await claimPendingRequest(worker, Date.now());
     const showing = StoryRequestSchema.parse((await winner.ref.get()).val());
@@ -479,6 +484,21 @@ test("three simultaneous visitors reserve a single private opening, even across 
     assert.equal((await winner.ref.get()).val().overview, undefined);
     assert.equal(await startOpening(await req("retry"), generate), "skipped");
     assert.equal(calls, 1);
+
+    // Simulate separate server instances without the in-process map.
+    const modulePath = require.resolve(path + "opening");
+    delete require.cache[modulePath];
+    const otherInstance = require(modulePath);
+    await db.doc("tracks/other-instance").set(track);
+    const left = await req("first-instance", "other-instance");
+    const right = await req("second-instance", "other-instance");
+    let acrossInstances = 0;
+    const count = async () => { acrossInstances++; return sentence; };
+    const split = await Promise.all([
+      startOpening(left, count, 15_000), otherInstance.startOpening(right, count, 15_000),
+    ]);
+    assert.equal(acrossInstances, 1);
+    assert.deepEqual(split.sort(), ["queued", "skipped"]);
 
     // A shared historical story may have a random document ID.
     await db.doc("stories/legacy-opening").set({ trackId, language: "en", userId: "bot" });

@@ -71,16 +71,34 @@ export async function publishOpening(request: OpeningRequest, fields: ReturnType
   return result.snapshot.val().status === "PENDING" ? "queued" : "published";
 }
 
-async function tryOpening(request: OpeningRequest, signal: AbortSignal, generate: typeof generateOpening) {
+async function prepareOpening(request: OpeningRequest, storyId: string, signal: AbortSignal, generate: typeof generateOpening) {
   const { language, trackId } = request;
-  const storyId = documentKey(trackId, language, "bot");
   const input = await reserveOpening(request, storyId, signal);
   if (!input) return "skipped";
   signal.throwIfAborted();
   const overview = await generate({ language, lyrics: input.lyrics }, signal);
   if (!overview) return "unavailable";
+  return { fields: storyFields(input.track, trackId, language, input.provider), overview };
+}
+
+// Coalesce overlapping requests on the same instance. Only the public song data
+// is shared. Each caller still checks and writes its own active RTDB attempt.
+const inFlight = new Map<string, ReturnType<typeof prepareOpening>>();
+
+async function tryOpening(request: OpeningRequest, signal: AbortSignal, generate: typeof generateOpening) {
+  const storyId = documentKey(request.trackId, request.language, "bot");
+  let pending = inFlight.get(storyId);
+  if (!pending) {
+    pending = prepareOpening(request, storyId, signal, generate);
+    inFlight.set(storyId, pending);
+    const clear = () => { if (inFlight.get(storyId) === pending) inFlight.delete(storyId); };
+    signal.addEventListener("abort", clear, { once: true });
+    void pending.then(clear, clear);
+  }
+  const result = await pending;
+  if (typeof result === "string") return result;
   signal.throwIfAborted();
-  return publishOpening(request, storyFields(input.track, trackId, language, input.provider), storyId, overview, signal);
+  return publishOpening(request, result.fields, storyId, result.overview, signal);
 }
 
 export async function startOpening(request: OpeningRequest, generate = generateOpening, timeoutMs = 3_500) {
