@@ -113,6 +113,32 @@ test("public search tokens are bounded and normalize case, width, spacing and Ha
   assert.equal(CatalogSelectionSchema.safeParse({ providerId: 147, fingerprint: "f".repeat(64), lyrics: "no" }).success, false);
 });
 
+test("partial title and artist candidates work in either order, including the previous index", () => {
+  const first = catalogQuery("산책 별빛");
+  const second = catalogQuery("별빛 산책");
+  assert.deepEqual(first.prefixes, second.prefixes);
+  for (const search of [first, second]) {
+    assert.ok(search.matches("달빛산책", ["별빛"]));
+    assert.ok(search.prefixes.includes("별빛"));
+    assert.ok(!search.matches("달빛", ["별빛"]));
+  }
+  const names = Array.from({ length: 40 }, (_, n) => String(n));
+  const many = catalogQuery(names.join(" "));
+  assert.ok(many.prefixes.length <= 30);
+  assert.deepEqual(many.prefixes, catalogQuery(names.reverse().join(" ")).prefixes);
+});
+
+test("a CJK fragment narrows the index while the complete text still filters results", () => {
+  for (const [title, part] of [["달빛산책", "빛산책"], ["雨の帰り道", "帰り"], ["暮色中的湖水", "中的湖"]]) {
+    const keys = catalogTerms(title, ["Team"]);
+    const fragment = catalogQuery(part);
+    assert.ok(fragment.prefixes.some(key => keys.includes(key)), part);
+    assert.ok(fragment.matches(title, ["Team"]));
+    assert.equal(catalogQuery(part + "꿈").matches(title, ["Team"]), false);
+  }
+  assert.ok(catalogTerms("빛".repeat(100), ["하늘".repeat(500)]).length <= 192);
+});
+
 test("symbol-only artists and tracks keep exact keys without colliding with ordinary punctuation", () => {
   const terms = catalogTerms("＋", ["!!!", "❤️", "캔디!"]);
   for (const label of ["+", "！ ！！", "❤"]) assert.ok(terms.includes(symbolKey(label)));

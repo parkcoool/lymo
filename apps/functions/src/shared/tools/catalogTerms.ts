@@ -64,6 +64,10 @@ function pairKeys(text: string) {
   return keys;
 }
 
+// Word boundaries are often absent from Korean, Japanese and Chinese
+// names. A pair can narrow the candidate set. Verify every full word below.
+const cjkPair = /^[\p{Script=Hangul}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]{2}$/u;
+
 export function catalogQuery(query: string) {
   // Treat a stand-alone dash inside a query as a potential separator. Keep
   // both spellings so an actual dash in a title or band name remains valid.
@@ -76,12 +80,23 @@ export function catalogQuery(query: string) {
   const { words, literal, first, last } = variants[0];
   const exacts = variants.flatMap(v => v.pairs.length ? v.pairs : [v.exact]);
   const exact = exacts[0];
-  const longest = words.reduce((best, word) => word.length > best.length ? word : best, "");
+  // Keep the candidate list deterministic before applying the query limit.
+  const ranked = [...new Set(words)].sort((a, b) => b.length - a.length || (a < b ? -1 : a > b ? 1 : 0));
+  const longest = ranked[0] ?? "";
   const edge = first ?? last;
   const prefix = literal ? (literal !== exact ? literal : undefined)
     : edge ? "^" + edge : Array.from(longest).slice(0, 12).join("");
   const prefixes = new Set<string>();
   if (prefix) prefixes.add(prefix);
+  if (!literal && !edge) {
+    // Either part of a title + artist search can be a substring. Query all
+    // useful prefixes together, keeping the same page and document budget.
+    for (const word of ranked) prefixes.add(Array.from(word).slice(0, 12).join(""));
+    for (const word of ranked) {
+      const pair = Array.from(word).slice(0, 2).join("");
+      if (cjkPair.test(pair)) prefixes.add("~" + pair);
+    }
+  }
   for (const v of variants) {
     const side = v.first ?? v.last;
     if (v.literal && v.pairs.length) {
@@ -122,7 +137,7 @@ export function catalogQuery(query: string) {
       exacts.some(key => catalogTerms(title, artists).includes(key)));
   };
   return { exact, prefix, exacts: [...new Set(exacts)].slice(0, 30),
-    prefixes: [...prefixes], hasSymbol: !!(literal || edge), matches };
+    prefixes: [...prefixes].slice(0, 30), hasSymbol: !!(literal || edge), matches };
 }
 
 export function catalogTerms(title: string, artists: string[]) {
@@ -184,6 +199,15 @@ export function catalogTerms(title: string, artists: string[]) {
       terms.add(prefix);
     }
     if (terms.size >= 180) break;
+  }
+  // Exact names, credit boundaries and indexable prefixes take priority.
+  // Grow linearly in the label length within the existing field cap.
+  for (const label of labels) {
+    const letters = Array.from(catalogWords(label).join(""));
+    for (let i = 1; i < letters.length && terms.size < 192; i++) {
+      const pair = letters[i - 1] + letters[i];
+      if (cjkPair.test(pair)) terms.add("~" + pair);
+    }
   }
   return [...terms].slice(0, 192);
 }

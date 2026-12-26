@@ -150,14 +150,14 @@ test("Firebase rules and callables preserve owner boundaries and server-owned st
   });
 
   // The CLI gives background endpoints a generation suffix during emulator discovery.
-  await db.doc("maintenance/trackSummariesV5").set({ complete: true, cursor: "zzz" });
+  await db.doc("maintenance/trackSummariesV6").set({ complete: true, cursor: "zzz" });
   const backfill = await fetch(functionsURL("backfillTrackSummaries-0"), {
     method: "POST",
     headers: { "X-CloudScheduler-JobName": "demo-track-summary-backfill" },
     signal: AbortSignal.timeout(15_000),
   });
   assert.ok(backfill.ok, await backfill.clone().text());
-  const backfillState = (await db.doc("maintenance/trackSummariesV6").get()).data();
+  const backfillState = (await db.doc("maintenance/trackSummariesV7").get()).data();
   assert.equal(backfillState?.complete, true);
   assert.equal(backfillState?.skippedCount, 0);
   const summary = (await summaryRef.get()).data();
@@ -168,6 +168,13 @@ test("Firebase rules and callables preserve owner boundaries and server-owned st
   assert.equal(summary.storyCount, 3);
   assert.ok(summary.searchTerms.includes("fixt"));
   const { catalogTerms } = require("../../apps/functions/lib/apps/functions/src/shared/tools/catalogTerms");
+  const walk = db.doc("trackSummaries/evening");
+  await walk.set({ ...summary, title: "달빛산책", artists: ["별빛"], searchTerms: catalogTerms("달빛산책", ["별빛"]) });
+  for (const query of ["산책 별빛", "별빛 산책", "빛산", "산책", "산책길"]) {
+    const items = (await invoke("searchCatalog", { query, catalogOnly: true }, user)).result.items;
+    assert.deepEqual(items.map(item => item.trackId), query === "산책길" ? [] : [walk.id], query);
+  }
+  await walk.delete();
   const symbol = db.doc("trackSummaries/symbol-only-label");
   await symbol.set({ ...summary, title: "+", artists: ["!!!"], searchTerms: catalogTerms("+", ["!!!"]) });
   for (const query of ["＋", "!!!", "!"]) {

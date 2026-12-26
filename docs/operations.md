@@ -43,7 +43,7 @@ npm run be:deploy -- --project "${FIREBASE_PROJECT_ID:?대상 Firebase 프로젝
 | 홈 요약 | `syncTrackSummary`, `backfillTrackSummaries` | `asia-northeast3` |
 | 만료 처리 | `maintainStoryRequests`, `cleanExpiredServerData` | `asia-northeast3` |
 
-1.1.0의 좋아요 목록은 `favorites`의 사용자와 생성 시각 복합 색인이 필요합니다. [색인 정의](../firestore.indexes.json)와 운영 상태를 대조합니다. 기존 곡의 검색어, 줄 수와 첫 줄 시작 시각은 `backfillTrackSummaries`가 채웁니다. 완료 상태는 `maintenance/trackSummariesV6`에서 확인합니다. 이전 버전의 작업 상태는 유지합니다.
+1.1.0의 좋아요 목록은 `favorites`의 사용자와 생성 시각 복합 색인이 필요합니다. [색인 정의](../firestore.indexes.json)와 운영 상태를 대조합니다. 기존 곡의 검색어, 줄 수와 첫 줄 시작 시각은 `backfillTrackSummaries`가 채웁니다. 완료 상태는 `maintenance/trackSummariesV7`에서 확인합니다. 이전 버전의 작업 상태는 유지합니다.
 
 **알림 중복 처리만 배포할 때**는 위의 전체 함수 명령 대신 아래 대상을 씁니다. `notificationJobs`를 쓰는 함수와 만료 문서를 정리하는 함수를 함께 갱신합니다. 실제 배포 뒤 5분 주기 작업의 다음 HTTP 응답과 새 리비전 이름을 대조합니다.
 
@@ -86,7 +86,7 @@ npm exec -- firebase database:get /.settings/rules --project "${FIREBASE_PROJECT
 | `listFavorites` | 120회 | 별도 설정 없음 |
 | `reportStory` | 20회 | 500회 |
 
-- 검색 누락은 제목과 가수, 버전, 길이, 외부 검색 응답을 나누어 확인합니다. 기존 곡은 V6 요약의 검색어도 확인합니다.
+- 검색 누락은 제목과 가수, 버전, 길이, 외부 검색 응답을 나누어 확인합니다. 기존 곡은 V7 요약의 검색어도 확인합니다.
 - 좋아요 목록은 한 페이지에 최대 24개입니다. 다른 사람의 문서를 읽을 수 없도록 서버에서 경로와 소유자를 함께 검증합니다.
 - 신고는 권한이 있는 운영자가 Firestore의 `storyReports`에서 확인합니다. [저장 처리](../apps/functions/src/domains/social/reportStory.ts)가 최초 요약, 생성 중 또는 저장된 결과의 버전을 확인합니다. 같은 항목을 여러 번 신고해도 개별 신고자 수를 알 수 없습니다. 신고를 받는 것만으로 공개한 해석을 바꾸지 않습니다.
 - 신고는 처음 접수한 시각부터 30일 후 정리 대상이 됩니다. 만료된 항목이 계속 남으면 5분 주기인 `cleanExpiredServerData`의 실행 상태와 읽기 오류를 확인합니다. 원문과 신고 결과는 외부 로그에 옮기지 않습니다.
@@ -189,6 +189,6 @@ gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.serv
 **예전 구조에서 처음 전환할 때**는 다음 순서가 필요합니다. 현재 출시 환경에 매번 반복하는 과정은 아닙니다.
 
 1. `main` 자동 배포를 쓰는 환경이라면 `FIREBASE_PAUSE_AUTO_DEPLOY=true`로 설정합니다. GitHub 배포에는 `FIREBASE_PROJECT_ID`와 `FIREBASE_SERVICE_ACCOUNT_KEY`가 필요합니다.
-2. `prepare-upgrade`는 새 조회·알림 함수와 홈 요약 두 함수, 색인을 준비합니다. `maintenance/trackSummariesV6`에서 `complete`와 `skippedCount`를 확인합니다. 구버전의 `tracks` 색인도 유지합니다.
+2. `prepare-upgrade`는 새 조회·알림 함수와 홈 요약 두 함수, 색인을 준비합니다. `maintenance/trackSummariesV7`에서 `complete`와 `skippedCount`를 확인합니다. 구버전의 `tracks` 색인도 유지합니다.
 3. 새 앱과 서명이 준비되면 `cutover-upgrade`에서 규칙을 먼저 적용하고 이름이 지정된 함수들을 갱신합니다. 그때부터 직접 쓰기를 사용하던 구버전 사용자는 해석 생성과 반응 기능을 쓰려면 앱을 갱신해야 합니다.
 4. 새 앱을 확인하고 과거 함수 사용량을 따로 점검합니다. 구버전 함수에는 최신 함수의 입력 검사와 호출 제한을 그대로 기대할 수 없습니다. 과거 함수 폐기는 별도의 운영 결정입니다.
