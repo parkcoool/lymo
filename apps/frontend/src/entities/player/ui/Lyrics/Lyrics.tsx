@@ -7,6 +7,7 @@ import Paragraph from "@/entities/player/ui/Paragraph";
 import Sentence from "@/entities/player/ui/Sentence";
 import getLyricsProviderName from "@/entities/story/utils/getLyricsProviderName";
 import { colors } from "@/shared/constants/colors";
+import { face } from "@/shared/constants/type";
 
 export interface LyricRow {
   note: Section["note"];
@@ -44,8 +45,8 @@ export function LyricsFooter({ provider }: { provider?: LyricsProvider }) {
 }
 
 const styles = StyleSheet.create({
-  row: { paddingHorizontal: 10 },
-  section: { paddingTop: 9 },
+  row: { paddingVertical: 0 },
+  section: { paddingTop: 7 },
   footer: { paddingTop: 20, paddingBottom: 120, paddingHorizontal: 22 },
-  label: { color: colors.onBackgroundSubtle, fontSize: 13 },
+  label: { color: colors.onBackgroundSubtle, fontFamily: face.regular, fontSize: 13 },
 });

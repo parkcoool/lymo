@@ -1,10 +1,12 @@
 import { LinearGradient } from "expo-linear-gradient";
-import { StyleSheet, Text, View } from "react-native";
+import type { ReactNode } from "react";
+import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 
 import getMetadataString from "@/entities/track/utils/getTrackDetailString";
 import Artwork from "@/shared/components/Artwork";
 import Skeleton from "@/shared/components/Skeleton";
 import { colors } from "@/shared/constants/colors";
+import { face } from "@/shared/constants/type";
 
 interface IntroProps {
   title?: string;
@@ -14,29 +16,33 @@ interface IntroProps {
   coverColor: string;
   publishedAt?: string | null;
   sample?: boolean;
+  children?: ReactNode;
 }
 
-export default function Intro({ coverColor, sample, ...track }: IntroProps) {
+export default function Intro({ coverColor, sample, children, ...track }: IntroProps) {
   const artist = track.artists?.join(", ");
   const detail = getMetadataString({ album: track.album, publishedAt: track.publishedAt });
+  const { width, fontScale } = useWindowDimensions();
+  const size = width / fontScale < 340 ? 64 : 85;
   return (
     <LinearGradient style={styles.wrapper} colors={[coverColor, colors.background]}>
-      <Artwork sample={sample} title={track.title ?? "Lymo"} uri={track.albumArt} size={94} radius={15} />
+      {track.title ? <Artwork sample={sample} title={track.title} uri={track.albumArt} size={size} radius={10} />
+        : <Skeleton height={size} width={size} />}
       <View style={styles.info}>
         {track.title ? <Text accessibilityRole="header" style={styles.title} numberOfLines={3}>{track.title}</Text> :
           <Skeleton height={25} width="75%" />}
         {artist ? <Text style={styles.artist} numberOfLines={2}>{artist}</Text> : <Skeleton width="46%" opacity={0.4} />}
-        {!!detail && <Text style={styles.detail} numberOfLines={2}>{detail}</Text>}
+        {!!detail && <Text style={styles.detail} numberOfLines={1}>{detail}</Text>}
       </View>
+      {children}
     </LinearGradient>
   );
 }
 
 const styles = StyleSheet.create({
-  wrapper: { paddingHorizontal: 20, paddingTop: 14, paddingBottom: 6, flexDirection: "row", alignItems: "center", gap: 17 },
-  art: { width: 94, height: 94, borderRadius: 15 },
-  info: { flex: 1, gap: 5 },
-  title: { fontSize: 23, fontWeight: "800", color: colors.white, letterSpacing: -0.45, lineHeight: 29 },
-  artist: { fontSize: 16, lineHeight: 22, fontWeight: "600", color: colors.onSurface },
-  detail: { fontSize: 14, lineHeight: 20, color: colors.onSurfaceSubtle },
+  wrapper: { paddingLeft: 23, paddingRight: 14, paddingTop: 12, paddingBottom: 19, flexDirection: "row", alignItems: "center", gap: 15 },
+  info: { flex: 1, gap: 3 },
+  title: { fontFamily: face.bold, fontSize: 24, color: colors.white, letterSpacing: -0.7, lineHeight: 31 },
+  artist: { fontSize: 16, lineHeight: 22, fontFamily: face.medium, color: "#F0ECE9", letterSpacing: -0.4 },
+  detail: { fontSize: 14, lineHeight: 19, fontFamily: face.regular, color: colors.onSurfaceSubtle, letterSpacing: -0.3 },
 });

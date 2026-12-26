@@ -75,7 +75,11 @@ export default function useRequestStoryQuery(
               const storyKey = ["story", trackId, language];
               await client.cancelQueries({ queryKey: storyKey, exact: true });
               if (signal.aborted) return;
+              if (story.data.trackId !== trackId || story.data.language !== language) {
+                throw new Error("해석 요청 상태를 확인할 수 없어요.");
+              }
               client.setQueryData(storyKey, story);
+              client.setQueryData([...storyKey, story.id], story);
               yield { ...story, status: "FINISHED" };
               return;
             }

@@ -1,4 +1,3 @@
-import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import type { GroundedFact } from "@lymo/schemas/doc";
 import { memo } from "react";
 import { StyleSheet, Text, View } from "react-native";
@@ -6,6 +5,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { useSettingStore } from "@/entities/setting/models/settingStore";
 import { readingStyle } from "@/entities/setting/utils/reading";
 import { colors } from "@/shared/constants/colors";
+import { face } from "@/shared/constants/type";
 
 import GroundedSources from "../GroundedSources/GroundedSources";
 
@@ -19,12 +19,8 @@ const Paragraph = memo(function Paragraph({ note, facts, active }: ParagraphProp
   const { setting } = useSettingStore();
   if (!setting.showSectionNotes || setting.readingMode === "listen" || !note || note === "null") return null;
   return (
-    <View style={[styles.card, active && styles.highlighted]}>
-      <View style={styles.header}>
-        <MaterialIcons name="lightbulb-outline" color={colors.lavender} size={17} />
-        <Text style={styles.label}>이해하기</Text>
-      </View>
-      <Text style={[styles.note, readingStyle(setting.textSize).note]}>{note}</Text>
+    <View style={[styles.annotation, active && styles.highlighted]}>
+      <Text textBreakStrategy="balanced" style={[styles.note, readingStyle(setting.textSize).note, active && styles.lit]}>{note}</Text>
       <GroundedSources facts={facts} />
     </View>
   );
@@ -32,10 +28,9 @@ const Paragraph = memo(function Paragraph({ note, facts, active }: ParagraphProp
 
 export default Paragraph;
 const styles = StyleSheet.create({
-  card: { marginHorizontal: 9, marginTop: 8, marginBottom: 7, backgroundColor: "#22212E", padding: 15,
-    borderRadius: 16, gap: 6, borderWidth: 1, borderColor: "transparent" },
-  highlighted: { borderColor: "#544F74" },
-  header: { flexDirection: "row", gap: 5, alignItems: "center" },
-  label: { color: colors.lavender, fontSize: 14, fontWeight: "700" },
-  note: { color: "#DBD9EB" },
+  annotation: { marginHorizontal: 23, marginTop: 14, marginBottom: 10, paddingLeft: 14,
+    borderLeftWidth: 2, borderColor: "#524C4C" },
+  highlighted: { borderColor: colors.accent },
+  note: { color: colors.onSurfaceSubtle, fontFamily: face.regular, letterSpacing: -0.3 },
+  lit: { color: "#E6DAD1" },
 });

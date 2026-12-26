@@ -23,7 +23,7 @@ interface Props {
 const TrackRow = memo(function TrackRow({ title, artists, albumArt, detail, suffix, disabled, busy, onPress, sample, rank }: Props) {
   return (
     <View style={styles.row}>
-      <Pressable accessibilityRole="button" accessibilityLabel={[title, ...artists, detail].filter(Boolean).join(", ")}
+      <Pressable accessibilityRole="button" accessibilityLabel={[rank != null && rank + "위", title, ...artists, detail].filter(Boolean).join(", ")}
         accessibilityState={{ disabled, busy }} disabled={disabled} style={({ pressed }) => [styles.body, pressed && styles.pressed]}
         onPress={onPress}>
         {rank != null && <Text style={styles.rank}>{rank}</Text>}

@@ -9,11 +9,12 @@ import ReactionTrigger from "../ReactionTrigger";
 
 interface PlaybackReactionsProps {
   storyId: string;
+  hidden: boolean;
   bucketIndex?: number;
   getReactionTime: () => number | undefined;
 }
 
-export default function PlaybackReactions({ storyId, bucketIndex, getReactionTime }: PlaybackReactionsProps) {
+export default function PlaybackReactions({ storyId, bucketIndex, getReactionTime, hidden }: PlaybackReactionsProps) {
   const { items, addBucket } = useEmojiQueue();
   useReactionBucket(storyId, bucketIndex, addBucket);
 
@@ -21,6 +22,7 @@ export default function PlaybackReactions({ storyId, bucketIndex, getReactionTim
     addBucket(result.bucketId, result.bucket.counts);
   });
 
+  if (hidden) return null;
   return (
     <>
       <Emojis items={items} />

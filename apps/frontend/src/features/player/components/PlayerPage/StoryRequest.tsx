@@ -11,20 +11,22 @@ import PlayerView from "../PlayerView";
 interface StoryRequestProps {
   track: { id: string; data: Track };
   deviceMedia?: DeviceMedia;
-  savedStory: PlayableStory | null;
+  savedStory: PlayableStory | null | undefined;
+  selectedStoryId?: string;
   language: Language;
   initialLine?: number;
 }
 
-export default function StoryRequest({ track, deviceMedia, savedStory, language, initialLine }: StoryRequestProps) {
+export default function StoryRequest({ track, deviceMedia, savedStory, selectedStoryId, language, initialLine }: StoryRequestProps) {
   const { user } = useUserStore();
   const { data, error, isFetching, retry } = useRequestStoryQuery(
     track,
     language,
     user?.uid ?? "",
-    savedStory === null || savedStory.data.sectionNotesStatus === "FAILED"
+    savedStory === null || savedStory?.data.sectionNotesStatus === "FAILED"
   );
-  const result = getStoryPresentation(savedStory, data, isFetching);
+  const lookup = savedStory === undefined;
+  const result = getStoryPresentation(savedStory ?? null, lookup ? undefined : data, isFetching);
   const retryAll = () => retry({ mode: "all" });
   const sectionNotesAttempt = result.story?.data.sectionNotesAttempt;
   const retrySectionNotes = sectionNotesAttempt
@@ -34,13 +36,14 @@ export default function StoryRequest({ track, deviceMedia, savedStory, language,
   return (
     <PlayerView
       language={language}
+      selectedStoryId={selectedStoryId}
       initialLine={initialLine}
       deviceMedia={deviceMedia}
       track={track}
       story={result.story}
       isCompleted={result.isStored}
       overviewReady={result.overviewReady || (!!error && !isFetching)}
-      generation={{
+      generation={lookup ? undefined : {
         translationsReady: result.translationsReady,
         sectionNotesStatus: result.sectionNotesStatus,
         requestFailed: !!error && !result.isStored && !isFetching,

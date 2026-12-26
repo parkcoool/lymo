@@ -200,3 +200,31 @@ test("suggested device searches are bounded and consumed exactly once", () => {
   suggestSearch("x".repeat(130));
   assert.equal(takeSuggestion().length, 120);
 });
+
+test("favorites and restored visits open the exact translation, even with duplicate editions", () => {
+  const opened = [];
+  const { openEntry } = moduleAt("entities/library/openEntry", { "expo-router": { router: { push: location => opened.push(location) } } });
+  const favorite = { ...data, storyId: "second-ko" };
+  openEntry(favorite);
+  assert.equal(opened[0].params.storyId, favorite.storyId);
+  const restored = readShelf(JSON.stringify(updateShelf(readShelf(null), open(1, { storyId: "second-ko", line: 5 }))));
+  openEntry(restored.visits[0]);
+  assert.equal(opened[1].params.line, "5");
+  assert.equal(opened[1].params.storyId, "second-ko");
+  assert.equal(updateShelf(restored, open(3, { storyId: "../wrong-path" })).visits[0].storyId, undefined);
+});
+
+test("lines saved before generation keep their original text and acquire a matching translation", () => {
+  const old = updateShelf(readShelf(null), { type: "toggle", clip: { ...clip, meaning: "" } });
+  const finish = { type: "resolve", card: { ...data, storyId: "saved-1" },
+    lines: [{}, {}, { text: clip.text, translation: "걸으면서" }] };
+  assert.equal(updateShelf(old, { ...finish, lines: [{}, {}, { text: "Different" }] }), old);
+  assert.equal(updateShelf(old, { ...finish, card: { ...finish.card, language: "en" } }), old);
+  const next = updateShelf(old, finish);
+  assert.equal(next.clips[0].storyId, "saved-1");
+  assert.equal(next.clips[0].meaning, "걸으면서");
+  assert.equal(updateShelf(next, finish), next);
+  const another = updateShelf(next, { type: "toggle", clip: { ...clip, storyId: "other" } });
+  assert.equal(another.clips.length, 2);
+  assert.equal(readShelf(JSON.stringify(another)).clips[1].storyId, "saved-1");
+});

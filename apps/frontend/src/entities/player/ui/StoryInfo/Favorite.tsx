@@ -1,4 +1,3 @@
-import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import type { SetFavoriteInput, SetFavoriteOutput } from "@lymo/schemas/functions";
 import { useMutation, useMutationState, useQuery } from "@tanstack/react-query";
 import { Alert, Text, TouchableOpacity } from "react-native";
@@ -7,6 +6,8 @@ import { retryTransient } from "@/core/callableRecovery";
 import { userMutation } from "@/core/functions";
 import { useUserStore } from "@/entities/auth/model/userStore";
 import updateCachedStoryStats from "@/entities/story/utils/updateCachedStoryStats";
+import Glyph from "@/shared/components/Glyph";
+import { colors } from "@/shared/constants/colors";
 
 import getFavorite from "../../apis/getFavorite";
 
@@ -27,6 +28,7 @@ export default function Favorite({ storyId, favoriteCount }: FavoriteProps) {
     queryFn: getFavorite,
     retry: retryTransient,
     enabled: !!user,
+    staleTime: 30_000,
   });
   const identity = favoriteMutationKey(storyId, user?.uid);
   const { mutate } = useMutation({
@@ -70,12 +72,9 @@ export default function Favorite({ storyId, favoriteCount }: FavoriteProps) {
       }}
       disabled={disabled}
     >
-      <MaterialIcons
-        name={error ? "refresh" : selected ? "favorite" : "favorite-border"}
-        size={20}
-        style={selected ? styles.filledFavoriteIcon : styles.statIcon}
-      />
-      <Text style={styles.statText} numberOfLines={1}>{`${count.toLocaleString()}개`}</Text>
+      <Glyph name={error ? "sync" : "heart"} solid={!error && selected} size={25}
+        color={selected ? colors.accent : colors.onBackground} />
+      {count > 0 && <Text style={styles.statText} numberOfLines={1}>{count.toLocaleString()}</Text>}
     </TouchableOpacity>
   );
 }

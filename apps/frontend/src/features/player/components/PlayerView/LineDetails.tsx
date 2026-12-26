@@ -1,4 +1,3 @@
-import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
@@ -7,17 +6,20 @@ import { useShelf } from "@/entities/library/ShelfProvider";
 import type { LyricRow } from "@/entities/player/ui/Lyrics/Lyrics";
 import { useSettingStore } from "@/entities/setting/models/settingStore";
 import { readingStyle } from "@/entities/setting/utils/reading";
+import Glyph from "@/shared/components/Glyph";
 import Sheet from "@/shared/components/Sheet";
 import { colors } from "@/shared/constants/colors";
+import { face } from "@/shared/constants/type";
 
-export default function LineDetails({ line, card, row, note, onClose }: {
-  line: number; card: AlbumCard; row: LyricRow; note?: string | null; onClose: () => void;
+export default function LineDetails({ line, card, row, note, onClose, allowWord }: {
+  line: number; allowWord: boolean; card: AlbumCard; row: LyricRow; note?: string | null; onClose: () => void;
 }) {
   const { setting } = useSettingStore();
   const font = readingStyle(setting.textSize);
   const { ready, error, retry, savingFailed, shelf, dispatch } = useShelf();
   const [notice, setNotice] = useState<string>();
   const { text, translation, wordNotes } = row.lyric;
+  const latin = /^[\p{Script=Latin}\s\p{P}\p{N}]+$/u.test(text);
 
   const save = (kind: Clip["kind"], original: string, meaning: string) => {
     const item = { ...card, kind, text: original, meaning, line, savedAt: 0 };
@@ -35,24 +37,28 @@ export default function LineDetails({ line, card, row, note, onClose }: {
     };
     return <Pressable disabled={!ready} onPress={toggle} accessibilityRole="button"
       accessibilityLabel={(kind === "word" ? original + " " : "") + label + (saved ? " 저장 취소" : " 저장")}
-      accessibilityState={{ selected: saved, disabled: !ready }} style={styles.save}>
-      <MaterialIcons name={saved ? "bookmark" : "bookmark-border"} size={21} color={colors.accent} />
+      accessibilityState={{ selected: saved, disabled: !ready }} style={({ pressed }) => [styles.save, saved && styles.saved, pressed && styles.pressed]}>
+      <Glyph name="bookmark" solid={saved} size={18} color={colors.accent} />
       <Text style={styles.saveLabel}>{saved ? "저장 취소" : label + " 저장"}</Text>
     </Pressable>;
   };
   return <Sheet title={(line + 1) + "번째 줄"} onClose={onClose}>
     <ScrollView contentContainerStyle={styles.body}>
-      <Text selectable style={[styles.original, font.sentence]}>{text}</Text>
+      <Text selectable style={[styles.original, font.sentence, latin && { fontFamily: face.serif,
+        letterSpacing: -0.3, fontSize: font.sentence.fontSize + 10, lineHeight: font.sentence.lineHeight + 9 }]}>{text}</Text>
       {!!translation && <Text selectable style={[styles.translation, font.translation]}>{translation}</Text>}
       {save("line", text, translation ?? "")}
       {!!note && note !== "null" && <View style={styles.block}>
-        <Text style={styles.heading}>이 문단의 뜻</Text>
-        <Text style={[styles.content, font.note]}>{note}</Text>
+        <View style={styles.head}>
+          <Glyph name="spark" size={16} color={colors.accent} />
+          <Text style={styles.heading}>이 문단의 뜻</Text>
+        </View>
+        <Text textBreakStrategy="balanced" style={[styles.content, font.note]}>{note}</Text>
       </View>}
       {wordNotes?.map(({ word, note }, index) => <View key={word + ":" + index} style={styles.block}>
-        <Text style={[styles.word, font.translation]}>{word}</Text>
-        <Text style={[styles.content, font.note]}>{note}</Text>
-        {save("word", word, note)}
+        <Text style={[styles.word, font.sentence]}>{word}</Text>
+        <Text textBreakStrategy="balanced" style={[styles.content, font.note]}>{note}</Text>
+        {allowWord ? save("word", word, note) : <Text style={styles.hint}>해석을 완성하면 표현을 저장할 수 있어요.</Text>}
       </View>)}
       {(error || savingFailed) ? <Pressable accessibilityRole="button" onPress={retry} style={styles.feedback}>
         <Text style={styles.issue}>보관함을 저장하거나 읽지 못했어요. 다시 시도</Text>
@@ -65,16 +71,20 @@ export default function LineDetails({ line, card, row, note, onClose }: {
 }
 
 const styles = StyleSheet.create({
-  body: { paddingHorizontal: 22, paddingTop: 6, paddingBottom: 10, gap: 6 },
-  original: { color: colors.white, fontWeight: "700" },
-  translation: { color: colors.onSurfaceSubtle },
-  save: { flexDirection: "row", gap: 7, alignItems: "center", minHeight: 46, alignSelf: "flex-start", paddingRight: 14 },
-  saveLabel: { color: colors.accent, fontSize: 15, fontWeight: "700" },
-  block: { gap: 6, paddingVertical: 10, borderTopWidth: 1, borderColor: colors.divider },
-  word: { color: colors.lavender, fontWeight: "700" },
-  heading: { color: colors.lavender, fontWeight: "700", fontSize: 14 },
-  content: { color: colors.onSurface },
-  feedback: { paddingVertical: 12, minHeight: 46 },
-  issue: { color: colors.danger, fontSize: 15 },
-  hint: { fontSize: 14, color: colors.onBackgroundSubtle, lineHeight: 20 },
+  body: { paddingHorizontal: 22, paddingTop: 5, paddingBottom: 8, gap: 7 },
+  original: { color: "#FFF9F2", fontFamily: face.bold, letterSpacing: -0.5, paddingRight: 4 },
+  translation: { color: "#DFDCDA", fontFamily: face.regular, letterSpacing: -0.35 },
+  save: { flexDirection: "row", gap: 7, alignItems: "center", minHeight: 44, alignSelf: "flex-start", paddingHorizontal: 15,
+    borderRadius: 24, marginTop: 7, backgroundColor: "#292427", marginBottom: 9 },
+  saved: { backgroundColor: colors.primaryBackground },
+  pressed: { opacity: 0.58 },
+  saveLabel: { color: colors.accent, fontSize: 14, fontFamily: face.medium, letterSpacing: -0.35 },
+  block: { gap: 7, paddingTop: 17, paddingBottom: 7, borderTopWidth: 0.65, borderColor: "#FFFFFF20" },
+  word: { color: colors.white, fontFamily: face.bold, letterSpacing: -0.45 },
+  head: { flexDirection: "row", gap: 6, alignItems: "center" },
+  heading: { color: colors.onBackground, fontFamily: face.medium, fontSize: 15, letterSpacing: -0.35 },
+  content: { color: "#D9D5D4", fontFamily: face.regular, letterSpacing: -0.3 },
+  feedback: { paddingVertical: 9, minHeight: 42 },
+  issue: { color: colors.danger, fontSize: 15, fontFamily: face.medium },
+  hint: { fontSize: 14, color: colors.onBackgroundSubtle, lineHeight: 20, fontFamily: face.regular, letterSpacing: -0.3 },
 });

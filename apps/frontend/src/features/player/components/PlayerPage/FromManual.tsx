@@ -25,10 +25,12 @@ interface FromManualProps {
 
 export default function FromManual({ trackId, deviceMedia, resolvedTrack }: FromManualProps) {
   const { setting } = useSettingStore();
-  const params = useLocalSearchParams<{ language?: string; line?: string; source?: string }>();
+  const params = useLocalSearchParams<{ language?: string; line?: string; storyId?: string }>();
   const manual = !resolvedTrack && !deviceMedia;
   const language = manual && (params.language === "en" || params.language === "ko") ? params.language : setting.language;
   const initialLine = manual ? readingLine(params.line) : undefined;
+  const storyId = manual && typeof params.storyId === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(params.storyId)
+    ? params.storyId : undefined;
   const isPlayerActive = usePlayerQueriesEnabled();
   const trackQuery = useQuery({
     queryKey: ["track-by-id", trackId],
@@ -41,7 +43,7 @@ export default function FromManual({ trackId, deviceMedia, resolvedTrack }: From
     enabled: !resolvedTrack && isPlayerActive,
     staleTime: 5 * 60 * 1000,
   });
-  const storyQuery = useStoryQuery({ trackId, language });
+  const storyQuery = useStoryQuery({ trackId, language, storyId });
   const track = resolvedTrack ?? trackQuery.data;
 
   if (!track && trackQuery.error) {
@@ -62,11 +64,12 @@ export default function FromManual({ trackId, deviceMedia, resolvedTrack }: From
       />
     );
   }
-  if (track && storyQuery.data !== undefined) {
+  if (track) {
     return (
       <StoryRequest
-        key={`${trackId}:${language}`}
+        key={`${trackId}:${language}:${storyId ?? ""}`}
         language={language}
+        selectedStoryId={storyId}
         initialLine={initialLine}
         track={track}
         deviceMedia={deviceMedia}
@@ -75,5 +78,5 @@ export default function FromManual({ trackId, deviceMedia, resolvedTrack }: From
     );
   }
 
-  return <PlayerView track={track} deviceMedia={deviceMedia} isCompleted={false} />;
+  return <PlayerView language={language} deviceMedia={deviceMedia} isCompleted={false} />;
 }

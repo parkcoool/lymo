@@ -101,8 +101,22 @@ def clock(position, paused=True):
           "--ei", "position", str(position), "--ez", "paused", str(paused).lower())
 
 
+def pick_moon():
+    # Use the ranked list so the selected song need not be in the first viewport.
+    wait_for("기기와 연동하기", alternatives=("감상하기",))
+    for _ in range(4):
+        if any(n.get("content-desc") == "인기 곡 전체 보기" for n in nodes()):
+            break
+        screen = shell("wm", "size").split()[-1]
+        width, height = map(int, screen.split("x"))
+        shell("input", "swipe", str(width // 2), str(3 * height // 4), str(width // 2), str(height // 3), "380")
+    wait_for("인기 곡 전체 보기", tap=True)
+    wait_for("1위, 달빛 산책, 예시 가수", tap=True,
+             alternatives=tuple(f"{rank}위, 달빛 산책, 예시 가수" for rank in range(2, 5)))
+
+
 def sync_menu():
-    wait_for("달빛 산책, 예시 가수", tap=True)
+    pick_moon()
     wait_for("설정 열기", tap=True)
     wait_for("곡 별 가사 싱크", tap=True)
 
@@ -123,7 +137,7 @@ def exercise():
     print("PASS  Lyric offset across app restart and reset", flush=True)
 
     start()
-    wait_for("달빛 산책, 예시 가수", tap=True)
+    pick_moon()
     wait_for("좋아요", tap=True)
     wait_for("좋아요 취소")
     expect_count("favoriteCount", before["favoriteCount"] + 1)

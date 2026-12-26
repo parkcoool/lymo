@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import Glyph from "@/shared/components/Glyph";
 import { colors } from "@/shared/constants/colors";
+import { face } from "@/shared/constants/type";
 import usePlayerQueriesEnabled from "@/shared/hooks/usePlayerQueriesEnabled";
 import useWindowFocus from "@/shared/hooks/useWindowFocus";
 
@@ -24,8 +26,9 @@ export function useSample(enabled: boolean, total: number, initial: number | und
   return { running, setRunning, line, setLine, total };
 }
 
-export default function SampleControls({ sample, move }: {
+export default function SampleControls({ sample, move, onResume }: {
   sample: ReturnType<typeof useSample>; move: (line: number) => void;
+  onResume: () => void;
 }) {
   const { bottom } = useSafeAreaInsets();
   const { line, total, running, setRunning } = sample;
@@ -44,9 +47,10 @@ export default function SampleControls({ sample, move }: {
           accessibilityLabel={ended ? "처음부터 보기" : running ? "예시 일시정지" : "예시 이어 보기"}
           onPress={() => {
             if (ended) move(0);
+            if (!running) onResume();
             setRunning(!running);
           }}>
-          <MaterialIcons name={ended ? "replay" : running ? "pause" : "play-arrow"} size={25} color={colors.accentInk} />
+          <Glyph name={ended ? "sync" : running ? "pause" : "play"} solid={!running && !ended} size={22} color={colors.accentInk} />
         </Pressable>
         <Pressable style={styles.control} accessibilityRole="button" accessibilityLabel="다음 줄"
           disabled={line >= total - 1} onPress={() => move(line + 1)}>
@@ -55,7 +59,7 @@ export default function SampleControls({ sample, move }: {
         <Text style={styles.count}>{line + 1} / {total}</Text>
         <Pressable style={styles.cta} accessibilityRole="button" onPress={() => router.dismissTo("/search")}>
           <Text style={styles.ctaLabel}>곡 찾기</Text>
-          <MaterialIcons name="arrow-forward" size={17} color={colors.accent} />
+          <Glyph name="arrow" size={17} color={colors.accent} />
         </Pressable>
       </View>
     </View>
@@ -63,14 +67,14 @@ export default function SampleControls({ sample, move }: {
 }
 
 const styles = StyleSheet.create({
-  wrap: { paddingHorizontal: 16, paddingTop: 10, backgroundColor: colors.background, gap: 10 },
+  wrap: { paddingHorizontal: 16, paddingTop: 10, backgroundColor: colors.background, gap: 9 },
   bar: { flexDirection: "row", gap: 4 },
   dot: { height: 3, borderRadius: 2, flex: 1, backgroundColor: colors.divider },
   filled: { backgroundColor: colors.accent },
   row: { flexDirection: "row", alignItems: "center", flexWrap: "wrap" },
   control: { width: 46, height: 46, alignItems: "center", justifyContent: "center" },
   toggle: { borderRadius: 24, backgroundColor: colors.accent },
-  count: { flexGrow: 1, marginLeft: 8, color: colors.onSurfaceSubtle, fontSize: 13, fontVariant: ["tabular-nums"] },
+  count: { flexGrow: 1, marginLeft: 8, color: colors.onSurfaceSubtle, fontSize: 14, fontFamily: face.medium, fontVariant: ["tabular-nums"] },
   cta: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, justifyContent: "center", minHeight: 46 },
-  ctaLabel: { color: colors.accent, fontSize: 15, fontWeight: "700" },
+  ctaLabel: { color: colors.accent, fontSize: 15, fontFamily: face.medium, letterSpacing: -0.38 },
 });

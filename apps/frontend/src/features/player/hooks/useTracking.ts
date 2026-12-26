@@ -9,7 +9,7 @@ type Opening = "waiting" | "readable" | "unavailable" | "none";
 const WAIT_FOR_OPENING_MS = 10_000;
 const READ_OPENING_MS = 5_000;
 
-export default function useTracking<Item>(activeIndex: number, opening: Opening = "none", covered = false) {
+export default function useTracking<Item>(activeIndex: number, opening: Opening = "none", covered = false, walkthrough = false) {
   const focused = useWindowFocus();
   const active = usePlayerQueriesEnabled() && focused && !covered;
   const listRef = useRef<FlatList<Item>>(null);
@@ -106,15 +106,18 @@ export default function useTracking<Item>(activeIndex: number, opening: Opening 
   useEffect(() => {
     if (!active) handleContactEnd();
   }, [active, handleContactEnd]);
+  const userScrolled = useRef(false);
+  const hasCurrent = activeIndex >= 0;
   const isVisible = activeIndex >= visible.first && activeIndex <= visible.last;
   useEffect(() => {
-    if (tracking || !isVisible || !active || drag?.touching) return;
+    const start = walkthrough && !userScrolled.current;
+    if (tracking || (!isVisible && !start) || !hasCurrent || !active || drag?.touching) return;
     const timer = setTimeout(() => {
       setDrag(null);
       setTracking(true);
-    }, 700);
+    }, start ? (isVisible ? 3400 : 1500) : 700);
     return () => clearTimeout(timer);
-  }, [active, drag, isVisible, tracking]);
+  }, [active, drag, isVisible, tracking, walkthrough, hasCurrent]);
 
   const handleExpand = () => {
     if (hold === "opening") setHold("details");
@@ -125,6 +128,7 @@ export default function useTracking<Item>(activeIndex: number, opening: Opening 
     setTracking(true);
   };
   const handleDrag = () => {
+    userScrolled.current = true;
     // A fresh object also restarts the 700ms delay after an early cancellation.
     setDrag({ touching: contact.current });
     setHold(null);

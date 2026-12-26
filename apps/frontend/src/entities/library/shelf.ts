@@ -2,6 +2,7 @@ import type { Language } from "@lymo/schemas/shared";
 
 export interface AlbumCard {
   trackId: string;
+  storyId?: string;
   title: string;
   artists: string[];
   albumArt: string;
@@ -36,7 +37,8 @@ export function sanitizeCard(card: AlbumCard): AlbumCard {
   // Discard inline MediaSession artwork. Never persist a full cover bitmap,
   // signed URLs with query parameters, or the device's playback session key.
   return {
-    trackId, language, title: title.slice(0, 240),
+    trackId, language, ...(typeof card.storyId === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(card.storyId)
+      ? { storyId: card.storyId } : {}), title: title.slice(0, 240),
     artists: artists.slice(0, 6).map(name => name.slice(0, 120)),
     albumArt: /^https:\/\/[^?#\s]{1,512}$/i.test(albumArt) ? albumArt : "",
   };
@@ -57,7 +59,7 @@ function isCard(item: unknown): item is AlbumCard {
 
 export const visitKey = ({ trackId, language }: AlbumCard) => `${trackId}:${language}`;
 export const clipKey = (clip: Clip) => JSON.stringify([
-  visitKey(clip), clip.line, clip.kind, clip.text,
+  visitKey(clip), clip.storyId, clip.line, clip.kind, clip.text,
 ]);
 
 export function readShelf(raw: string | null): Shelf {
@@ -88,6 +90,7 @@ export type ShelfAction =
   | { type: "position"; key: string; viewedAt: number; line: number }
   | { type: "forget"; key?: string }
   | { type: "history"; enabled: boolean }
+  | { type: "resolve"; card: AlbumCard; lines: readonly { text: string; translation?: string | null }[] }
   | { type: "toggle"; clip: Clip }
   | { type: "deleteClips"; kind: Clip["kind"] };
 
@@ -114,6 +117,26 @@ export function updateShelf(shelf: Shelf, action: ShelfAction): Shelf {
       const visits = shelf.visits.slice();
       visits[index] = { ...visits[index], line: action.line };
       return { ...shelf, visits };
+    }
+    case "resolve": {
+      // A line can be saved while a story is still being generated. Only fill in
+      // a missing translation if the text and zero-based line still agree.
+      const { card, lines } = action;
+      if (!card.storyId) return shelf;
+      const keys = new Set(shelf.clips.map(clipKey));
+      let changed = false;
+      const clips = shelf.clips.map(item => {
+        const row = lines[item.line];
+        if (!row || visitKey(item) !== visitKey(card) || (item.storyId && item.storyId !== card.storyId) ||
+          item.kind !== "line" || item.text !== row.text) return item;
+        const meaning = item.meaning || row.translation?.slice(0, 800) || "";
+        if (item.storyId && item.meaning === meaning) return item;
+        const next = { ...item, storyId: card.storyId, meaning };
+        if (!item.storyId && keys.has(clipKey(next))) return item;
+        changed = true;
+        return next;
+      });
+      return changed ? { ...shelf, clips } : shelf;
     }
     case "deleteClips":
       return { ...shelf, clips: shelf.clips.filter(clip => clip.kind !== action.kind) };

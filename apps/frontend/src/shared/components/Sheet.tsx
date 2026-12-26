@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { colors } from "@/shared/constants/colors";
@@ -11,17 +11,25 @@ export default function Sheet({ title, onClose, children, tall = false }: {
   title: string; onClose: () => void; children: ReactNode; tall?: boolean;
 }) {
   const { top, bottom } = useSafeAreaInsets();
+  const handle = PanResponder.create({
+    onMoveShouldSetPanResponder: (_, gesture) => gesture.dy > 8 && gesture.dy > Math.abs(gesture.dx),
+    onPanResponderRelease: (_, gesture) => {
+      if (gesture.dy > 40 || (gesture.dy > 14 && gesture.vy > 0.7)) onClose();
+    },
+  });
   return (
     <Modal visible transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
       <View style={[styles.backdrop, { paddingTop: top + 14 }]}>
         <Pressable style={StyleSheet.absoluteFill} accessible={false} onPress={onClose} />
         <View accessibilityViewIsModal style={[styles.sheet, tall && styles.tall, { paddingBottom: bottom + 10 }]}>
+          <View {...handle.panHandlers}>
           <View style={styles.handle} />
           <View style={styles.top}>
             <Text style={styles.title} accessibilityRole="header">{title}</Text>
             <Pressable accessibilityRole="button" accessibilityLabel="닫기" style={styles.close} onPress={onClose}>
               <Glyph name="close" size={24} color={colors.white} />
             </Pressable>
+          </View>
           </View>
           {children}
         </View>

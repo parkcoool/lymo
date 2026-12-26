@@ -3,23 +3,7 @@ import { StyleSheet } from "react-native";
 import { colors } from "@/shared/constants/colors";
 
 export const styles = StyleSheet.create({
-  container: {
-    width: 48,
-    height: 24,
-    borderRadius: 16,
-    overflow: "hidden",
-  },
-
-  track: {
-    flex: 1,
-    paddingHorizontal: 4,
-    justifyContent: "center",
-  },
-
-  thumb: {
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    backgroundColor: colors.surface,
-  },
+  container: { width: 45, height: 26, borderRadius: 15, overflow: "hidden" },
+  track: { flex: 1, paddingHorizontal: 3, justifyContent: "center" },
+  thumb: { width: 20, height: 20, borderRadius: 10, backgroundColor: colors.white },
 });

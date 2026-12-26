@@ -4,6 +4,7 @@ import { useSettingStore } from "@/entities/setting/models/settingStore";
 import type { SectionNotesStatus } from "@/entities/story/utils/storyPresentation";
 import { playerError } from "@/features/player/utils/playerError";
 import { colors } from "@/shared/constants/colors";
+import { face } from "@/shared/constants/type";
 
 export interface GenerationStatusProps {
   translationsReady: boolean;
@@ -45,8 +46,8 @@ function StatusRow({ message, action, onPress }: { message: string; action?: str
 }
 
 const styles = StyleSheet.create({
-  row: { marginHorizontal: 20, flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap" },
-  text: { flexGrow: 1, flexBasis: 170, color: colors.onBackgroundSubtle, fontSize: 14, lineHeight: 21 },
+  row: { paddingVertical: 13, marginHorizontal: 23, flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap" },
+  text: { flexGrow: 1, flexBasis: 170, fontFamily: face.regular, letterSpacing: -0.25, color: colors.onBackgroundSubtle, fontSize: 14, lineHeight: 21 },
   button: { minHeight: 44, justifyContent: "center" },
-  action: { color: colors.accent, fontSize: 15, fontWeight: "700" },
+  action: { color: colors.accent, fontSize: 15, fontFamily: face.medium },
 });

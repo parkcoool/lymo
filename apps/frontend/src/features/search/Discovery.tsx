@@ -44,7 +44,7 @@ export default function Discovery() {
           <Text style={styles.nextText}>다른 곡</Text>
         </Pressable>}
       </View>
-      <Pressable accessibilityRole="button" accessibilityLabel={"해석 읽기, " + choice.title + ", " + choice.artists.join(", ")}
+      <Pressable key={choice.id} accessibilityRole="button" accessibilityLabel={"해석 읽기, " + choice.title + ", " + choice.artists.join(", ")}
         onPress={() => read(choice.id)} style={({ pressed }) => [styles.feature, pressed && styles.pressed]}>
         <LinearGradient colors={["#1D1C21", ink, shade]} locations={[0, 0.6, 1]} start={[0, 0.6]} end={[1, 0]}
           style={StyleSheet.absoluteFill} />

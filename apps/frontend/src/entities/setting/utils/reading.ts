@@ -6,9 +6,9 @@ export const sizes: Record<TextSize, string> = { regular: "기본", large: "크�
 export function readingStyle(size: TextSize) {
   const add = size === "largest" ? 7 : size === "large" ? 3 : 0;
   return {
-    sentence: { fontSize: 20 + add, lineHeight: 29 + add * 1.35 },
+    sentence: { fontSize: 21 + add, lineHeight: 29 + add * 1.35 },
     translation: { fontSize: 16 + add, lineHeight: 24 + add * 1.35 },
-    note: { fontSize: 14 + add, lineHeight: 21 + add * 1.35 },
+    note: { fontSize: 15 + add, lineHeight: 22 + add * 1.35 },
   };
 }
 

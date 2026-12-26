@@ -1,11 +1,12 @@
-import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import type { WordNote } from "@lymo/schemas/shared";
 import { memo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 
 import { useSettingStore } from "@/entities/setting/models/settingStore";
 import { readingStyle } from "@/entities/setting/utils/reading";
+import Glyph from "@/shared/components/Glyph";
 import { colors } from "@/shared/constants/colors";
+import { face } from "@/shared/constants/type";
 
 import Content from "./Content";
 import { styles } from "./styles";
@@ -30,25 +31,30 @@ const Sentence = memo(function Sentence({
   const original = showOriginal || !translation;
   const learning = readingMode === "learn" && original && showTranslation && !!translation;
   const showNote = readingMode !== "listen" && (!learning || revealed);
+  const focused = active || marked;
+  const serif = readingMode === "listen" && /^[\p{Script=Latin}\s\p{P}\p{N}]+$/u.test(sentence);
+  const type = serif ? { fontFamily: face.serif, fontSize: font.sentence.fontSize + 10,
+    lineHeight: font.sentence.lineHeight + 9, letterSpacing: -0.3, paddingRight: 4 } : undefined;
   return (
-    <View style={[styles.box, marked && styles.marked, active && styles.active]}>
+    <View style={styles.box}>
       <Pressable accessible={false} style={({ pressed }) => [styles.line, pressed && styles.pressed]} onPress={onOpen}>
+        {focused && <View style={styles.marker} />}
         <View style={styles.container}>
           {original && <Text accessibilityRole="button" accessibilityState={{ selected: active || marked }}
             accessibilityHint="줄 해설과 저장 메뉴 열기" onPress={onOpen}
-            style={[styles.sentence, font.sentence, active && styles.current, marked && !active && styles.match]}>
+            style={[styles.sentence, font.sentence, type, focused && styles.current]}>
             <Content sentence={sentence} wordNotes={readingMode === "listen" ? undefined : wordNotes} />
           </Text>}
           {translation && showTranslation && (!learning || revealed) && <Text
             accessibilityRole={original ? "text" : "button"} accessibilityState={{ selected: !original && (active || marked) }}
             onPress={onOpen} style={[styles.translation, font.translation, !original && [styles.sentence, font.sentence],
-              active && (original ? styles.lit : styles.current)]}>{translation}</Text>}
+              focused && (original ? styles.lit : styles.current)]}>{translation}</Text>}
         </View>
-        {saved && <MaterialIcons name="bookmark" accessibilityLabel="저장됨" color={colors.accent} size={17} />}
+        {saved && <View accessible accessibilityLabel="저장됨"><Glyph name="bookmark" solid color={colors.accent} size={17} /></View>}
       </Pressable>
       {learning && <Pressable accessibilityRole="button" accessibilityState={{ expanded: revealed }}
         style={styles.reveal} onPress={() => setRevealed(old => !old)}>
-        <MaterialIcons name={revealed ? "visibility-off" : "visibility"} size={17} color={colors.accent} />
+        <Glyph name={revealed ? "close" : "plus"} size={17} color={colors.accent} />
         <Text style={styles.revealText}>{revealed ? "번역 가리기" : "번역 확인"}</Text>
       </Pressable>}
       {showNote && wordNotes?.map((wordNote, index) => (

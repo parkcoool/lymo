@@ -25,7 +25,7 @@ export default function Switch({
   onValueChange,
   disabled = false,
   activeColor = colors.accent,
-  inactiveColor = "#6D707B",
+  inactiveColor = "#514F57",
 }: SwitchProps) {
   const switchAnimation = useSharedValue(value ? 1 : 0);
 
@@ -49,7 +49,7 @@ export default function Switch({
   });
 
   const thumbAnimatedStyle = useAnimatedStyle(() => {
-    const translateX = switchAnimation.value * 24;
+    const translateX = switchAnimation.value * 19;
 
     return {
       transform: [{ translateX }],

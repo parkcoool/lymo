@@ -1,6 +1,7 @@
 import { StyleSheet } from "react-native";
 
 import { colors } from "@/shared/constants/colors";
+import { face } from "@/shared/constants/type";
 
 export const styles = StyleSheet.create({
   wrapper: {
@@ -10,19 +11,21 @@ export const styles = StyleSheet.create({
   },
 
   button: {
-    height: 48,
-    paddingHorizontal: 24,
+    minHeight: 46,
+    paddingHorizontal: 17,
     flexDirection: "row",
     gap: 8,
     borderRadius: 32,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: colors.white,
-    opacity: 0.8,
+    backgroundColor: "#FFF8F1",
+    elevation: 6,
   },
 
   text: {
-    fontSize: 16,
+    fontFamily: face.bold,
+    letterSpacing: -0.35,
+    fontSize: 14,
     color: colors.black,
   },
 
