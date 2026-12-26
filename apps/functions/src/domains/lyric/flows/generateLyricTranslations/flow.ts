@@ -26,10 +26,14 @@ function translationEvidence(text: string) {
   const normalized = text.normalize("NFKC");
   if (/\p{Script=Han}/u.test(normalized)) return normalized;
   return normalized
-    .replace(/(?:シュビドゥバ|しゅびどぅば)ー*/gu, " ")
-    .replace(/[\p{Script=Katakana}\p{Script=Hiragana}ー]+/gu, run =>
-      /^(.)\1{2,}ー*$/u.test(run) ? " " : run
-    );
+    .replace(/(?:シ[ュャ][ビバ]ドゥ[バビ]|し[ゅゃ][びば]どぅ[ばび])ー*/gu, " ")
+    .replace(/[\p{Script=Katakana}\p{Script=Hiragana}ー]+/gu, run => {
+      // Only drop isolated refrains. In particular, hiragana なれ can
+      // mean "become" even when repeated as a separate word.
+      const vocal = /^(?:.|[ラリルレロナパらりるれろ]{2,3})$/u;
+      const unit = /^(.{1,3}?)\1{2,}ー*$/u.exec(run)?.[1];
+      return unit && vocal.test(unit) ? " " : run;
+    });
 }
 
 // Only reject an all-null response when the passage contains meaningful
