@@ -80,3 +80,28 @@ test("synced lyrics are ranked by title, artist and time, skipping unrelated and
   assert.deepEqual(best.lyrics.map(({ start, end }) => [start, end]), [[0, 6.5], [6.5, 90]]);
   assert.throws(() => chooseSyncedLyrics(Array(501).fill(lyrics), input), /Unexpected/);
 });
+
+test("language editions stay distinct even with a long common title", () => {
+  for (const title of ["Home", "This is the very long name of the demonstration song"]) {
+    const edition = { ...track, name: title + " - Japanese Version" };
+    assert.equal(chooseSpotifyTrack([edition], { ...query, title }), null);
+    assert.equal(chooseSpotifyTrack([edition], { ...query, title: title + " (English Version)" }), null);
+    assert.equal(chooseSpotifyTrack([edition], { ...query, title: title + " (Japanese Version)" }), edition);
+  }
+});
+
+test("equivalent recording labels with different punctuation can match", () => {
+  for (const [title, name] of [["Home Live", "Home (Live)"], ["Home (Sped Up)", "Home (Sped-Up)"]]) {
+    const recording = { ...track, name };
+    assert.equal(chooseSpotifyTrack([recording], { ...query, title }), recording);
+    assert.equal(chooseSpotifyTrack([recording], { ...query, title: "Home" }), null);
+  }
+});
+
+test("an exact artist takes priority over a hit for a guest, despite rounded duration", () => {
+  const solo = { ...lyrics, artistName: "Alice", duration: 90.3 };
+  const featured = { ...lyrics, artistName: "Bob feat. Alice", duration: 90 };
+  for (const pair of [[solo, featured], [featured, solo]]) {
+    assert.equal(chooseSyncedLyrics(pair, { ...input, artist: "Alice" }).artist, "Alice");
+  }
+});
