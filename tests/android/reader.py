@@ -37,10 +37,15 @@ def press_back():
     time.sleep(0.4)
 
 
+def visible_height(node):
+    # UIAutomator can return an attached, clipped cell with inverted bounds.
+    _, top, _, bottom = map(int, re.findall(r"-?\d+", node.get("bounds")))
+    return bottom - top
+
+
 def target_height():
     line = next(n for n in smoke.nodes() if n.get("text") == TARGET)
-    _, top, _, bottom = map(int, re.findall(r"\d+", line.get("bounds")))
-    return bottom - top
+    return visible_height(line)
 
 
 def navigation_top():
@@ -210,15 +215,19 @@ def long_track():
     smoke.shell("input", "swipe", str(width // 2), str(height // 3), str(width // 2), str(46 * height // 100), "850")
     time.sleep(0.6)
     screen = smoke.nodes()
-    if not any("한 줄 위의 해설이" in n.get("text", "") for n in screen):
+    if not any("한 줄 위의 해설이" in n.get("text", "") and visible_height(n) > 0 for n in screen):
         raise RuntimeError("Expected the long annotation at the top after dragging")
-    if not any(n.get("text") == first and n.get("selected") != "true" for n in screen):
+    if not any(n.get("text") == first and n.get("selected") != "true" and visible_height(n) > 0 for n in screen):
         raise RuntimeError("The finger drag did not drop the selected line")
-    for _ in range(2):
+    # The second cycle starts with the note clipped just above the viewport.
+    # Removing it used to leave an empty screen until the next gesture.
+    for _ in range(4):
         tap("읽기 설정")
         tap("문단 이해하기")
         press_back()
         smoke.wait_for(first)
+        if not any(n.get("text") == first and visible_height(n) > 0 for n in smoke.nodes()):
+            raise RuntimeError("The target line was measured outside the viewport")
     print("PASS  Manual scroll position stays readable across annotation changes without a search highlight", flush=True)
     tap("가사에서 찾기")
     tap("가사 검색")
