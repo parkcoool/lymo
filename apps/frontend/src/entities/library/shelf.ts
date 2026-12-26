@@ -62,6 +62,16 @@ export const clipKey = (clip: Clip) => JSON.stringify([
   visitKey(clip), clip.storyId, clip.line, clip.kind, clip.text, clip.meaning,
 ]);
 
+// An early bookmark has no translation yet. Keep its identity when
+// progress arrives but never merge two different published meanings.
+export function findBookmark(clips: readonly Clip[], candidate: Clip) {
+  const key = clipKey(candidate);
+  const saved = clips.find(clip => clipKey(clip) === key);
+  if (saved || candidate.kind !== "line" || candidate.storyId || !candidate.meaning) return saved;
+  const pendingKey = clipKey({ ...candidate, meaning: "" });
+  return clips.find(clip => !clip.storyId && clipKey(clip) === pendingKey);
+}
+
 export function readShelf(raw: string | null): Shelf {
   const empty: Shelf = { remember: true, visits: [], clips: [] };
   if (raw === null) return empty;

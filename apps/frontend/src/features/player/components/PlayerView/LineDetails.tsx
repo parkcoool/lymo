@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { localActivity } from "@/entities/activity/activityStore";
 import { useReadingSheet } from "@/entities/activity/ReadingActivity";
-import { clipKey, clipLimit, type AlbumCard, type Clip } from "@/entities/library/shelf";
+import { clipLimit, findBookmark, type AlbumCard, type Clip } from "@/entities/library/shelf";
 import { useShelf } from "@/entities/library/ShelfProvider";
 import type { LyricRow } from "@/entities/player/ui/Lyrics/Lyrics";
 import { useSettingStore } from "@/entities/setting/models/settingStore";
@@ -27,11 +27,11 @@ export default function LineDetails({ line, card, row, note, onClose, allowWord 
 
   const save = (kind: Clip["kind"], original: string, meaning: string) => {
     const item = { ...card, kind, text: original, meaning, line, savedAt: 0 };
-    const key = clipKey(item);
-    const saved = shelf.clips.some(clip => clipKey(clip) === key);
+    const saved = findBookmark(shelf.clips, item);
     const label = kind === "line" ? "가사" : "표현";
     const toggle = () => {
-      const changed = dispatch({ type: "toggle", clip: { ...item, savedAt: Date.now() } });
+      const changed = saved ? dispatch({ type: "removeClip", clip: saved }) :
+        dispatch({ type: "toggle", clip: { ...item, savedAt: Date.now() } });
       if (!changed) {
         setNotice(shelf.clips.length >= clipLimit ? "보관함이 가득 찼어요. 저장한 항목을 먼저 지워 주세요." :
           "이 항목은 저장할 수 없어요.");
@@ -43,8 +43,8 @@ export default function LineDetails({ line, card, row, note, onClose, allowWord 
     };
     return <Pressable disabled={!ready} onPress={toggle} accessibilityRole="button"
       accessibilityLabel={(kind === "word" ? original + " " : "") + label + (saved ? " 저장 취소" : " 저장")}
-      accessibilityState={{ selected: saved, disabled: !ready }} style={({ pressed }) => [styles.save, saved && styles.saved, pressed && styles.pressed]}>
-      <Glyph name="bookmark" solid={saved} size={18} color={colors.accent} />
+      accessibilityState={{ selected: !!saved, disabled: !ready }} style={({ pressed }) => [styles.save, saved && styles.saved, pressed && styles.pressed]}>
+      <Glyph name="bookmark" solid={!!saved} size={18} color={colors.accent} />
       <Text style={styles.saveLabel}>{saved ? "저장 취소" : label + " 저장"}</Text>
     </Pressable>;
   };

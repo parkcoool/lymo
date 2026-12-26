@@ -907,6 +907,7 @@ function trackingPlayer(t, opening = "waiting", indices) {
   let active = true;
   let covered = false;
   let windowFocused = true;
+  let autoFollow;
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const changed = (old, next) => !old || next.some((value, i) => !Object.is(value, old[i]));
   const react = {
@@ -940,7 +941,7 @@ function trackingPlayer(t, opening = "waiting", indices) {
   });
   function render() {
     cursor = 0;
-    view = useTracking(index, opening, covered, false, indices);
+    view = useTracking(index, opening, covered, false, indices, autoFollow);
   }
   function unmount() { hooks.forEach(h => h.cleanup?.()); }
   render();
@@ -952,6 +953,7 @@ function trackingPlayer(t, opening = "waiting", indices) {
     tick(ms) { now += ms; t.mock.timers.tick(ms); render(); },
     focus(focused) { active = focused; render(); },
     layout(next) { indices = next; render(); },
+    prefer(value) { autoFollow = value; render(); },
     settings(open) { covered = open; render(); },
     windowFocus(value) { windowFocused = value; render(); },
     update(value, active = index) { opening = value; index = active; render(); },
@@ -970,6 +972,32 @@ test("newly generated text stays in view for five seconds and follows the latest
   player.tick(1);
   assert.deepEqual(player.scrolls, [3]);
   assert.equal(player.view.showMoveToCurrent, false);
+});
+
+test("language changes clear the original story reference and use the current line if one is visible", () => {
+  const { languageParams, readingLine } = loadExports("features/player/utils/readingLine.ts");
+  for (const position of [undefined, 0, 121]) {
+    const next = { language: "ko", storyId: "old-story", line: "17", ...languageParams("en", position) };
+    assert.equal(next.language, "en");
+    assert.equal(next.storyId, "");
+    assert.equal(readingLine(next.line), position);
+  }
+});
+
+test("turning follow back on after a drag returns to the current lyric once settings close", t => {
+  const player = trackingPlayer(t, "none");
+  player.prefer(true);
+  player.tick(700);
+  player.prefer(false);
+  player.settings(true);
+  player.view.handleDrag();
+  player.update("none", 7);
+  player.prefer(true);
+  player.tick(15);
+  assert.deepEqual(player.scrolls, [0]);
+  player.settings(false);
+  assert.deepEqual(player.scrolls, [0, 7]);
+  player.unmount();
 });
 
 test("existing stories keep their 700ms follow behavior", t => {

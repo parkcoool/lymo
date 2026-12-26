@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import SettingBottomSheet from "@/entities/setting/ui/SettingBottomSheet";
+import { languageParams } from "@/features/player/utils/readingLine";
 import Glyph, { type IconName } from "@/shared/components/Glyph";
 import { colors } from "@/shared/constants/colors";
 import { face } from "@/shared/constants/type";
@@ -13,6 +14,7 @@ interface HeaderConfigProps {
   title: string;
   trackId?: string;
   language?: Language;
+  position?: number;
   sample: boolean;
   settingsOpen: boolean;
   onSettingsChange: (open: boolean) => void;
@@ -23,7 +25,7 @@ interface HeaderConfigProps {
 }
 
 export default function HeaderConfig({
-  backgroundColor, title, trackId, language, sample, settingsOpen, onSettingsChange, onDisplay, onFind, onToggle, paused,
+  backgroundColor, title, trackId, language, position, sample, settingsOpen, onSettingsChange, onDisplay, onFind, onToggle, paused,
 }: HeaderConfigProps) {
 
   function button(name: IconName, label: string, onPress: () => void) {
@@ -50,7 +52,7 @@ export default function HeaderConfig({
       </SafeAreaView>
       {!sample && settingsOpen && <SettingBottomSheet trackId={trackId} language={language}
         onSelectLanguage={next => {
-          if (next !== language) router.setParams({ language: next, storyId: "" });
+          if (next !== language) router.setParams(languageParams(next, position));
         }}
         onDismiss={() => onSettingsChange(false)} />}
     </>

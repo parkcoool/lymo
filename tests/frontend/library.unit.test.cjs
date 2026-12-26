@@ -225,6 +225,20 @@ test("favorites and restored visits open the exact translation, even with duplic
   assert.equal(updateShelf(restored, open(3, { storyId: "../wrong-path" })).visits[0].storyId, undefined);
 });
 
+test("a line saved before translation can still be removed after a partial update", () => {
+  const shelf = updateShelf(readShelf(null), { type: "toggle", clip: { ...clip, meaning: "" } });
+  const saved = model.findBookmark(shelf.clips, clip);
+  assert.equal(saved, shelf.clips[0]);
+  assert.equal(updateShelf(shelf, { type: "removeClip", clip: saved }).clips.length, 0);
+  for (const change of [{ text: "Revised" }, { language: "en" }, { trackId: "other" },
+    { line: 1 }, { kind: "word" }, { storyId: "another" }]) {
+    assert.equal(model.findBookmark(shelf.clips, { ...clip, ...change }), undefined);
+  }
+  const old = { ...clip, meaning: "Older version" };
+  assert.equal(model.findBookmark([old], clip), undefined);
+  assert.equal(model.findBookmark([...shelf.clips, clip], clip), clip);
+});
+
 test("lines saved before generation keep their original text and acquire a matching translation", () => {
   const old = updateShelf(readShelf(null), { type: "toggle", clip: { ...clip, meaning: "" } });
   const finish = { type: "resolve", card: { ...data, storyId: "saved-1" },

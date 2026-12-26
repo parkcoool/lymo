@@ -114,7 +114,7 @@ export default function PlayerView({
     ? !generation ? "lookup" : overviewReady ? "readable" : "waiting"
     : "none";
   const tracking = useTracking(activeIndex, opening, menu !== undefined ||
-    (device && paused) || (sample && !example.running), sample, indices);
+    (device && paused) || (sample && !example.running), sample, indices, device ? setting.autoFollow : undefined);
   useIncreaseViews(isCompleted && !sample ? story?.id : undefined);
   const readable = useMemo(() => !!story && hasReadableInterpretation(setting, story.data.overview, sections),
     [setting, story, sections]);
@@ -197,7 +197,7 @@ export default function PlayerView({
   return (
     <View style={styles.wrapper}>
       <HeaderConfig backgroundColor={compact ? colors.background : background} title={header} trackId={timed && !track?.id.startsWith("choice-") ? track?.id : undefined}
-        language={target} sample={sample} settingsOpen={menu === "settings"} onSettingsChange={open => setMenu(open ? "settings" : undefined)}
+        language={target} position={position} sample={sample} settingsOpen={menu === "settings"} onSettingsChange={open => setMenu(open ? "settings" : undefined)}
         onDisplay={() => setMenu("reading")} onFind={rows.length ? () => setMenu("find") : undefined}
         onToggle={device && track ? toggleFollow : undefined} paused={paused} />
       <View style={[styles.viewport, { paddingLeft: left, paddingRight: right }]}>

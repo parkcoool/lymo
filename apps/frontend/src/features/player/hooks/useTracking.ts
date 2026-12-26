@@ -12,7 +12,7 @@ const WAIT_FOR_OPENING_MS = 10_000;
 const READ_OPENING_MS = 5_000;
 
 export default function useTracking(activeIndex: number, opening: Opening = "none", covered = false,
-  walkthrough = false, lineIndices?: readonly number[]) {
+  walkthrough = false, lineIndices?: readonly number[], autoFollow?: boolean) {
   const focused = useWindowFocus();
   const active = usePlayerQueriesEnabled() && focused && !covered;
   const listRef = useRef<FlashListRef<ReaderItem>>(null);
@@ -150,11 +150,17 @@ export default function useTracking(activeIndex: number, opening: Opening = "non
   const handleExpand = () => {
     if (hold === "opening") setHold("details");
   };
-  const handleMoveToCurrent = () => {
+  const handleMoveToCurrent = useCallback(() => {
     setDrag(null);
     setHold(null);
     setTracking(true);
-  };
+  }, []);
+  const previousFollow = useRef(autoFollow);
+  useEffect(() => {
+    // Only a deliberate off -> on transition overrides manual browsing.
+    if (previousFollow.current === false && autoFollow) handleMoveToCurrent();
+    previousFollow.current = autoFollow;
+  }, [autoFollow, handleMoveToCurrent]);
   const handleDrag = () => {
     userScrolled.current = true;
     // A fresh object also restarts the 700ms delay after an early cancellation.
