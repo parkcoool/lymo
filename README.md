@@ -6,7 +6,7 @@
 
 음악 앱에서 재생을 시작하고 Lymo에서 **기기와 연동하기**를 누릅니다. 곡을 듣는 동안 해당 줄의 번역과 단어 풀이를 볼 수 있습니다. 지금 재생 중인 곡이 없어도 인기 곡과 새로 등록된 곡의 해석을 읽을 수 있습니다.
 
-[Google Play에서 열기](https://play.google.com/store/apps/details?id=com.parkcool.lymoapp) · [34초 시연](docs/assets/tour.mp4) · [프로젝트 이야기](docs/portfolio.md) · [구조와 설계](docs/architecture.md) · [직접 실행하기](docs/development.md) · [검증 기록](docs/verification.md)
+[Google Play에서 열기](https://play.google.com/store/apps/details?id=com.parkcool.lymoapp) · [34초 시연](docs/assets/presentation.mp4) · [프로젝트 이야기](docs/portfolio.md) · [구조와 설계](docs/architecture.md) · [직접 실행하기](docs/development.md) · [검증 기록](docs/verification.md)
 
 <p>
 <img src="docs/assets/home.png" width="30%" alt="홈의 현재 곡과 인기 곡 목록">

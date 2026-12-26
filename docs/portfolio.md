@@ -10,7 +10,7 @@ Lymo는 이 질문에서 출발한 Android 앱입니다. 사용자가 음악 앱
 
 ## 한 곡을 따라가 보기
 
-[34초 무음 시연 보기](assets/tour.mp4) · [브라우저용 파일 만들기](development.md)
+[발표용 34초 시연](assets/presentation.mp4) · [세로 화면 녹화](assets/tour.mp4) · [브라우저용 파일 만들기](development.md)
 
 | 시간 | 개발 앱에서 일어나는 일 |
 | --- | --- |

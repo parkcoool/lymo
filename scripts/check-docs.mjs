@@ -17,6 +17,7 @@ const files = [
 
 let links = 0;
 const images = new Set();
+const videos = new Set();
 for (const file of files) {
   const source = read(file).replace(/^\x60\x60\x60[^]*?^\x60\x60\x60/gm, "");
   const refs = [
@@ -32,11 +33,19 @@ for (const file of files) {
     assert.ok(local !== ".." && !local.startsWith(".." + sep) && existsSync(target), label);
     if (local.endsWith("portfolio.html") && fragment) assert.ok(ids.includes(fragment), label);
     if (local.endsWith(".png")) images.add(local);
+    if (local.endsWith(".mp4")) videos.add(local);
     links++;
   }
   for (const [tag] of source.matchAll(/<img\b[^>]*>/g)) {
     assert.match(tag, /\balt="[^"]*"/, file + " has an image without alt text");
   }
+}
+
+for (const file of list("docs/assets", ".mp4")) {
+  assert.ok(videos.has(file.replaceAll("/", sep)), "Unused demo " + file);
+  const data = readFileSync(resolve(root, file));
+  assert.equal(data.toString("ascii", 4, 8), "ftyp", file);
+  assert.ok(data.includes("moov") && data.includes("mdat"), "Missing movie data " + file);
 }
 
 for (const file of list("docs/assets", ".png")) {
@@ -66,8 +75,9 @@ for (const record of [evidence.baseline, evidence.candidate]) {
   }
 }
 
-const version = JSON.parse(read("apps/frontend/package.json")).version;
-assert.ok(html.includes(version + "("), "Check release version in the portfolio");
-assert.ok(read("docs/verification.md").includes(version + "("), "Check release evidence");
+// The portfolio follows the verified release, even while a new version is in development.
+const release = html.match(/id="release-proof">[^<]*?(\d+\.\d+\.\d+\(\d+\))/)?.[1];
+assert.ok(release && read("docs/verification.md").includes(release), "Check release evidence");
 execFileSync(process.execPath, ["--check", "docs/portfolio.js"], { cwd: root });
-console.log("Checked", files.length, "documents,", links, "local links,", images.size, "images and benchmark data.");
+console.log("Checked", files.length, "documents,", links, "local links,", images.size, "images,", videos.size,
+  "videos and benchmark data for", release);
