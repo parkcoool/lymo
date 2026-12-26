@@ -252,6 +252,7 @@ export async function ensureDefaultStory({
       if (job?.owner !== request.worker || job.leaseUntil <= Date.now()) {
         throw new Error("Story generation lease expired");
       }
+      const previewVersion = job.reviewVersion ?? documentKey("legacy", job.inputKey);
       const currentStory = (await tx.get(storyRef)).data();
       let result = finishedStory(storyRef.id, request.attempt);
       if (sectionNotesAttempt) {
@@ -261,6 +262,7 @@ export async function ensureDefaultStory({
           if (data.generation?.sectionNotes) generation.sectionNotes = data.generation.sectionNotes;
           else delete generation.sectionNotes;
           tx.update(storyRef, {
+            previewVersion,
             sectionNotes: data.sectionNotes,
             sectionNotesStatus: data.sectionNotesStatus,
             sectionNotesErrorCode: data.sectionNotesErrorCode ?? FieldValue.delete(),
@@ -274,6 +276,7 @@ export async function ensureDefaultStory({
       } else if (currentStory) {
         tx.update(storyRef, {
           ...data,
+          previewVersion,
           lyricsProvider,
           sectionNotesErrorCode: data.sectionNotesErrorCode ?? FieldValue.delete(),
           sectionNotesAttempt: request.attempt,
@@ -282,7 +285,7 @@ export async function ensureDefaultStory({
       } else {
         const currentTrack = (await tx.get(trackRef)).data();
         if (!currentTrack) throw new KnownError(ERROR_CODES.TRACK_NOT_FOUND);
-        tx.create(storyRef, { ...base, ...data, sectionNotesAttempt: request.attempt });
+        tx.create(storyRef, { ...base, ...data, previewVersion, sectionNotesAttempt: request.attempt });
         const storyCount = (currentTrack.storyCount ?? 0) + 1;
         tx.update(trackRef, { storyCount });
         tx.set(db.collection("trackSummaries").doc(trackId), trackSummary({ ...currentTrack, storyCount }));

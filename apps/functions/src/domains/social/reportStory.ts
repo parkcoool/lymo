@@ -3,7 +3,10 @@ import { ReportStoryInputSchema, type ReportStoryOutput } from "@lymo/schemas/fu
 import admin from "firebase-admin";
 import { HttpsError, onCall } from "firebase-functions/https";
 
+import type { StoryCheckpoint } from "@/domains/story/flows/generateStory/flow";
 import { authenticatedInput, documentKey, enforceAppCheck, takeQuota } from "@/shared/http/callable";
+
+import { draftOutput, reportedOutput } from "./reportedOutput";
 
 const HOUR = 3_600_000;
 const RETAIN_MS = 30 * 24 * HOUR;
@@ -23,7 +26,7 @@ async function visiblePreview(uid: string, requestId: string | undefined, trackI
 }
 
 // One issue per output, position and reason. Never store reporter identity,
-// free text or lyrics in the queue. Retries do not extend retention.
+// free-form user input or the original lyric file. Retries do not extend retention.
 export const reportStory = onCall({ enforceAppCheck }, async (request): Promise<ReportStoryOutput> => {
   const { uid, input } = authenticatedInput(request, ReportStoryInputSchema);
   await takeQuota("reportStory", uid, 20, HOUR, 500);
@@ -52,7 +55,23 @@ export const reportStory = onCall({ enforceAppCheck }, async (request): Promise<
     }
     const now = Date.now();
     if (previous.exists && previous.data()?.expiresAt?.toMillis() > now) return;
-    tx.set(ref, { storyId, trackId, language, reason, stage, version, ...(opening && { opening }),
+    let output = stage === "saved" && story ? reportedOutput(story, line) : undefined;
+    if (stage === "preview") {
+      // The generation transaction atomically moves a draft from the job to
+      // the saved story. Resolve either form inside this same consistent read.
+      if (story?.previewVersion === version) {
+        output = reportedOutput(story, line);
+      } else {
+        const job = (await tx.get(db.collection("storyGenerationJobs")
+          .doc(documentKey(trackId, language, "bot")))).data();
+        if (!job?.checkpoint || (job.reviewVersion ?? documentKey("legacy", job.inputKey)) !== version) {
+          throw unavailable();
+        }
+        output = reportedOutput(draftOutput(job.checkpoint as StoryCheckpoint), line);
+      }
+      if (!output) throw unavailable();
+    }
+    tx.set(ref, { storyId, trackId, language, reason, stage, version, ...(opening && { opening }), ...(output && { output }),
       ...(line !== undefined && { line }), createdAt: new Date(now), expiresAt: new Date(now + RETAIN_MS) });
   });
   return { accepted: true };

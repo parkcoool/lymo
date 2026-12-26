@@ -150,7 +150,7 @@ test("Firebase rules and callables preserve owner boundaries and server-owned st
   });
 
   // The CLI gives background endpoints a generation suffix during emulator discovery.
-  await db.doc("maintenance/trackSummariesV3").set({ complete: true, cursor: "zzz" });
+  await db.doc("maintenance/trackSummariesV4").set({ complete: true, cursor: "zzz" });
   const backfill = await fetch(functionsURL("backfillTrackSummaries-0"), {
     method: "POST",
     headers: { "X-CloudScheduler-JobName": "demo-track-summary-backfill" },
@@ -422,7 +422,12 @@ test("AI flags are private, bounded, idempotent and available during generation"
   const claim = db.doc("storyOpeningClaims/" + previewId);
   const job = db.doc("storyGenerationJobs/" + previewId);
   await claim.set({ createdAt: new Date() });
-  await job.set({ expiresAt: new Date(Date.now() + 86400000) });
+  await job.set({ expiresAt: new Date(Date.now() + 86400000), reviewVersion: "shared", checkpoint: {
+    overview: { value: "검토할 개요", groundedFacts: [] },
+    lyricTranslations: ["해당 번역", "다른 줄"],
+    sectionBreaks: [0], sectionNotes: { value: ["첫 문단", "다른 문단"], groundedFacts: [] },
+    wordNotes: [{ lyricIndex: 0, word: "private text", note: "첫 풀이" }],
+  } });
   assert.equal((await call(preview)).error.status, "NOT_FOUND");
   const owned = getDatabase(app).ref("storyRequestsV2/" + requestId);
   await owned.set({ ownerUid: user.localId, updatedAt: savedAt, status: "FINISHED", storyId: previewId,
@@ -443,19 +448,30 @@ test("AI flags are private, bounded, idempotent and available during generation"
   await secondary.set({ ...(await owned.get()).val(), ownerUid: other.localId });
   assert.deepEqual((await call({ ...partial, requestId: otherId }, other)).result, { accepted: true });
   await secondary.remove();
+  // A report started before completion can finish after the shared job disappears.
+  await job.delete();
+  assert.equal((await call({ ...partial, reason: "source" })).error.status, "NOT_FOUND");
+  await db.doc("stories/" + previewId).update({ previewVersion: "shared", overview: "검토할 개요" });
+  assert.deepEqual((await call({ ...partial, reason: "source" })).result, { accepted: true });
+  await db.doc("stories/" + previewId).update({ previewVersion: "replacement", overview: "교체된 개요" });
+  assert.equal((await call({ ...partial, reason: "context" })).error.status, "NOT_FOUND");
   await owned.child("review/previewVersion").set("replacement");
   assert.equal((await call(partial)).error.status, "NOT_FOUND");
   const records = (await flags.where("storyId", "==", previewId).get()).docs.map(d => d.data());
   assert.equal(records.filter(r => r.opening === "먼저 도착한 해석").length, 1);
   assert.equal(records.some(r => "ownerUid" in r || "userId" in r), false);
+  const flaggedLine = records.find(r => r.stage === "preview" && r.line === 0).output;
+  assert.deepEqual(flaggedLine, { translations: [{ index: 0, translation: "해당 번역" }],
+    sections: [{ index: 0, note: "첫 문단" }], explanations: [{ index: 0, note: "첫 풀이" }] });
+  assert.equal(records.find(r => r.reason === "source").output.overview, "검토할 개요");
+  assert.doesNotMatch(JSON.stringify(records), /private text|교체된 개요/);
   await db.doc("stories/" + previewId).delete();
   await owned.remove();
   await claim.delete();
-  await job.delete();
   await doc.ref.update({ expiresAt: new Date(0) });
   await cleanExpiredServerData.run({});
   assert.equal((await doc.ref.get()).exists, false);
-  assert.equal((await flags.where("storyId", "==", previewId).get()).size, 4);
+  assert.equal((await flags.where("storyId", "==", previewId).get()).size, 5);
   assert.equal((await story.get()).data().userId, "bot");
   await Promise.all([story.delete(), track.delete()]);
 });

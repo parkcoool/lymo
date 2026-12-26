@@ -147,7 +147,10 @@ export type GeneratedStoryFields = z.infer<typeof GeneratedStoryFieldsSchema>;
 // `stories/{storyId}` 문서 스키마
 export const StorySchema = BaseStoryFieldsSchema.merge(TrackInfoFieldsSchema).merge(
   GeneratedStoryFieldsSchema.partial()
-);
+).extend({
+  // Connect a completed generation to a report opened while it was streaming.
+  previewVersion: z.string().optional(),
+});
 export type Story = z.infer<typeof StorySchema>;
 
 // `stories/{storyId}/favorites/{userId}` 문서 스키마

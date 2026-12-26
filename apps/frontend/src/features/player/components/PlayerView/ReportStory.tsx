@@ -85,9 +85,8 @@ export default function ReportStory({ target, onClose, onBack }: {
           })}
         </View>
         <Text style={styles.caption} textBreakStrategy="balanced">
-          {input.stage === "opening" ? "신고한 AI 요약과 곡·해석 정보, 사유를 30일간 보관해요." :
-            "신고한 곡과 해석의 식별 정보, 위치와 사유를 30일간 보관해요."}
-          {" "}신고 기록에 가사 원문과 사용자 ID는 남기지 않아요.
+          {input.line === undefined ? "신고한 AI 해석" : "신고한 줄의 AI 해석"}과 곡 정보, 위치, 사유를 30일간 보관해요.
+          {" "}가사 원문과 사용자 ID는 첨부하지 않아요.
         </Text>
         {!!error && <Text accessibilityLiveRegion="assertive" style={styles.error}>{error}</Text>}
       </>}
