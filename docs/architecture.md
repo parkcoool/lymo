@@ -32,7 +32,11 @@ flowchart LR
 | 사용자가 호출하는 작업 | 로그인과 App Check 확인, 입력 검사, 호출 제한 | [공통 처리](../apps/functions/src/shared/http/callable.ts) · [함수 목록](../apps/functions/src/index.ts) |
 | 진행 상태와 결과 | 요청자별 진행 상황은 Realtime Database, 공유할 해석과 집계는 Firestore | [해석 작업자](../apps/functions/src/domains/story/triggers/onStoryRequestCreate/) |
 
-## 두 가지 진입 경로
+## 곡을 여는 경로
+
+**먼저 둘러볼 때**는 기기 음악 연동을 건너뛸 수 있습니다. [달빛 산책 예시](../apps/frontend/src/features/player/sample.ts)는 앱에 들어 있는 무음 콘텐츠입니다. [보관함](../apps/frontend/src/entities/library/ShelfProvider.tsx)은 익명 계정별로 기기에 저장됩니다. 최근에 읽은 곡은 60개까지, 가사와 표현은 합쳐서 240개까지 남깁니다. [감상 통계](../apps/frontend/src/entities/activity/activityStore.ts)는 사용자가 켜면 최근 7일을 기기에 기록합니다. 곡명과 원문은 통계에서 제외합니다.
+
+**직접 곡을 고르면** [검색과 선택](../apps/functions/src/domains/track/catalog.ts)이 제목, 가수와 다른 버전을 구분합니다. ‘Lymo에 등록된 곡만’을 켜면 기존 목록만 조회합니다. 시간 정보가 없는 곡은 원하는 줄을 직접 고릅니다. [재생 화면](../apps/frontend/src/features/player/components/PlayerView/PlayerView.tsx)은 감상, 해석, 학습 모드에서 같은 줄 번호를 사용합니다. 표지를 누르면 긴 제목과 곡 이야기를 별도 창으로 열 수 있습니다.
 
 **홈에서 곡을 누르면** [FromManual](../apps/frontend/src/features/player/components/PlayerPage/FromManual.tsx)이 곡 ID로 본문을 읽습니다. 해석은 곡 ID와 선택 언어로 찾습니다. 홈에서는 가사를 제외한 `trackSummaries`를 먼저 읽습니다. 요약을 읽지 못한 항목은 건너뜁니다. 새로고침에 실패해도 직전에 가져온 목록이 있으면 유지합니다.
 
@@ -117,6 +121,7 @@ sequenceDiagram
 | 원본 `reactions`, 최근 조회, 호출 제한, 생성 작업과 완료 기록 | 클라이언트 접근 차단 | 서버 내부 처리 |
 | `recordingKeys` | 클라이언트 접근 차단 | 곡을 새로 등록할 때 서버가 같은 녹음의 ID를 확인하고 길이별로 기록 |
 | `storyOpeningClaims` | 앱에서 읽거나 쓰지 못함 | 곡과 언어별 첫 문장 호출을 중복 과금하지 않도록 생성 시각만 계속 보관 |
+| `storyReports` | 앱의 직접 읽기와 쓰기 차단 | [신고 접수](../apps/functions/src/domains/social/reportStory.ts)와 만료 정리 |
 | `notificationJobs` | 앱에서 읽거나 쓰지 못함 | `retrieveTrackNotiV2`와 `cleanExpiredServerData` |
 | `storyRequestsV2/{requestId}` | 소유자 본인만 구독 | 요청 함수와 작업자 |
 | `stage0_waitlist`, `stage0_events` | 읽기 차단 | 별도 랜딩 페이지가 형식에 맞는 새 항목만 작성 |
@@ -139,5 +144,7 @@ Android의 백그라운드 작업이 다시 시작되면 첫 요청이 처리되
 ## 중복 쓰기와 보관 기간
 
 [반응과 집계 처리](../apps/functions/src/domains/social/callables.ts)는 관련 문서를 하나의 트랜잭션에서 읽고 씁니다. 좋아요는 원하는 상태가 이미 저장됐으면 개수를 바꾸지 않습니다. 같은 사용자의 같은 해석 조회는 30분 안에 한 번만 셉니다. 이모지 요청에는 작업 ID를 붙입니다. 동일한 요청을 재전송해도 구간 집계가 다시 증가하지 않습니다.
+
+[좋아요 목록](../apps/functions/src/domains/social/listFavorites.ts)은 서버가 현재 계정의 문서만 최근 순으로 24개씩 반환합니다. [AI 해석 신고](../apps/functions/src/domains/social/reportStory.ts)는 첫 문장, 생성 중 결과와 저장된 해석을 구분합니다. 같은 해석과 버전, 위치, 사유의 신고는 한 건으로 합칩니다. 처음 접수한 시각에서 30일이 지나면 정리 대상입니다.
 
 [정리 함수](../apps/functions/src/domains/maintenance/scheduled.ts)는 5분마다 만료 항목을 나눠 처리합니다. 완료된 요청은 마지막 갱신으로부터 24시간 뒤 정리 대상입니다. 생성 중간 저장도 24시간 만료 기준을 둡니다. 실제 삭제 시점은 처리량에 따라 더 늦을 수 있습니다. 곡과 공유 해석까지 24시간 뒤 삭제하는 구조는 아닙니다.

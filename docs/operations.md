@@ -75,6 +75,22 @@ npm exec -- firebase database:get /.settings/rules --project "${FIREBASE_PROJECT
 
 배포 뒤 JSON을 파싱해 [규칙 파일](../database.rules.json)과 비교합니다. Firestore에는 `firestore:rules`와 `firestore:indexes`가 각각 있습니다. 전부 한 번에 배포하거나 삭제를 강제하면 운영에만 남은 리소스가 영향을 받을 수 있습니다.
 
+### 검색, 보관함과 신고
+
+함수에서 사용하는 고정 1시간 단위 한도입니다. 사용자별 한도는 익명 로그인 ID를 기준으로 계산합니다.
+
+| 기능 | 사용자 한 명 | 서비스 전체 |
+| --- | ---: | ---: |
+| `searchCatalog` | 90회 | 2,000회 |
+| `openCatalogTrack` | 40회 | 1,200회 |
+| `listFavorites` | 120회 | 별도 설정 없음 |
+| `reportStory` | 20회 | 500회 |
+
+- 검색 누락은 제목과 가수, 버전, 길이, 외부 검색 응답을 나누어 확인합니다. 기존 곡은 V6 요약의 검색어도 확인합니다.
+- 좋아요 목록은 한 페이지에 최대 24개입니다. 다른 사람의 문서를 읽을 수 없도록 서버에서 경로와 소유자를 함께 검증합니다.
+- 신고는 권한이 있는 운영자가 Firestore의 `storyReports`에서 확인합니다. [저장 처리](../apps/functions/src/domains/social/reportStory.ts)가 최초 요약, 생성 중 또는 저장된 결과의 버전을 확인합니다. 같은 항목을 여러 번 신고해도 개별 신고자 수를 알 수 없습니다. 신고를 받는 것만으로 공개한 해석을 바꾸지 않습니다.
+- 신고는 처음 접수한 시각부터 30일 후 정리 대상이 됩니다. 만료된 항목이 계속 남으면 5분 주기인 `cleanExpiredServerData`의 실행 상태와 읽기 오류를 확인합니다. 원문과 신고 결과는 외부 로그에 옮기지 않습니다.
+
 ## 3. Android 출시
 
 [앱 설정](../apps/frontend/app.config.ts)과 [EAS 설정](../apps/frontend/eas.json)을 확인합니다. 버전 이름은 [앱 패키지](../apps/frontend/package.json)에 있습니다. 버전 코드는 EAS에서 자동 증가합니다. 운영용 `GOOGLE_SERVICES_JSON`은 EAS의 production 환경에 등록한 파일을 씁니다. 개발용 터미널 설정을 넘기지 않습니다.
@@ -98,6 +114,16 @@ test -s "$GOOGLE_SERVICES_JSON" && eas build --platform android --profile produc
 ```
 
 운영용 파일, 서명 정보와 원본 로그는 공유하지 않습니다. 임시 파일은 검증 후 지웁니다. 실패하거나 제출하지 않은 빌드 번호가 생겨도 이미 사용된 번호를 재사용하지 않습니다.
+
+**코드 최적화도 확인합니다.** [Expo 설정](../apps/frontend/plugins/withReleaseOptimization.js)에서 릴리스에 R8과 리소스 축소를 켭니다. [Expo 애너테이션 규칙](../apps/frontend/config/expo-records.pro)은 유지합니다. 이 규칙이 누락된 시험 빌드는 시작할 때 `ExpoSplashScreen.setOptions`에서 종료됐습니다. 저장소 루트에서 다음 검사를 실행합니다.
+
+```sh
+node scripts/check-release-optimization.mjs "$HOME/lymo-release.aab"
+```
+
+[Android의 DEX 기준](https://developer.android.com/topic/performance/vitals/code-optimization)에 맞춰 축소, 최적화, 난독화가 각각 25% 이상인지 봅니다. 이 앱의 압축 전 DEX는 10MB를 넘습니다. 검사기는 번들의 `r8.json`과 매핑을 읽습니다. 검사 후 실제 최적화 빌드에서 앱 시작, 익명 로그인, 이미지, 검색, 음악 알림과 가사 연동을 확인합니다.
+
+**기기에 설치할 때는 Google Play에서 업데이트합니다.** Play에서 서명한 범용 APK도 직접 설치하면 설치 출처 확인 때문에 앱이 열리지 않을 수 있습니다. 번들 비교용 파일은 운영에 쓰는 휴대폰에 설치하지 않습니다. 이전 버전에서 업데이트한 뒤 기존 알림 접근과 저장한 항목을 확인합니다.
 
 **제출 경로는 한 번에 하나만 사용합니다.** 현재 Google Play 제출 계정의 권한이 확인되지 않았다면 Play Console에서 직접 업로드합니다. 제출 권한이 있는 EAS 계정에서는 아래 명령을 쓸 수 있습니다. 이 프로필은 프로덕션 전체 출시를 요청합니다.
 
