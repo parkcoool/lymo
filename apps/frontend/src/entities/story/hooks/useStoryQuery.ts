@@ -2,6 +2,7 @@ import { ERROR_CODES } from "@lymo/schemas/error";
 import { Language } from "@lymo/schemas/shared";
 import { useQuery } from "@tanstack/react-query";
 
+import { retryTransient } from "@/core/callableRecovery";
 import KnownError from "@/shared/errors/KnownError";
 import usePlayerQueriesEnabled from "@/shared/hooks/usePlayerQueriesEnabled";
 import { runWhenForeground } from "@/shared/utils/appForeground";
@@ -40,6 +41,7 @@ export default function useStoryQuery({
         return story;
       }),
     enabled: enabled && isPlayerActive,
+    retry: retryTransient,
     staleTime: (query) =>
       query.state.data && query.state.data.data.sectionNotesStatus !== "FAILED" ? Infinity : 0,
   });

@@ -39,6 +39,23 @@ test("Android notification links keep the chosen track and never initiate device
   }
 });
 
+test("player errors prefer a useful next action and never display provider text", () => {
+  class KnownError extends Error { constructor(code) { super("private"); this.code = code; } }
+  const { playerProblem, playerError } = loadExports("features/player/utils/playerError.ts", {
+    require: name => { assert.equal(name, "@/shared/errors/KnownError"); return { default: KnownError }; },
+  });
+  const missing = playerProblem(new KnownError("TRACK_NOT_FOUND"));
+  assert.equal(missing.searchFirst, true);
+  assert.match(missing.detail, /제목/);
+  assert.match(playerError(new KnownError("EXTERNAL_LYRICS_NOT_FOUND")), /시간 정보가 없는/);
+  const network = playerProblem({ code: "firestore/unavailable", message: "private" });
+  assert.equal(!!network.searchFirst, false);
+  assert.match(network.detail, /인터넷/);
+  for (const message of ["private", "저장된 설정을 private", "해석 요청 상태를 private"]) {
+    assert.doesNotMatch(playerError(new Error(message)), /private/);
+  }
+});
+
 const groupLyrics = loadUtility("entities/player/utils/groupLyricsIntoSections.ts");
 const lyrics = [
   { text: "first line", start: 0, end: 2 },

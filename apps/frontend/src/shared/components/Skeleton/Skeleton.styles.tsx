@@ -2,9 +2,8 @@ import { StyleSheet } from "react-native";
 
 export const styles = StyleSheet.create({
   container: {
-    backgroundColor: "#e0e0e0",
+    backgroundColor: "#FFFFFF50",
     overflow: "hidden",
-    opacity: 0.5,
   },
 
   shimmerWrapper: {

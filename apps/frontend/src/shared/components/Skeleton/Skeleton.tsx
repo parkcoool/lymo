@@ -8,6 +8,10 @@ import {
   Animated,
   Easing,
 } from "react-native";
+import { useReducedMotion } from "react-native-reanimated";
+
+import usePlayerQueriesEnabled from "@/shared/hooks/usePlayerQueriesEnabled";
+import useWindowFocus from "@/shared/hooks/useWindowFocus";
 
 import { styles } from "./Skeleton.styles";
 
@@ -26,11 +30,19 @@ export default function Skeleton({
   opacity = 0.7,
   style,
 }: SkeletonProps) {
+  const reducedMotion = useReducedMotion();
+  const enabled = usePlayerQueriesEnabled();
+  const focused = useWindowFocus();
+  const animate = enabled && focused && !reducedMotion;
   const [containerWidth, setContainerWidth] = useState(0);
   const shimmerTranslate = useRef(new Animated.Value(-1)).current;
   const animatedOpacity = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
+    if (!animate) {
+      animatedOpacity.setValue(opacity);
+      return;
+    }
     shimmerTranslate.setValue(-1);
     const shimmerLoop = Animated.loop(
       Animated.timing(shimmerTranslate, {
@@ -42,7 +54,7 @@ export default function Skeleton({
     );
     shimmerLoop.start();
 
-    // 0.3초 딜레이 후 0.3초 동안 페이드인 (최대 불투명도 0.8 * opacity)
+    // Cached tracks can resolve before any placeholder needs to appear.
     const fadeIn = Animated.sequence([
       Animated.delay(300),
       Animated.timing(animatedOpacity, {
@@ -54,9 +66,11 @@ export default function Skeleton({
     ]);
     fadeIn.start();
 
-    // opacity 및 shimmerTranslate는 안정적임
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    return () => {
+      fadeIn.stop();
+      shimmerLoop.stop();
+    };
+  }, [animate, animatedOpacity, opacity, shimmerTranslate]);
 
   const translateX = shimmerTranslate.interpolate({
     inputRange: [-1, 1],
@@ -78,14 +92,14 @@ export default function Skeleton({
       ]}
       onLayout={handleLayout}
     >
-      <Animated.View style={[styles.shimmerWrapper, { transform: [{ translateX }] }]}>
+      {animate && <Animated.View style={[styles.shimmerWrapper, { transform: [{ translateX }] }]}>
         <LinearGradient
-          colors={["#ffffff00", "#ffffffcc", "#ffffff00"]}
+          colors={["#ffffff00", "#ffffff2a", "#ffffff00"]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 0 }}
           style={styles.shimmer}
         />
-      </Animated.View>
+      </Animated.View>}
     </Animated.View>
   );
 }

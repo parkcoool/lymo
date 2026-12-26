@@ -1,7 +1,7 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import Glyph from "@/shared/components/Glyph";
@@ -31,6 +31,8 @@ export default function SampleControls({ sample, move, onResume }: {
   onResume: () => void;
 }) {
   const { bottom } = useSafeAreaInsets();
+  const { width, fontScale } = useWindowDimensions();
+  const compact = width < 218 + fontScale * 94;
   const { line, total, running, setRunning } = sample;
   const ended = !running && line === total - 1;
   return (
@@ -57,9 +59,9 @@ export default function SampleControls({ sample, move, onResume }: {
           <MaterialIcons name="skip-next" size={25} color={line >= total - 1 ? colors.divider : colors.white} />
         </Pressable>
         <Text style={styles.count}>{line + 1} / {total}</Text>
-        <Pressable style={styles.cta} accessibilityRole="button" onPress={() => router.dismissTo("/search")}>
-          <Text style={styles.ctaLabel}>곡 찾기</Text>
-          <Glyph name="arrow" size={17} color={colors.accent} />
+        <Pressable style={styles.cta} accessibilityRole="button" accessibilityLabel="곡 찾기" onPress={() => router.dismissTo("/search")}>
+          {!compact && <Text style={styles.ctaLabel}>곡 찾기</Text>}
+          <Glyph name={compact ? "search" : "arrow"} size={compact ? 23 : 17} color={colors.accent} />
         </Pressable>
       </View>
     </View>
@@ -75,6 +77,6 @@ const styles = StyleSheet.create({
   control: { width: 46, height: 46, alignItems: "center", justifyContent: "center" },
   toggle: { borderRadius: 24, backgroundColor: colors.accent },
   count: { flexGrow: 1, marginLeft: 8, color: colors.onSurfaceSubtle, fontSize: 14, fontFamily: face.medium, fontVariant: ["tabular-nums"] },
-  cta: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, justifyContent: "center", minHeight: 46 },
+  cta: { minWidth: 46, flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, justifyContent: "center", minHeight: 46 },
   ctaLabel: { color: colors.accent, fontSize: 15, fontFamily: face.medium, letterSpacing: -0.38 },
 });

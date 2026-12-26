@@ -1,4 +1,5 @@
 import { Tabs } from "expo-router";
+import { useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import Glyph from "@/shared/components/Glyph";
@@ -6,6 +7,7 @@ import { colors } from "@/shared/constants/colors";
 import { face } from "@/shared/constants/type";
 
 export default function TabLayout() {
+  const { fontScale } = useWindowDimensions();
   const { bottom } = useSafeAreaInsets();
   return (
     <Tabs backBehavior="history" screenOptions={{
@@ -15,7 +17,7 @@ export default function TabLayout() {
       tabBarInactiveTintColor: "#8F8F98",
       tabBarLabelStyle: { fontFamily: face.medium, fontSize: 12, marginTop: 3, letterSpacing: -0.2 },
       tabBarStyle: { backgroundColor: "#141416", borderTopColor: "#242427",
-        borderTopWidth: 0.5, elevation: 0, paddingTop: 6, height: 62 + bottom },
+        borderTopWidth: 0.5, elevation: 0, paddingTop: 6, height: 62 + bottom + Math.round(20 * Math.max(0, fontScale - 1)) },
       tabBarItemStyle: { paddingBottom: 5 },
     }}>
       <Tabs.Screen name="index" options={{

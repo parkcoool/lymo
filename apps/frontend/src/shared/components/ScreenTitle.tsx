@@ -11,7 +11,7 @@ export default function ScreenTitle({ title, action }: { title?: string; action?
   return <View style={styles.header}>
     {title ? <Text accessibilityRole="header" style={styles.title}>{title}</Text> :
       <View style={styles.logo}>
-        <Text style={styles.brand} accessibilityRole="header" accessibilityLabel="Lymo">Lymo</Text>
+        <Text style={styles.brand} allowFontScaling={false} accessibilityRole="header" accessibilityLabel="Lymo">Lymo</Text>
         <View style={styles.dot} />
       </View>}
     {action}

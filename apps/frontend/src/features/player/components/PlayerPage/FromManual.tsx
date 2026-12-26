@@ -3,6 +3,7 @@ import { ERROR_CODES } from "@lymo/schemas/error";
 import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
 
+import { retryTransient } from "@/core/callableRecovery";
 import { useSettingStore } from "@/entities/setting/models/settingStore";
 import getTrackById from "@/entities/story/apis/getTrackById";
 import useStoryQuery from "@/entities/story/hooks/useStoryQuery";
@@ -41,6 +42,7 @@ export default function FromManual({ trackId, deviceMedia, resolvedTrack }: From
         return { id: trackId, data };
       }),
     enabled: !resolvedTrack && isPlayerActive,
+    retry: retryTransient,
     staleTime: 5 * 60 * 1000,
   });
   const storyQuery = useStoryQuery({ trackId, language, storyId });

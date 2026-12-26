@@ -65,11 +65,11 @@ test("never replay under a different account, after cancellation, or on permissi
 });
 
 test("only temporary failures receive one transport retry", () => {
-  for (const code of ["functions/unavailable", "aborted", "deadline-exceeded", "internal"]) {
+  for (const code of ["functions/unavailable", "firestore/unavailable", "aborted", "deadline-exceeded", "internal"]) {
     assert.equal(retryTransient(0, { code }), true);
     assert.equal(retryTransient(1, { code }), false);
   }
-  for (const code of ["not-found", "EXTERNAL_TRACK_NOT_FOUND", "unauthenticated", "resource-exhausted"]) {
+  for (const code of ["not-found", "EXTERNAL_TRACK_NOT_FOUND", "TRACK_NOT_FOUND", "STORY_NOT_FOUND", "unauthenticated", "resource-exhausted"]) {
     assert.equal(retryTransient(0, { code }), false);
   }
 });
