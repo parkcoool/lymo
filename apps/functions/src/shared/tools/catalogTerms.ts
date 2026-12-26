@@ -66,7 +66,7 @@ function pairKeys(text: string) {
 
 // Word boundaries are often absent from Korean, Japanese and Chinese
 // names. A pair can narrow the candidate set. Verify every full word below.
-const cjkPair = /^[\p{Script=Hangul}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]{2}$/u;
+const cjkPair = /^[\p{Script=Hangul}\p{Script=Han}\p{Script_Extensions=Hiragana}\p{Script_Extensions=Katakana}]{2}$/u;
 
 export function catalogQuery(query: string) {
   // Treat a stand-alone dash inside a query as a potential separator. Keep

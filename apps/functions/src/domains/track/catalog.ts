@@ -24,8 +24,12 @@ async function savedItems(query: string): Promise<CatalogItem[]> {
   const queryFor = (terms: string[]) => summary.where("searchTerms", "array-contains-any", terms)
     .select("title", "artists", "album", "albumArt", "durationInSeconds", "lyricsTiming", "lineCount", "firstLineAt");
   const exact = queryFor(search.exacts).limit(20).get();
-  const broad = search.prefixes.length ? queryFor(search.prefixes).limit(40) : undefined;
-  const [matches, first] = await Promise.all([exact, broad?.get()]);
+  // A short, common fragment can consume every page before the selective
+  // prefix is reached. Reserve the first pass for the full longest prefix.
+  const primary = !search.hasSymbol && search.prefix ? [search.prefix] : search.prefixes;
+  const extra = search.prefixes.filter(key => !primary.includes(key));
+  const broad = primary.length ? queryFor(primary) : undefined;
+  const [matches, first] = await Promise.all([exact, broad?.limit(40).get()]);
   const cards = new Map<string, CatalogItem>();
   const append = (docs: typeof matches.docs) => {
     for (const doc of docs) {
@@ -43,11 +47,23 @@ async function savedItems(query: string): Promise<CatalogItem[]> {
     }
   };
   append(matches.docs);
+  let remaining = 160;
+  let pass = broad;
   let page = first;
-  for (let i = 0; page && i < 4; i++) {
+  let limit = 40;
+  while (page && pass) {
     append(page.docs);
-    if (!broad || cards.size >= 20 || page.size < 40 || i === 3) break;
-    page = await broad.startAfter(page.docs[page.size - 1]).get();
+    remaining -= page.size;
+    if (cards.size >= 20 || remaining === 0) break;
+    if (page.size < limit) {
+      if (pass !== broad || !extra.length) break;
+      pass = queryFor(extra);
+      limit = Math.min(40, remaining);
+      page = await pass.limit(limit).get();
+    } else {
+      limit = Math.min(40, remaining);
+      page = await pass.startAfter(page.docs[page.size - 1]).limit(limit).get();
+    }
   }
   return [...cards.values()].slice(0, 20);
 }

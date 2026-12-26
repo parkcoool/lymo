@@ -175,6 +175,22 @@ test("Firebase rules and callables preserve owner boundaries and server-owned st
     assert.deepEqual(items.map(item => item.trackId), query === "산책길" ? [] : [walk.id], query);
   }
   await walk.delete();
+  // More matches for the common term than the whole page budget. The
+  // original selective prefix must still be searched before the fallback.
+  const noisy = Array.from({ length: 161 }, (_, i) => db.doc("trackSummaries/common-" + i));
+  const target = db.doc("trackSummaries/zz-violet");
+  const seed = db.batch();
+  const common = { ...summary, title: "The Song", artists: ["Other"], searchTerms: catalogTerms("The Song", ["Other"]) };
+  for (const ref of noisy) seed.set(ref, common);
+  seed.set(target, { ...summary, title: "Violet Sky", artists: ["The Stars"], searchTerms: catalogTerms("Violet Sky", ["The Stars"]) });
+  await seed.commit();
+  for (const query of ["the violet", "violet the"]) {
+    const items = (await invoke("searchCatalog", { query, catalogOnly: true }, user)).result.items;
+    assert.deepEqual(items.map(item => item.trackId), [target.id], query);
+  }
+  const cleanup = db.batch();
+  for (const ref of [...noisy, target]) cleanup.delete(ref);
+  await cleanup.commit();
   const symbol = db.doc("trackSummaries/symbol-only-label");
   await symbol.set({ ...summary, title: "+", artists: ["!!!"], searchTerms: catalogTerms("+", ["!!!"]) });
   for (const query of ["＋", "!!!", "!"]) {

@@ -129,7 +129,7 @@ test("partial title and artist candidates work in either order, including the pr
 });
 
 test("a CJK fragment narrows the index while the complete text still filters results", () => {
-  for (const [title, part] of [["달빛산책", "빛산책"], ["雨の帰り道", "帰り"], ["暮色中的湖水", "中的湖"]]) {
+  for (const [title, part] of [["달빛산책", "빛산책"], ["雨の帰り道", "帰り"], ["朝のコーヒー", "コーヒー"], ["暮色中的湖水", "中的湖"]]) {
     const keys = catalogTerms(title, ["Team"]);
     const fragment = catalogQuery(part);
     assert.ok(fragment.prefixes.some(key => keys.includes(key)), part);
