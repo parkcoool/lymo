@@ -13,6 +13,25 @@ const lines = Array.from({ length: 20 }, (_, index) => ({
 const read = (previous, session, now, delay = 0) =>
   samplePlayback(previous, session, "A", now, lines, delay, 60);
 
+test("instrumentals keep line progress without highlighting old lyrics, even after a seek", () => {
+  const rows = [3, 9, 14].map(start => ({ lyric: { start, end: start + 2 } }));
+  const readAt = (ms, before, delay = 0) => samplePlayback(before, clock(ms), "A", ms, rows, delay, 60);
+  const intro = readAt(1100);
+  assert.equal(intro.frame.progressIndex, -1);
+  const verse = readAt(4200, intro);
+  assert.equal(verse.frame.activeIndex, 0);
+  const gap = readAt(5700, verse);
+  assert.equal(gap.frame.activeIndex, -1);
+  assert.equal(gap.frame.progressIndex, 0);
+  const skipped = readAt(12300, gap);
+  assert.equal(skipped.frame.activeIndex, -1);
+  assert.equal(skipped.frame.progressIndex, 1);
+  assert.equal(readAt(12500, skipped).frame, skipped.frame);
+  assert.equal(readAt(12500, skipped, 2).frame.progressIndex, 2);
+  assert.equal(readAt(16500, skipped).frame.progressIndex, 2);
+  assert.equal(readAt(200, skipped).frame.progressIndex, -1);
+});
+
 test("600 clock samples publish only 28 distinct lyric or reaction frames", () => {
   let previous;
   let changes = 0;

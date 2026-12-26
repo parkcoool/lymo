@@ -165,6 +165,67 @@ def exercise():
     print("PASS  Device session, lyrics, reaction, seek and pause", flush=True)
 
 
+def exercise_scroll():
+    """Alternate flings and seeks while the current-line affordance comes and goes."""
+    clock(0)
+    start()
+    wait_for("가사 연동하기", tap=True, alternatives=("가사 보기",))
+    width, height = map(int, shell("wm", "size").split()[-1].split("x"))
+    response = wait_for("가사에서 찾기", alternatives=("알림 없이 연동", "곡 이야기 알림"))
+    if response != "가사에서 찾기":
+        if response != "알림 없이 연동":
+            shell("input", "swipe", str(width // 2), str(height * 3 // 4),
+                  str(width // 2), str(height // 3), "340")
+        wait_for("알림 없이 연동", tap=True)
+    wait_for("My shadow waits by the railing", selected=True)
+    pid = shell("pidof", APP)
+
+    def check_focus():
+        focused = next((s for s in shell("dumpsys", "window").splitlines() if "mCurrentFocus=" in s), "")
+        if APP + "/" not in focused or not pid or shell("pidof", APP) != pid:
+            raise RuntimeError("Lymo lost focus or restarted during playback")
+
+    def swipe(up, duration):
+        check_focus()
+        low, high = str(int(height * .785)), str(int(height * .23))
+        start_y, end_y = (low, high) if up else (high, low)
+        shell("input", "swipe", str(width // 2), start_y, str(width // 2), end_y, str(duration))
+
+    clock(500, paused=False)
+    wait_for("이모지 반응")
+    for _ in range(3):
+        swipe(True, 260)
+        time.sleep(.4)
+        controls = {n.get("content-desc", "").split(",")[0]: n for n in nodes() if n.get("clickable") == "true"}
+        if "현재 가사로 이동" in controls and "이모지 반응" in controls:
+            break
+    else:
+        raise RuntimeError("Could not scroll away from the playing line")
+    right = 0
+    for label in ("재생 중인 가사 따라가기", "현재 가사로 이동", "이모지 반응"):
+        left, top, end, bottom = map(int, re.findall(r"\d+", controls[label].get("bounds")))
+        if not (right <= left < end <= width and 0 <= top < bottom <= height):
+            raise RuntimeError("Overlapping or clipped playback control: " + label)
+        right = end
+    check_focus()
+    wait_for("현재 가사로 이동", tap=True)
+    print("PASS  Follow switch, return button and reaction occupy distinct bounds", flush=True)
+
+    for cycle, position in enumerate((1400, 4100, 52000, 24000) * 2):
+        check_focus()
+        clock(position, paused=False)
+        time.sleep(.45)
+        for i, duration in enumerate((365, 212, 217, 150, 332, 160, 187, 214) * 2):
+            swipe(i % 8 in (0, 1, 2, 4), duration)
+            time.sleep((1.12, .63, .15, .27, .01, .01, .35, .49)[i % 8])
+        check_focus()
+        print(f"  {16 * (cycle + 1)} / 128", flush=True)
+    wait_for("이모지 반응")
+    wait_for("가사에서 찾기")
+    check_focus()
+    print("PASS  Same player and process after 128 flings and 8 seeks", flush=True)
+
+
 def exercise_opening(queued):
     # A paused first line still starts auto-follow when it enters the viewport.
     clock(0)
@@ -282,8 +343,8 @@ def exercise_notification():
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 3 or sys.argv[3:] not in ([], ["--notification"], ["--opening"]):
-        raise SystemExit("Usage: python3 tests/android/smoke.py emulator-PORT path/to/app-debug.apk [--notification|--opening]")
+    if len(sys.argv) < 3 or sys.argv[3:] not in ([], ["--notification"], ["--opening"], ["--scroll"]):
+        raise SystemExit("Usage: python3 tests/android/smoke.py emulator-PORT path/to/app-debug.apk [--notification|--opening|--scroll]")
     serial = sys.argv[1]
     check_install(Path(sys.argv[2]))
     if "tcp:8081 tcp:8081" not in adb("reverse", "--list"):
@@ -296,7 +357,10 @@ if __name__ == "__main__":
         try:
             if not granted:
                 set_listener_access(True)
-            exercise()
+            if "--scroll" in sys.argv[3:]:
+                exercise_scroll()
+            else:
+                exercise()
             if "--opening" in sys.argv[3:]:
                 if shell("pm", "list", "packages", OBSERVER):
                     raise SystemExit("Use a clean emulator without the opening observer.")

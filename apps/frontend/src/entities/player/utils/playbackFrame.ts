@@ -5,6 +5,7 @@ type Timeline = readonly { lyric: { start: number; end: number } }[];
 export interface PlaybackFrame {
   sessionKey: string;
   activeIndex: number;
+  progressIndex: number;
   isPlaying: boolean;
   bucketIndex?: number;
   seekVersion: number;
@@ -72,13 +73,25 @@ export function samplePlayback(
     position - last.position > (now - last.sampledAt) * Math.max(1, clock.playbackSpeed) + 500);
   const seekVersion = (before?.seekVersion ?? 0) + (seek ? 1 : 0);
   const time = position + Math.round(delaySeconds * 1000);
-  const activeIndex = rows.findIndex(({ lyric }) =>
-    Math.round(lyric.start * 1000) <= time && time < Math.round(lyric.end * 1000));
+  // Never highlight a line across silence. The footer can still show how far
+  // through the lyrics we are, including after a seek into an instrumental.
+  let activeIndex = -1;
+  let progressIndex = -1;
+  for (let index = 0; index < rows.length; index++) {
+    const { lyric } = rows[index];
+    if (!Number.isFinite(lyric.start) || Math.round(lyric.start * 1000) > time) continue;
+    progressIndex = index;
+    if (time < Math.round(lyric.end * 1000)) {
+      activeIndex = index;
+      break;
+    }
+  }
   const seconds = reactionTime(clock, expectedSessionKey, durationSeconds);
   const bucketIndex = seconds === undefined ? undefined : Math.floor(seconds / 5);
-  const frame = before && before.activeIndex === activeIndex && before.isPlaying === isPlaying &&
+  const frame = before && before.activeIndex === activeIndex && before.progressIndex === progressIndex &&
+    before.isPlaying === isPlaying &&
     before.bucketIndex === bucketIndex && before.seekVersion === seekVersion
     ? before
-    : { sessionKey, activeIndex, isPlaying, bucketIndex, seekVersion };
+    : { sessionKey, activeIndex, progressIndex, isPlaying, bucketIndex, seekVersion };
   return { frame, position, sampledAt: now };
 }

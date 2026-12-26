@@ -15,7 +15,7 @@ interface InsightBottomSheetProps {
 
 export default function InsightBottomSheet({ visible, onChoice }: InsightBottomSheetProps) {
   if (!visible) return null;
-  return <Sheet title="곡 이야기를 알림으로 받을까요?" onClose={() => onChoice()}>
+  return <Sheet title="곡 이야기 알림" onClose={() => onChoice()}>
     <ScrollView contentContainerStyle={styles.content}>
       <Text textBreakStrategy="balanced" style={styles.description}>
         알림을 켜면 앱을 닫아도 재생 중인 곡의 제목과 가수, 길이를 서버로 보내요. 언제든 설정에서 끌 수 있어요.

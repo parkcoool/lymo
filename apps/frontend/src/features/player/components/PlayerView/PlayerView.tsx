@@ -318,7 +318,7 @@ export default function PlayerView({
           locations={[0, 22 / (inset + 22), 1]}
           style={[styles.footShade, { height: inset + 22 }]} />
       </View>
-      {live && <LiveControls line={activeIndex} total={rows.length} playing={frame?.isPlaying}
+      {live && <LiveControls line={frame?.progressIndex ?? -1} total={rows.length} playing={frame?.isPlaying}
         currentIsAbove={tracking.currentIsAbove} follow={!paused} onToggle={toggleFollow}
         onReturn={tracking.showMoveToCurrent ? () => paused ? goTo(activeIndex) : tracking.handleMoveToCurrent() : undefined}>
         {story && frame && isCompleted && (

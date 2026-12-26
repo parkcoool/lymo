@@ -18,10 +18,12 @@ function Resume() {
   const { shelf } = useShelf();
   const latest = shelf.visits[0];
   if (!latest) return null;
-  return <Pressable accessibilityRole="button" accessibilityLabel={"이어서 보기, " + latest.title}
+  const label = latest.pending ? "해석 확인" : latest.line === undefined ? "다시 읽기" : `${latest.line + 1}번째 줄부터`;
+  return <Pressable accessibilityRole="button" accessibilityLabel={label + ", " + latest.title}
+    accessibilityHint="재생과 별개로 저장된 위치를 열어요."
     onPress={() => openEntry(latest)} style={({ pressed }) => [styles.resume, pressed && styles.pressed]}>
     <Glyph name="clock" color={colors.accent} size={19} />
-    <Text style={styles.resumeLabel}>{latest.pending ? "해석 확인" : "이어서 보기"}</Text>
+    <Text style={styles.resumeLabel} maxFontSizeMultiplier={1.5}>{label}</Text>
     <Text style={styles.resumeTitle} numberOfLines={1}>{latest.title}</Text>
     <Glyph name="next" color={colors.onBackgroundSubtle} size={19} />
   </Pressable>;

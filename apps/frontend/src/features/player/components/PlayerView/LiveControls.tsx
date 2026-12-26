@@ -27,9 +27,10 @@ export default function LiveControls({
   const { width, fontScale } = useWindowDimensions();
   const space = width - left - right;
   const small = space < 190 + Math.min(1.5, fontScale) * 122;
+  const inset = space < 300 ? 10 : 19;
   const current = line >= 0 && line < total ? line + 1 : 0;
   return (
-    <View style={[styles.wrap, { paddingLeft: left + 20, paddingRight: right + 18, paddingBottom: Math.max(bottom, 10) }]}>
+    <View style={[styles.wrap, { paddingLeft: left + inset, paddingRight: right + inset, paddingBottom: Math.max(bottom, 10) }]}>
       <View style={styles.bar}>
         {current > 0 && <View style={[styles.fill, { width: `${current * 100 / total}%` }]} />}
       </View>
@@ -38,7 +39,7 @@ export default function LiveControls({
           accessibilityLabel="재생 중인 가사 따라가기" accessibilityHint="이 곡에서만 바뀌어요."
           onPress={onToggle} style={({ pressed }) => [styles.toggle, pressed && styles.pressed]}>
           <Switch value={follow} />
-          <Text style={styles.label} maxFontSizeMultiplier={1.5}>{small ? "자동" : "자동 이동"}</Text>
+          {space >= 270 && <Text style={styles.label} maxFontSizeMultiplier={1.5}>{small ? "자동" : "자동 이동"}</Text>}
         </Pressable>
         <View style={styles.middle}>
           {onReturn ? <Pressable accessibilityRole="button" accessibilityLabel="현재 가사로 이동"
@@ -47,7 +48,8 @@ export default function LiveControls({
               <View style={{ transform: [{ rotate: currentIsAbove ? "-90deg" : "90deg" }] }}>
                 <Glyph size={17} name="arrow" color={colors.black} />
               </View>
-              <Text style={styles.target} maxFontSizeMultiplier={1.5}>{small ? "현재 줄" : "현재 가사"}</Text>
+              {space >= 242 && <Text numberOfLines={1} adjustsFontSizeToFit style={styles.target}
+                maxFontSizeMultiplier={1.5}>{small ? "현재 줄" : "현재 가사"}</Text>}
             </View>
           </Pressable> : current > 0 ?
             <Text style={styles.position} maxFontSizeMultiplier={1.5} numberOfLines={1} adjustsFontSizeToFit
@@ -74,8 +76,8 @@ const styles = StyleSheet.create({
   toggle: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 9 },
   label: { fontSize: 14, fontFamily: face.medium, color: colors.onSurface, letterSpacing: -0.33 },
   middle: { flex: 1, paddingHorizontal: 6, alignItems: "center" },
-  jump: { minHeight: 48, justifyContent: "center", maxWidth: "100%" },
-  pill: { paddingVertical: 9, paddingHorizontal: 14, borderRadius: 28, flexDirection: "row", gap: 6,
+  jump: { minHeight: 48, minWidth: 48, justifyContent: "center", maxWidth: "100%" },
+  pill: { height: 41, paddingHorizontal: 14, borderRadius: 28, flexDirection: "row", gap: 6,
     alignItems: "center", justifyContent: "center", backgroundColor: "#FFF8F1" },
   narrow: { paddingHorizontal: 10, gap: 4 },
   target: { color: colors.black, fontFamily: face.bold, fontSize: 14, letterSpacing: -0.45, flexShrink: 1 },

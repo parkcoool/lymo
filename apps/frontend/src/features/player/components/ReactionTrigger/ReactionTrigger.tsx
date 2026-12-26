@@ -49,14 +49,14 @@ export default function ReactionTrigger({ onReact, bucketIndex, isPending }: Rea
         {isPending ? <ActivityIndicator size="small" color={colors.accent} />
           : <Glyph name="smile" size={25} color={colors.accent} />}
       </Pressable>
-      {isOpen && <Sheet title="이 순간의 기분은?" onClose={close}>
+      {isOpen && <Sheet title="지금 기분은?" onClose={close}>
         <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
           <View style={styles.meta}>
             <View style={styles.stamp}>
               <Glyph name="wave" size={15} color={colors.accent} />
               <Text style={styles.time}>{stamp}</Text>
             </View>
-            <Text style={styles.detail}>이 구간을 듣는 사람에게도 보여요.</Text>
+            <Text style={styles.detail}>다른 사람에게도 보여요.</Text>
           </View>
           <View style={[styles.grid, { gap, width: tile * columns + (columns - 1) * gap }]}>
             {ReactionEmojiSchema.options.map(emoji => (
