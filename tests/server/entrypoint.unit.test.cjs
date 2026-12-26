@@ -12,7 +12,32 @@ test("Functions discovery publishes all endpoints without starting AI or telemet
   ]);
   for (const handler of Object.values(handlers)) assert.equal(typeof handler, "function");
   assert.equal(require.cache[require.resolve("genkit")], undefined);
-  assert.equal(require.cache[require.resolve("@genkit-ai/firebase")], undefined);
+  assert.equal(Object.keys(require.cache).some(key => key.replaceAll("\\", "/").includes("/@genkit-ai/firebase/")), false);
+});
+
+test("production Genkit initialization and provider errors keep input and output out of logs", () => {
+  const { spawnSync } = require("node:child_process");
+  const script = `
+    process.env.GCLOUD_PROJECT = "fixture-lymo";
+    delete process.env.FUNCTIONS_EMULATOR;
+    process.env.ENABLE_FIREBASE_MONITORING = "true";
+    require("./lib/apps/functions/src/config/genkit");
+    if (process.env.ENABLE_FIREBASE_MONITORING !== "false") process.exit(2);
+    if (Object.keys(require.cache).some(key => key.includes("@genkit-ai/firebase/"))) process.exit(3);
+    const { logger } = require("genkit/logging");
+    for (const level of ["debug", "info", "warn", "error"]) {
+      logger[level]("private-marker", { output: "private-reply" }, new Error("private-exception"));
+      logger[level]({ message: "private-object", metadata: { lyric: "private-lyric" } });
+    }
+  `;
+  const result = spawnSync(process.execPath, ["-e", script], {
+    cwd: require("node:path").resolve(__dirname, "../../apps/functions"), encoding: "utf-8", timeout: 20_000,
+  });
+  const logs = result.stdout + result.stderr;
+  assert.equal(result.status, 0, logs);
+  assert.doesNotMatch(logs, /private-(marker|reply|exception|object|lyric)/);
+  assert.match(logs, /Genkit error/);
+  assert.match(logs, /Genkit warning/);
 });
 
 test("the separate development entry registers all eight Genkit flows", async () => {

@@ -1,15 +1,29 @@
-import { enableFirebaseTelemetry } from "@genkit-ai/firebase";
 import { vertexAI } from "@genkit-ai/google-genai";
 import dotenv from "dotenv";
+import { logger } from "firebase-functions";
 import { genkit } from "genkit";
+import { logger as genkitLogger } from "genkit/logging";
+import { disableGenkitOTelInitialization } from "genkit/tracing";
 
 import { isDemoFunctionsEmulator } from "./firebaseRuntime";
 
-dotenv.config();
+dotenv.config({ quiet: true });
 
-// Keep Cloud Trace collection without accepting legacy trace header formats.
+// Genkit traces may contain the complete prompt, lyrics and model output.
+// Keep only the explicit, numeric application metrics in measureGeneration.
 process.env.OTEL_PROPAGATORS = "tracecontext";
-if (isDemoFunctionsEmulator) process.env.ENABLE_FIREBASE_MONITORING = "false";
+process.env.ENABLE_FIREBASE_MONITORING = "false";
+disableGenkitOTelInitialization();
+// Provider exceptions may quote input. Never pass through SDK messages,
+// metadata or exception stacks, even on timeouts and retries.
+genkitLogger.init({
+  ...genkitLogger.defaultLogger,
+  level: "warn",
+  debug() {},
+  info() {},
+  warn: () => logger.warn("Genkit warning"),
+  error: () => logger.error("Genkit error"),
+} satisfies typeof genkitLogger.defaultLogger);
 
 // In deployed Functions, Genkit resolves ADC from the runtime service account.
 const ai = genkit({
@@ -19,6 +33,5 @@ const ai = genkit({
     apiVersion: "v1beta1",
   })],
 });
-if (process.env.FUNCTIONS_EMULATOR !== "true") enableFirebaseTelemetry();
 
 export default ai;
