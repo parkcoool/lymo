@@ -82,6 +82,18 @@ async function evaluate(fixture) {
         direction: /동쪽|동으로|동녘/u.test(lyricTranslations[0] ?? "") && /두|둘|2/u.test(lyricTranslations[0] ?? ""),
         negation: /안 |않|아니|아냐|못 |잃지|아닌|없/u.test(lyricTranslations[2] ?? ""),
       }),
+      ...(fixture.id === "raincoat" && {
+        noRedundant: lyricTranslations[12] === null,
+        morning: /아침|오전/u.test(lyricTranslations[15] ?? "") &&
+          !/오기 전|되기 전|밝기 전|아침 전/u.test(lyricTranslations[15] ?? ""),
+        turn: /오른|우회전/u.test(lyricTranslations[14] ?? ""),
+      }),
+      ...(fixture.id === "cinder" && {
+        morning: /morning/i.test(lyricTranslations[1] ?? "") &&
+          !/\b(?:before|by) (?:the )?morning\b/iu.test(lyricTranslations[1] ?? ""),
+        noon: /before|prior/iu.test(lyricTranslations[3] ?? "") &&
+          /past|after/iu.test(lyricTranslations[4] ?? ""),
+      }),
       ...(fixture.id === "bridge" && {
         count: /\b(two|2|pair)\b/iu.test(lyricTranslations[1] ?? ""),
         opposite: /\b(backward[s]?|back|reverse)\b/iu.test(lyricTranslations[4] ?? ""),

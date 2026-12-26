@@ -87,6 +87,23 @@ test("a vocal refrain is allowed to have no translation but a foreign passage is
   assert.equal(modelReplies.length, 0);
 });
 
+test("translation retries omitted Japanese and Chinese lines without translating a repeated vocal", async () => {
+  const line = text => ({ start: 0, end: 3, text });
+  for (const [text, value, language] of [
+    ["夜が明ける前に着いた", "날이 밝기 전에 도착했어", "ko"],
+    ["我在门口等了一整夜", "I waited at the door all night", "en"],
+  ]) {
+    modelReplies.push(JSON.stringify([{ index: 0, text: null }]), JSON.stringify([{ index: 0, text: value }]));
+    assert.deepEqual(await generateLyricsTranslationsFlow({ lyrics: [line(text)], config: { language } }), [value]);
+    assert.equal(requests.at(-1).system.includes("Xのうちに"), language === "ko");
+    assert.equal(modelReplies.length, 0);
+  }
+  modelReplies.push(JSON.stringify([{ index: 0, text: null }]));
+  assert.deepEqual(await generateLyricsTranslationsFlow({
+    lyrics: [line("ララララ ララララ")], config: { language: "ko" },
+  }), [null]);
+});
+
 test("Genkit story streaming publishes the same validated word notes as its final output", async () => {
   const notes = [{ lyricIndex: 0, word: "backstory", note: "곡의 배경 이야기" }];
   modelReplies.push(JSON.stringify(notes));

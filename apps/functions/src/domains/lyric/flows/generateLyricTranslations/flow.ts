@@ -16,9 +16,13 @@ const IndexedTranslationsSchema = z.object({
   text: z.string().trim().min(1).max(700).nullable(),
 }).array();
 
+const japaneseTiming = "Respect the timing even if it changes the expected story. For Japanese, Xのうちに means during X (while X still lasts), Xになる前に means before X begins, and X過ぎ means just after X. Keep negation attached to the right verb.\n";
+
 // Only reject an all-null response when the passage contains meaningful
 // words. Backing vocals on an otherwise monolingual track are allowed.
 function needsTranslation(text: string, language: "ko" | "en") {
+  const cjk = text.match(/[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/gu) ?? [];
+  if (cjk.length >= 8 && new Set(cjk).size >= 6 && !/[a-z가-힣]/iu.test(text)) return true;
   const words = text.toLowerCase().match(/[a-z]+|[가-힣]+/gu) ?? [];
   if (language === "ko") {
     const english = words.filter(word =>
@@ -50,7 +54,7 @@ Double-check the little modifiers in speech, including sequence, direction and d
 When translating Korean reported speech (e.g. -다고, -다는 말), keep the FULL original utterance in quotes, including adverbs and negatives.
 For Korean, prefer idiomatic lyrics with a consistent natural ending. Drop redundant subjects and pronouns. Avoid accidental word repetition and stiff noun phrases.
 For English, use conversational phrasing and natural contractions. Translate the sense of idioms, never gloss them in brackets.
-Do not introduce gender, a romance or a backstory unless the text does. No commentary, phonetic transcriptions or quotations around lines.
+${lyrics.some(({ text }) => /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text)) ? japaneseTiming : ""}Do not introduce gender, a romance or a backstory unless the text does. No commentary, phonetic transcriptions or quotations around lines.
 Return one JSON object per input line with the original zero-based index and translated text.
 Do not merge, split, or move meaning across lines. Keep repeated refrains consistent when their meanings match.
 Write the translation in the target language. Preserve names and the meaning of foreign phrases.
