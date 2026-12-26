@@ -199,6 +199,9 @@ output { color: var(--sea); font-weight: 700 }
 .checks dl { margin-top: 17px; border-bottom: 1px solid var(--rule) }
 .checks dl > div { display: grid; grid-template-columns: 130px 1fr; border-top: 1px solid var(--rule); padding: 16px 0 }
 .checks dd { margin-top: 0 }
+@media screen {
+  .checks dl > div.print { display: none }
+}
 .contact { margin-top: 50px; gap: 24px; font-size: .95rem }
 .contact strong { margin-right: auto; font-size: 1.25rem }
 .contact a { color: var(--teal); font-weight: 660 }
