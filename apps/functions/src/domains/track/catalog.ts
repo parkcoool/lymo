@@ -53,25 +53,28 @@ async function savedItems(query: string): Promise<CatalogItem[]> {
     }
   };
   append(matches.docs, true);
-  // The union can fill up with a common word such as "the". Only then
-  // reserve a second pass for the longest words. Both queries use document
-  // ID order, so continue after the last candidate instead of reading any
-  // overlap again. Bound each pass to four pages of forty.
-  let pass = broad;
+  // Scan the union in ID order before specializing. An older or capped
+  // index might only include an interior pair for a leading artist match.
   let page = first;
-  let pages = 0;
-  while (page && pass) {
+  for (let i = 0; page && broad; i++) {
     append(page.docs);
     if (cards.size >= 20 || page.size < 40) break;
-    pages++;
-    // An older or capped index can omit a leading artist key. Keep
-    // scanning the union even when the partial results already fill a page.
-    if (pages === 4) {
-      if (pass !== broad || !selective.length) break;
-      pass = queryFor(selective);
-      pages = 0;
+    const cursor = page.docs[page.size - 1];
+    if (i < 3) {
+      page = await broad.startAfter(cursor).limit(40).get();
+      continue;
     }
-    page = await pass.startAfter(page.docs[page.size - 1]).limit(40).get();
+    // A common word can consume the entire union. Give tied prefixes
+    // separate quotas so "the" cannot crowd "sky" out of both passes.
+    // Use at most four parallel queries, 160 more reads in total. Start
+    // after the union to avoid re-reading the first 160 candidates.
+    const count = Math.min(4, selective.length);
+    const groups = Array.from({ length: count }, (_, group) =>
+      selective.filter((_, index) => index % count === group));
+    const extra = await Promise.all(groups.map(keys =>
+      queryFor(keys).startAfter(cursor).limit(Math.floor(160 / count)).get()));
+    for (const batch of extra) append(batch.docs);
+    break;
   }
   return [...cards.values(), ...partial.values()].slice(0, 20);
 }

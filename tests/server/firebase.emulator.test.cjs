@@ -188,7 +188,19 @@ test("Firebase rules and callables preserve owner boundaries and server-owned st
     const items = (await invoke("searchCatalog", { query, catalogOnly: true }, user)).result.items;
     assert.deepEqual(items.map(item => item.trackId), [target.id], query);
   }
+  // When the common word is as long as the selective one, scanning
+  // the identical union twice would still miss this leading match.
+  const extra = Array.from({ length: 160 }, (_, i) => db.doc("trackSummaries/more-" + i));
+  const sky = db.batch();
+  for (const ref of extra) sky.set(ref, common);
+  sky.set(target, { ...summary, title: "Skyline", artists: ["The Stars"], searchTerms: catalogTerms("Skyline", ["The Stars"]) });
+  await sky.commit();
+  for (const query of ["the sky", "sky the"]) {
+    const items = (await invoke("searchCatalog", { query, catalogOnly: true }, user)).result.items;
+    assert.deepEqual(items.map(item => item.trackId), [target.id], query);
+  }
   const tie = db.batch();
+  for (const ref of extra) tie.delete(ref);
   const light = { ...summary, title: "첫별빛", artists: ["강"], searchTerms: catalogTerms("첫별빛", ["강"]) };
   for (const ref of noisy) tie.set(ref, light);
   tie.set(target, { ...summary, title: "산책길", artists: ["밤별빛"], searchTerms: catalogTerms("산책길", ["밤별빛"]) });
