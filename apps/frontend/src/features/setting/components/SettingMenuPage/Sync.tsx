@@ -1,4 +1,3 @@
-import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { router } from "expo-router";
 
 import MediaNotificationListenerModule from "modules/media-notification-listener";
@@ -8,8 +7,7 @@ import { requestMediaAccess } from "@/entities/deviceMedia/requestMediaAccess";
 import { useSettingStore } from "@/entities/setting/models/settingStore";
 import { SettingItem, SettingToggleItem } from "@/entities/setting/ui/SettingItem";
 import getNotificationFrequencyText from "@/entities/setting/utils/getNotificationFrequencyText";
-
-import { styles } from "./styles";
+import Glyph from "@/shared/components/Glyph";
 
 export default function Sync() {
   const { setting } = useSettingStore();
@@ -28,7 +26,7 @@ export default function Sync() {
     <>
       {/* 기기 음악 연동 */}
       <SettingToggleItem
-        icon={<MaterialIcons name="music-note" style={styles.icon} size={24} />}
+        icon={<Glyph name="headphones" size={22} />}
         title="기기 음악 연동"
         description={granted ? "기기에서 재생 중인 곡을 감지해요" : "알림 접근 권한이 필요해요"}
         value={granted}
@@ -37,7 +35,7 @@ export default function Sync() {
 
       {/* 인사이트 알림 */}
       <SettingItem
-        icon={<MaterialIcons name="notifications" style={styles.icon} size={24} />}
+        icon={<Glyph name="bell" size={22} />}
         title="인사이트 알림"
         description={getNotificationFrequencyText(setting.insightConsent ? setting.notificationFrequency : "never")}
         onPress={handleUpdateInsightNotification}

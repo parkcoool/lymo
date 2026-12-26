@@ -1,5 +1,7 @@
-import MaterialIcons from "@expo/vector-icons/MaterialIcons";
-import { Text, TouchableOpacity, View } from "react-native";
+import { Text, TouchableOpacity, useWindowDimensions, View } from "react-native";
+
+import Glyph from "@/shared/components/Glyph";
+import { colors } from "@/shared/constants/colors";
 
 import { styles } from "./styles";
 
@@ -11,30 +13,26 @@ interface SettingItemProps {
   disabled?: boolean;
 }
 
-export default function SettingItem({
-  icon,
-  title,
-  description,
-  onPress,
-  disabled,
-}: SettingItemProps) {
+export default function SettingItem({ icon, title, description, onPress, disabled }: SettingItemProps) {
+  const { width, fontScale } = useWindowDimensions();
+  const stacked = width / fontScale < 360;
   return (
     <TouchableOpacity
       accessibilityRole="button"
       accessibilityLabel={title}
-      accessibilityHint={description}
+      accessibilityValue={description ? { text: description } : undefined}
+      accessibilityState={{ disabled }}
       style={[styles.wrapper, disabled && styles.disabledWrapper]}
       onPress={onPress}
       disabled={disabled}
     >
-      <View>{icon}</View>
+      {icon}
       <View style={styles.left}>
         <Text style={styles.title}>{title}</Text>
-        {description && <Text style={styles.description}>{description}</Text>}
+        {stacked && !!description && <Text style={styles.description}>{description}</Text>}
       </View>
-      <View>
-        <MaterialIcons name="chevron-right" style={styles.icon} size={24} />
-      </View>
+      {!stacked && !!description && <Text style={styles.value}>{description}</Text>}
+      <Glyph name="next" color={colors.onBackgroundSubtle} size={17} />
     </TouchableOpacity>
   );
 }

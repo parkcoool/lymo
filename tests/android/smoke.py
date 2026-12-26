@@ -118,7 +118,7 @@ def pick_moon():
 def sync_menu():
     pick_moon()
     wait_for("설정 열기", tap=True)
-    wait_for("곡 별 가사 싱크", tap=True)
+    wait_for("곡별 가사 싱크", tap=True)
 
 
 def exercise():

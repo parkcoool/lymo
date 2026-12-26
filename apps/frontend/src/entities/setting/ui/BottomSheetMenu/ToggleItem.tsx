@@ -1,12 +1,12 @@
-import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { Text, TouchableOpacity, View } from "react-native";
 
+import Glyph, { type IconName } from "@/shared/components/Glyph";
 import Switch from "@/shared/components/Switch";
 
 import { styles } from "./styles";
 
 interface ToggleItemProps {
-  icon: keyof typeof MaterialIcons.glyphMap;
+  icon: IconName;
   label: string;
   value: boolean;
   onValueChange: (value: boolean) => void;
@@ -26,7 +26,7 @@ export default function ToggleItem({ icon, label, value, onValueChange }: Toggle
       onPress={handlePress}
     >
       <View style={styles.itemLeft}>
-        <MaterialIcons name={icon} size={24} style={styles.itemIcon} />
+        <Glyph name={icon} size={22} />
         <Text style={styles.itemText}>{label}</Text>
       </View>
       <View style={styles.itemRight}>

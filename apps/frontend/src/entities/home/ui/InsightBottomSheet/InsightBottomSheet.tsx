@@ -1,8 +1,9 @@
-import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { BottomSheetBackdrop, BottomSheetModal, BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import { useRef, type RefObject } from "react";
 import { TouchableOpacity, View, Text } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import Glyph from "@/shared/components/Glyph";
 
 import InsightPreview from "../InsightPreview";
 
@@ -51,7 +52,7 @@ export default function InsightBottomSheet({ modalRef, onChoice }: InsightBottom
     >
       <BottomSheetScrollView contentContainerStyle={styles.content}>
         <View style={styles.top}>
-          <Text style={styles.title}>음악 인사이트 알림도 받아볼까요?</Text>
+          <Text style={styles.title}>곡 이야기를 알림으로 받을까요?</Text>
           <Text style={styles.description}>
             알림을 켜면 앱을 닫은 뒤에도 곡 제목, 가수, 재생 길이를 서버로 보내요. 언제든 설정에서 끌 수 있어요.
           </Text>
@@ -65,7 +66,7 @@ export default function InsightBottomSheet({ modalRef, onChoice }: InsightBottom
             style={styles.button}
             onPress={() => handleChoose(true)}
           >
-            <MaterialIcons name="notifications" size={20} style={styles.buttonIcon} />
+            <Glyph name="bell" size={19} color="#191617" />
             <Text style={styles.buttonText}>알림 켜고 연동</Text>
           </TouchableOpacity>
           <TouchableOpacity

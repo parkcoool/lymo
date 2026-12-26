@@ -21,7 +21,7 @@ export default function Option({ title, description, value, onPress, disabled }:
       style={[styles.option, disabled && styles.disabledOption]}
       disabled={disabled}
     >
-      <View style={styles.optionLeft}>
+      <View style={[styles.optionLeft, value && styles.selected]}>
         <View style={[styles.fill, !value && styles.invisible]} />
       </View>
 

@@ -1,9 +1,10 @@
-import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { type Language, LanguageSchema } from "@lymo/schemas/shared";
 import { Text, TouchableOpacity, View } from "react-native";
 
 import { useSettingStore } from "@/entities/setting/models/settingStore";
 import getLanguageName from "@/entities/setting/utils/getLanguageName";
+import Glyph from "@/shared/components/Glyph";
+import { colors } from "@/shared/constants/colors";
 
 import { styles } from "./styles";
 
@@ -31,12 +32,12 @@ export default function LanguageSetting({ current, onSelect }: {
           key={language}
           accessibilityRole="radio"
           accessibilityState={{ checked: isSelected(language) }}
-          style={[styles.items, isSelected(language) ? styles.selected : {}]}
+          style={styles.items}
           onPress={() => handleSelectLanguage(language)}
         >
-          <Text style={styles.itemText}>{getLanguageName(language)}</Text>
+          <Text style={[styles.itemText, isSelected(language) && styles.selected]}>{getLanguageName(language)}</Text>
           {isSelected(language) && (
-            <MaterialIcons name="check" size={20} style={styles.checkIcon} />
+            <Glyph name="check" size={21} color={colors.accent} />
           )}
         </TouchableOpacity>
       ))}

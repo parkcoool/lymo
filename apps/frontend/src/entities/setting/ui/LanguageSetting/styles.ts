@@ -1,39 +1,12 @@
 import { StyleSheet } from "react-native";
 
 import { colors } from "@/shared/constants/colors";
+import { face } from "@/shared/constants/type";
 
 export const styles = StyleSheet.create({
-  container: {
-    display: "flex",
-    flexDirection: "column",
-    padding: 8,
-    alignItems: "stretch",
-  },
-
-  title: { fontSize: 17, fontWeight: "700", color: colors.white, marginBottom: 14, marginLeft: 10 },
-
-  items: {
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderRadius: 12,
-    display: "flex",
-    justifyContent: "center",
-    alignItems: "center",
-    position: "relative",
-  },
-
-  itemText: {
-    fontSize: 16,
-    color: colors.onBackground,
-  },
-
-  selected: {
-    backgroundColor: colors.primaryBackground,
-  },
-
-  checkIcon: {
-    color: colors.onBackground,
-    position: "absolute",
-    right: 16,
-  },
+  container: { padding: 15, paddingHorizontal: 22 },
+  title: { fontSize: 21, fontFamily: face.bold, color: colors.white, marginBottom: 13, letterSpacing: -0.6 },
+  items: { paddingVertical: 14, gap: 12, flexDirection: "row", alignItems: "center", minHeight: 54 },
+  itemText: { flex: 1, fontSize: 17, fontFamily: face.medium, letterSpacing: -0.38, color: colors.onBackground },
+  selected: { color: colors.accent },
 });

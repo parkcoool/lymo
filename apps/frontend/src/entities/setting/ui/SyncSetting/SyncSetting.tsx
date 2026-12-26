@@ -16,7 +16,8 @@ export default function SyncSetting({ trackId }: { trackId?: string }) {
 
   return (
     <View style={styles.content}>
-      <Text style={styles.syncIndicatorText}>
+      <Text style={styles.title}>곡별 가사 싱크</Text>
+      <Text style={styles.syncIndicatorText} accessibilityLiveRegion="polite">
         {value === 0 ? "가사를 원래대로 하이라이트" : `가사를 ${getSyncText(value)} 하이라이트`}
       </Text>
 
@@ -28,7 +29,7 @@ export default function SyncSetting({ trackId }: { trackId?: string }) {
           <Text style={styles.label}>더 늦게</Text>
           <Text style={styles.label}>더 빠르게</Text>
         </View>
-        <Text style={styles.tip}>한 번 누르면 0.1초씩 바뀌어요. 길게 눌러 빠르게 조절하세요. 이 곡에만 적용돼요.</Text>
+        <Text style={styles.tip}>한 번 누르면 0.1초씩 바뀌어요.{"\n"}길게 누르면 더 빠르게 조절할 수 있어요.</Text>
         <View style={styles.resetButtonWrapper}>
           <TouchableOpacity accessibilityRole="button" style={styles.resetButton} onPress={handlers.onReset}>
             <Text style={styles.resetButtonText}>원래대로</Text>

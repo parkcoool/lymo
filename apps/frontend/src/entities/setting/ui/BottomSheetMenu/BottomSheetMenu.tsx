@@ -25,7 +25,7 @@ export default function BottomSheetMenu({ setView, trackId, language }: SettingM
       {trackId && (
         <MenuItem
           icon="sync"
-          label="곡 별 가사 싱크"
+          label="곡별 가사 싱크"
           content={getSyncText(setting.sync.get(trackId) ?? 0)}
           onPress={() => setView("sync")}
         />
@@ -33,19 +33,18 @@ export default function BottomSheetMenu({ setView, trackId, language }: SettingM
 
       {/* 번역 대상 언어 */}
       <MenuItem
-        icon="translate"
+        icon="globe"
         label="번역 대상 언어"
         content={getLanguageName(language ?? setting.language)}
         onPress={() => setView("language")}
       />
 
-      {/* 문단 이해하기 보이기 */}
-      <ToggleItem
-        icon="lightbulb"
+      {setting.readingMode !== "listen" && <ToggleItem
+        icon="spark"
         label="문단 이해하기"
         value={setting.showSectionNotes}
         onValueChange={(value) => updateSetting((prev) => ({ ...prev, showSectionNotes: value }))}
-      />
+      />}
     </View>
   );
 }

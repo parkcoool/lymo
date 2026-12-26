@@ -1,10 +1,8 @@
-import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import * as Linking from "expo-linking";
 import { Alert } from "react-native";
 
 import { SettingItem } from "@/entities/setting/ui/SettingItem";
-
-import { styles } from "./styles";
+import Glyph from "@/shared/components/Glyph";
 
 export default function PrivacyTipItem() {
   const handlePress = () => {
@@ -15,7 +13,7 @@ export default function PrivacyTipItem() {
 
   return (
     <SettingItem
-      icon={<MaterialIcons name="privacy-tip" style={styles.icon} size={24} />}
+      icon={<Glyph name="shield" size={22} />}
       title="개인정보처리방침"
       onPress={handlePress}
     />

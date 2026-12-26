@@ -1,5 +1,7 @@
-import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { TouchableOpacity, View } from "react-native";
+
+import Glyph from "@/shared/components/Glyph";
+import { colors } from "@/shared/constants/colors";
 
 import Slider from "./Slider";
 import { styles } from "./styles";
@@ -34,7 +36,7 @@ export default function Controller({
         onLongPress={onMinusLongPress}
         onPressOut={onPressOut}
       >
-        <MaterialIcons name="remove" size={18} style={styles.arrowIcon} />
+        <Glyph name="minus" size={21} color={colors.accent} />
       </TouchableOpacity>
 
       {/* 슬라이더 */}
@@ -49,7 +51,7 @@ export default function Controller({
         onLongPress={onPlusLongPress}
         onPressOut={onPressOut}
       >
-        <MaterialIcons name="add" size={18} style={styles.arrowIcon} />
+        <Glyph name="plus" size={21} color={colors.accent} />
       </TouchableOpacity>
     </View>
   );

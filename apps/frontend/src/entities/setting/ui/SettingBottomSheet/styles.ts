@@ -8,6 +8,7 @@ export const styles = StyleSheet.create({
   },
 
   modalBackground: {
+    borderRadius: 24,
     backgroundColor: colors.surface,
   },
 
@@ -17,7 +18,6 @@ export const styles = StyleSheet.create({
 
   content: {
     paddingBottom: 10,
-    borderRadius: 12,
-    backgroundColor: colors.surface,
+    borderRadius: 20,
   },
 });
