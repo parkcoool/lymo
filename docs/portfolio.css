@@ -46,10 +46,11 @@ h1 { font-size: clamp(58px, 6.2vw, 93px); line-height: 1.16; letter-spacing: -.0
 .copy, .summary { color: var(--muted); font-size: clamp(18px, 1.55vw, 21px); line-height: 1.72 }
 .copy { margin: 32px 0; max-width: 445px }
 .actions { justify-content: flex-start; gap: 25px; flex-wrap: wrap }
-.actions a { display: inline-flex; align-items: center; gap: .5em; min-height: 48px; font-weight: 700; font-size: 16px }
+.actions a, .actions button { display: inline-flex; align-items: center; gap: .5em; min-height: 48px; font-weight: 700; font-size: 16px }
 .cta { padding: .75em 1.25em; border-radius: 2em; background: var(--sea); color: var(--night); text-decoration: none }
 .cta:focus-visible { outline-color: var(--sea) }
 .anchor { text-decoration: none }
+.anchor span { color: var(--sea); font-size: .8em }
 .anchor:hover, .show-settings:hover { text-decoration: underline; text-underline-offset: 4px }
 .cta:hover { background: #c7ffef }
 .device { isolation: isolate; display: grid; place-items: center; position: relative }
@@ -95,6 +96,35 @@ dialog p { font-weight: 650; font-size: .88rem }
 dialog button { color: var(--sea); white-space: nowrap; padding: .4em; min-height: 44px }
 dialog img { width: min(80vw, 40vh); max-height: 80vh; object-fit: contain; margin: auto; border-radius: 12px }
 body:has(dialog[open]) { overflow: hidden }
+#movie { max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px); padding: 8px 18px 18px }
+#movie > div { margin-bottom: 6px }
+.player { display: flex; align-items: center; gap: 28px }
+.player video { display: block; width: min(34dvh, 36vw); height: auto; border-radius: 12px; background: #000 }
+.chapters { width: min(300px, 42vw); padding-right: 6px }
+.chapters nav { display: grid; gap: 3px }
+.chapters button { border-radius: 9px; text-align: left; color: #c2cada; font-size: .9rem; padding: .6em .75em }
+.chapters button:hover { background: var(--slate) }
+.chapters button[aria-current] { color: var(--sea); background: #203137 }
+.chapters time { margin-right: 12px; font-size: .82rem; font-variant-numeric: tabular-nums }
+#scene { color: #eef0f8; font-weight: 450; min-height: 5em; margin: 22px 10px 0 }
+@media screen and (max-width: 660px) and (orientation: portrait) {
+  #movie { padding: 4px 10px 12px }
+  .player { flex-direction: column; gap: 12px }
+  .player video { width: min(75vw, max(18dvh, calc(45dvh - 102px))) }
+  .chapters { width: min(84vw, 335px); padding: 0 }
+  .chapters nav { grid-template-columns: repeat(5, 1fr); gap: 2px }
+  .chapters button { text-align: center; padding: 0; min-height: 36px }
+  .chapters time { margin: 0; font-size: .75rem }
+  .chapters span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  #scene { margin: 10px 4px 0; font-size: .82rem }
+}
+@media screen and (max-height: 510px) and (orientation: landscape) {
+  #movie { padding-block: 0 6px }
+  .player video { width: min(35dvh, calc(45dvh - 36px)) }
+  .chapters { width: 50vw }
+  .chapters button { padding: 0 6px; min-height: 30px; font-size: .78rem }
+  #scene { font-size: .72rem; margin: 8px 5px 0 }
+}
 .study { display: grid; grid-template-columns: .9fr 1.3fr; gap: 5%; align-items: center; margin: 55px 0 30px }
 .result p { color: var(--muted); font-weight: 560; line-height: 1.45 }
 .result strong { display: block; font-size: clamp(47px, 5.3vw, 74px); font-weight: 720; letter-spacing: -.06em; line-height: 1.22; white-space: nowrap; margin-top: 10px }
@@ -156,7 +186,7 @@ output { color: var(--sea); font-weight: 700 }
   .slash { margin: 0 .2em }
   .lead { display: flex; flex-direction: column; gap: 52px; align-items: stretch; margin: 55px 0 48px }
   .copy { max-width: 530px; margin: 22px 0 26px }
-  .actions a { font-size: 15px }
+  .actions a, .actions button { font-size: 15px }
   .device .phone { width: min(61vw, 255px) }
   .record { width: min(98vw, 530px); left: 30% }
   .meta { display: flex; flex-direction: column; gap: .7em; padding-top: 22px }
@@ -207,7 +237,7 @@ output { color: var(--sea); font-weight: 700 }
 @page { size: A4; margin: 0 }
 @media print {
   :root { print-color-adjust: exact; -webkit-print-color-adjust: exact; font-size: 11.4pt; line-height: 1.62 }
-  .web, dialog { display: none !important }
+  .web, dialog, dialog[open] { display: none !important }
   .print { display: inline }
   .page { width: 210mm; padding: 0 16mm; break-after: page; break-inside: avoid }
   .page:last-child { break-after: auto }

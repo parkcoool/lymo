@@ -36,3 +36,43 @@ document.querySelector("#dismiss").addEventListener("click", () => dialog.close(
 dialog.addEventListener("click", (event) => {
   if (event.target === dialog) dialog.close();
 });
+
+const movie = document.querySelector("#movie");
+const video = movie.querySelector("video");
+const chapters = Array.from(movie.querySelectorAll("[data-at]"));
+const scene = movie.querySelector("#scene");
+
+function selectScene() {
+  const active = chapters.findLast(button => Number(button.dataset.at) <= video.currentTime);
+  if (!active || active.hasAttribute("aria-current")) return;
+  for (const button of chapters) button.removeAttribute("aria-current");
+  active.setAttribute("aria-current", "time");
+  scene.textContent = active.dataset.text;
+}
+function playVideo() {
+  // Native controls stay available if the browser requires another explicit tap.
+  video.play().catch(() => {});
+}
+
+document.querySelector("#play").addEventListener("click", () => {
+  movie.showModal();
+  video.currentTime = 0;
+  selectScene();
+  playVideo();
+});
+for (const chapter of chapters) {
+  chapter.addEventListener("click", () => {
+    video.currentTime = Number(chapter.dataset.at);
+    selectScene();
+    playVideo();
+  });
+}
+video.addEventListener("timeupdate", selectScene);
+document.querySelector("#stop").addEventListener("click", () => movie.close());
+movie.addEventListener("click", event => {
+  if (event.target === movie) movie.close();
+});
+movie.addEventListener("close", () => {
+  // The previous close event can arrive after a quick reopen.
+  if (!movie.open) video.pause();
+});

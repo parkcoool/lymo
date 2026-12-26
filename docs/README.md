@@ -8,7 +8,7 @@
 
 | 목적 | 먼저 읽기 | 다음에 볼 근거 |
 | --- | --- | --- |
-| 제품과 개발자의 역할 소개 | [포트폴리오](portfolio.md) | [앱 화면](assets/)과 [실험 기록](verification.md) |
+| 제품과 개발자의 역할 소개 | [포트폴리오](portfolio.md) | [34초 시연](assets/tour.mp4), [앱 화면](assets/)과 [실험 기록](verification.md) |
 | 기기 재생이 가사와 맞는 원리 이해 | [시스템 구조](architecture.md) | [재생 상태 계산](../apps/frontend/src/entities/player/utils/playbackFrame.ts) |
 | 해석 생성과 출처 확인 | [AI 생성과 검증](generation.md) | [모델 응답 테스트](../tests/server/modelBoundary.unit.test.cjs) |
 | 운영 키 없이 시작 | [개발 환경](development.md) | [Android 무음 연동 테스트](../tests/android/README.md) |

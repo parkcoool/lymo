@@ -6,7 +6,7 @@
 
 음악 앱에서 재생을 시작하고 Lymo에서 **기기와 연동하기**를 누릅니다. 곡을 듣는 동안 해당 줄의 번역과 단어 풀이를 볼 수 있습니다. 지금 재생 중인 곡이 없어도 인기 곡과 새로 등록된 곡의 해석을 읽을 수 있습니다.
 
-[Google Play에서 열기](https://play.google.com/store/apps/details?id=com.parkcool.lymoapp) · [프로젝트 이야기](docs/portfolio.md) · [구조와 설계](docs/architecture.md) · [직접 실행하기](docs/development.md) · [검증 기록](docs/verification.md)
+[Google Play에서 열기](https://play.google.com/store/apps/details?id=com.parkcool.lymoapp) · [34초 시연](docs/assets/tour.mp4) · [프로젝트 이야기](docs/portfolio.md) · [구조와 설계](docs/architecture.md) · [직접 실행하기](docs/development.md) · [검증 기록](docs/verification.md)
 
 <p>
 <img src="docs/assets/home.png" width="30%" alt="홈의 현재 곡과 인기 곡 목록">
@@ -55,4 +55,4 @@ npm run verify
 | 요청, 데이터 소유권과 실패 복구 이해하기 | [시스템 구조](docs/architecture.md) · [AI 생성과 검증](docs/generation.md) |
 | 출시 판정과 문제 대응하기 | [검증 기록](docs/verification.md) · [배포와 복구](docs/operations.md) |
 
-면접이나 발표에 쓸 때는 `npm run docs:portfolio`를 실행합니다. `dist/lymo-portfolio.html` 한 파일에 화면과 재생 위치 실험이 함께 담깁니다. 브라우저에서 열면 인터넷 없이도 볼 수 있습니다. [제작 방법](docs/development.md) · [문서 전체 보기](docs/README.md)
+면접이나 발표에 쓸 때는 `npm run docs:portfolio`를 실행합니다. `dist/lymo-portfolio.html` 한 파일에 34초 무음 시연, 화면 확대와 재생 위치 실험이 함께 담깁니다. 브라우저에서 열면 인터넷 없이도 볼 수 있습니다. [제작 방법](docs/development.md) · [문서 전체 보기](docs/README.md)

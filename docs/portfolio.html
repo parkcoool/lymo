@@ -22,7 +22,7 @@
           <p class="copy">궁금한 표현이 나올 때마다 노래를 멈추고 검색해야 할까요? Lymo는 듣고 있는 곡의 가사를 따라가며, 단어의 뜻과 문단의 맥락을 함께 보여 줍니다.</p>
           <div class="actions">
             <a class="cta" href="https://play.google.com/store/apps/details?id=com.parkcool.lymoapp">Google Play에서 보기 <span aria-hidden="true">↗</span></a>
-            <a class="anchor web" href="#experience">앱 화면 보기 <span aria-hidden="true">↓</span></a>
+            <button class="anchor web" type="button" id="play" aria-haspopup="dialog"><span aria-hidden="true">▶</span> 34초 시연 보기</button>
           </div>
         </div>
         <div class="device">
@@ -125,6 +125,22 @@
   </section>
 </main>
 <dialog aria-labelledby="caption"><div><p id="caption"></p><button type="button" id="dismiss">닫기</button></div><img id="view" alt=""></dialog>
+<dialog id="movie" aria-labelledby="movie-title">
+  <div><p id="movie-title">달빛 산책 · 개발 앱 무음 시연</p><button type="button" id="stop">닫기</button></div>
+  <section class="player">
+    <video src="assets/tour.mp4" width="720" height="1600" controls playsinline muted preload="none" aria-label="기기 연동부터 가사 탐색과 반응까지" aria-describedby="scene"></video>
+    <div class="chapters">
+      <nav aria-label="영상에서 원하는 장면으로 이동">
+        <button type="button" data-at="0" data-text="가상 곡 ‘달빛 산책’이 홈에 보입니다. 기기와 연동하기를 누릅니다."><time datetime="PT0S">00:00</time> <span>듣던 곡 연동하기</span></button>
+        <button type="button" data-at="4" data-text="곡 개요를 읽고 좋아요를 누릅니다. 다시 누르면 수가 원래대로 돌아옵니다."><time datetime="PT4S">00:04</time> <span>곡 개요와 좋아요</span></button>
+        <button type="button" data-at="13" data-text="‘lend’의 뜻을 읽는 사이 다음 줄로 강조가 옮겨 갑니다."><time datetime="PT13S">00:13</time> <span>번역과 단어 풀이</span></button>
+        <button type="button" data-at="23" data-text="이모지 메뉴를 열고 하트를 보냅니다. 누른 시점의 5초 구간에 기록합니다."><time datetime="PT23S">00:23</time> <span>그 순간에 반응하기</span></button>
+        <button type="button" data-at="29" data-text="재생 위치를 31초로 옮기면 다섯째 줄이 강조됩니다. 멈추면 반응 버튼이 사라집니다."><time datetime="PT29S">00:29</time> <span>탐색과 일시정지</span></button>
+      </nav>
+      <p id="scene"></p>
+    </div>
+  </section>
+</dialog>
 <script src="portfolio.js"></script>
 </body>
 </html>
