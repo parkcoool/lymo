@@ -1,23 +1,35 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FlatList, ViewToken } from "react-native";
 
+import usePlayerQueriesEnabled from "@/shared/hooks/usePlayerQueriesEnabled";
+
 type Opening = "waiting" | "readable" | "none";
 const WAIT_FOR_OPENING_MS = 10_000;
 const READ_OPENING_MS = 5_000;
 
 export default function useTracking<Item>(activeIndex: number, opening: Opening = "none") {
+  const active = usePlayerQueriesEnabled();
   const listRef = useRef<FlatList<Item>>(null);
   const [tracking, setTracking] = useState(false);
   // A new track/language mounts a new player. Never interrupt an existing
   // playback session for later generation updates or a retry.
   const [hold, setHold] = useState<"opening" | "details" | null>(opening === "none" ? null : "opening");
   const waiting = opening === "waiting";
-  const following = tracking && !hold;
+  const following = tracking && !hold && active;
+  const remaining = useRef<{ waiting: boolean; ms: number } | undefined>(undefined);
   useEffect(() => {
-    if (hold !== "opening") return;
-    const timer = setTimeout(() => setHold(null), waiting ? WAIT_FOR_OPENING_MS : READ_OPENING_MS);
-    return () => clearTimeout(timer);
-  }, [hold, waiting]);
+    if (hold !== "opening" || !active) return;
+    // Time spent in another app or behind a settings screen isn't reading time.
+    const ms = remaining.current?.waiting === waiting
+      ? remaining.current.ms
+      : waiting ? WAIT_FOR_OPENING_MS : READ_OPENING_MS;
+    const started = performance.now();
+    const timer = setTimeout(() => setHold(null), ms);
+    return () => {
+      clearTimeout(timer);
+      remaining.current = { waiting, ms: Math.max(0, ms - (performance.now() - started)) };
+    };
+  }, [active, hold, waiting]);
 
   const [visible, setVisible] = useState({ first: 0, last: -1 });
   const retryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -62,12 +74,13 @@ export default function useTracking<Item>(activeIndex: number, opening: Opening 
     };
   }, [following, scrollToActive]);
 
+  const [dragging, setDragging] = useState(false);
   const isVisible = activeIndex >= visible.first && activeIndex <= visible.last;
   useEffect(() => {
-    if (tracking || !isVisible) return;
+    if (tracking || !isVisible || !active || dragging) return;
     const timer = setTimeout(() => setTracking(true), 700);
     return () => clearTimeout(timer);
-  }, [isVisible, tracking]);
+  }, [active, dragging, isVisible, tracking]);
 
   const handleExpand = () => {
     if (hold === "opening") setHold("details");
@@ -77,6 +90,7 @@ export default function useTracking<Item>(activeIndex: number, opening: Opening 
     setTracking(true);
   };
   const handleDrag = () => {
+    setDragging(true);
     setHold(null);
     setTracking(false);
     scrollTarget.current = -1;
@@ -89,6 +103,7 @@ export default function useTracking<Item>(activeIndex: number, opening: Opening 
     handleScrollToIndexFailed,
     handleMoveToCurrent,
     handleDrag,
+    handleDragEnd: () => setDragging(false),
     handleExpand,
     showMoveToCurrent: !following && activeIndex >= 0 && !isVisible,
     currentIsAbove: activeIndex < visible.first,

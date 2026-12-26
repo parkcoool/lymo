@@ -831,6 +831,8 @@ function trackingPlayer(t, opening = "waiting") {
   let cursor;
   let index = 0;
   let view;
+  let now = 0;
+  let active = true;
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const changed = (old, next) => !old || next.some((value, i) => !Object.is(value, old[i]));
   const react = {
@@ -854,7 +856,8 @@ function trackingPlayer(t, opening = "waiting") {
     },
   };
   const useTracking = loadUtility("features/player/hooks/useTracking.ts", {
-    require: () => react, setTimeout, clearTimeout,
+    require: name => name === "react" ? react : { default: () => active },
+    performance: { now: () => now }, setTimeout, clearTimeout,
   });
   function render() {
     cursor = 0;
@@ -867,7 +870,8 @@ function trackingPlayer(t, opening = "waiting") {
   render();
   return {
     scrolls, unmount, get view() { return view; },
-    tick(ms) { t.mock.timers.tick(ms); render(); },
+    tick(ms) { now += ms; t.mock.timers.tick(ms); render(); },
+    focus(focused) { active = focused; render(); },
     update(value, active = index) { opening = value; index = active; render(); },
   };
 }
@@ -923,6 +927,7 @@ test("manual scroll cancels an opening hold and unmount cancels a failed scroll 
   player.tick(1300);
   player.view.handleDrag();
   player.update("readable", 2);
+  player.view.handleDragEnd();
   player.tick(20000);
   assert.deepEqual(player.scrolls, []);
   player.view.handleMoveToCurrent();
@@ -931,4 +936,46 @@ test("manual scroll cancels an opening hold and unmount cancels a failed scroll 
   player.unmount();
   t.mock.timers.tick(2000);
   assert.deepEqual(player.scrolls, [2]);
+});
+
+test("time spent offscreen does not consume the remaining reading time", t => {
+  const player = trackingPlayer(t);
+  player.tick(2000);
+  player.update("readable");
+  player.tick(1750);
+  player.focus(false);
+  player.tick(60000);
+  player.update("none", 5);
+  player.focus(true);
+  player.tick(3249);
+  assert.deepEqual(player.scrolls, []);
+  player.tick(1);
+  assert.deepEqual(player.scrolls, [5]);
+});
+
+test("an opening delivered in the background has a full five seconds on return", t => {
+  const player = trackingPlayer(t);
+  player.tick(800);
+  player.focus(false);
+  player.tick(20000);
+  player.update("readable");
+  player.tick(30000);
+  player.focus(true);
+  player.tick(4999);
+  assert.deepEqual(player.scrolls, []);
+  player.tick(1);
+  assert.deepEqual(player.scrolls, [0]);
+});
+
+test("a drag that starts before the first follow cancels its pending timer", t => {
+  const player = trackingPlayer(t);
+  player.tick(300);
+  player.view.handleDrag();
+  player.tick(0);
+  player.tick(2500);
+  assert.deepEqual(player.scrolls, []);
+  player.view.handleDragEnd();
+  player.tick(0);
+  player.tick(700);
+  assert.deepEqual(player.scrolls, [0]);
 });
