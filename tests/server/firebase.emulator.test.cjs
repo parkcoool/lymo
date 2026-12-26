@@ -294,13 +294,19 @@ test("Firebase rules and callables preserve owner boundaries and server-owned st
   await db.doc(`tracks/${retryTarget}`).set(fixtureTrack);
   const repairedStoryId = "retry-legacy-story-id";
   await db.doc(`stories/${repairedStoryId}`).set({ ...(await storyRef.get()).data(), trackId: retryTarget });
+  const oldOpening = { storyId: repairedStoryId, trackId: retryTarget, language: "ko",
+    opening: "이전 앱의 요약", previewVersion: "old-draft" };
+  await retryRef.child("review").set(oldOpening);
   const retryInput = { trackId: retryTarget, language: "ko", retry: true };
   const retries = await Promise.all([
     invoke("requestStory", retryInput, user),
     invoke("requestStory", retryInput, user),
   ]);
   assert.deepEqual(retries.map(({ result }) => result), [firstRetry.result, firstRetry.result]);
-  assert.equal((await waitForTerminal(retryRef)).storyId, repairedStoryId);
+  const recovered = await waitForTerminal(retryRef);
+  assert.equal(recovered.storyId, repairedStoryId);
+  assert.deepEqual(recovered.review, { storyId: repairedStoryId, trackId: retryTarget, language: "ko",
+    opening: oldOpening.opening, openingVersion: documentKey(oldOpening.opening) });
   const receipts = await db.collection("storyCompletionReceipts").where("storyId", "==", repairedStoryId).get();
   assert.equal(receipts.size, 1);
 
@@ -426,6 +432,11 @@ test("AI flags are private, bounded, idempotent and available during generation"
   assert.deepEqual((await call(preview)).result, { accepted: true });
   const partial = { ...preview, stage: "preview", version: "shared" };
   assert.deepEqual((await call(partial)).result, { accepted: true });
+  assert.equal((await call({ ...partial, line: 0 })).error.status, "NOT_FOUND");
+  await owned.child("review/lineMask").set("0");
+  assert.equal((await call({ ...partial, line: 0 })).error.status, "NOT_FOUND");
+  await owned.child("review/lineMask").set("1");
+  assert.deepEqual((await call({ ...partial, line: 0 })).result, { accepted: true });
   assert.deepEqual((await call({ ...input, storyId: previewId, reason: "unsafe", line: undefined })).result, { accepted: true });
   const otherId = documentKey(other.localId, "ko", trackId);
   const secondary = getDatabase(app).ref("storyRequestsV2/" + otherId);
@@ -444,7 +455,7 @@ test("AI flags are private, bounded, idempotent and available during generation"
   await doc.ref.update({ expiresAt: new Date(0) });
   await cleanExpiredServerData.run({});
   assert.equal((await doc.ref.get()).exists, false);
-  assert.equal((await flags.where("storyId", "==", previewId).get()).size, 3);
+  assert.equal((await flags.where("storyId", "==", previewId).get()).size, 4);
   assert.equal((await story.get()).data().userId, "bot");
   await Promise.all([story.delete(), track.delete()]);
 });

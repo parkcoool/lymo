@@ -140,7 +140,8 @@ export async function ensureDefaultStory({
       base,
       previewFields(job.checkpoint, job.sectionNotesErrorCode, previousGeneration),
       job.revision,
-      job.reviewVersion ?? documentKey("legacy", job.inputKey)
+      job.reviewVersion ?? documentKey("legacy", job.inputKey),
+      lyrics.length
     );
   }
 

@@ -19,6 +19,7 @@ export const BaseStoryFieldsSchema = OriginalBaseStoryFieldsSchema.extend({
   review: z.object({
     openingVersion: z.string().optional(),
     previewVersion: z.string().optional(),
+    lineMask: z.string().max(300).optional(),
   }).optional(),
   storyId: z.string(),
 });

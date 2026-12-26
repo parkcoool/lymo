@@ -72,9 +72,11 @@ export const requestStory = onCall({ enforceAppCheck }, async (request) => {
         ...search,
         // The foreground reader keeps a successful opening on retry.
         // Only carry that evidence, never the previous draft version.
-        ...(current?.review?.opening && current.review.trackId === search.trackId && current.review.language === language && {
+        ...(typeof current?.review?.opening === "string" && current.review.opening &&
+          typeof current.review.storyId === "string" && current.review.storyId &&
+          typeof search.trackId === "string" && current.review.trackId === search.trackId && current.review.language === language && {
           review: { storyId: current.review.storyId, trackId: current.review.trackId, language,
-            opening: current.review.opening, openingVersion: current.review.openingVersion },
+            opening: current.review.opening, openingVersion: documentKey(current.review.opening) },
         }),
         ...(sectionNotesAttempt ? { retrySectionNotes: true, sectionNotesAttempt } : {}),
         language,

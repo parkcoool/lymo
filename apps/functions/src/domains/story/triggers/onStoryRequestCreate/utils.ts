@@ -97,26 +97,39 @@ export interface FinishedStory {
   sectionNotesAttempt?: string;
 }
 
+// One character per lyric. Keep proof of which lines had a translation,
+// word or section note, without duplicating any of the text in a receipt.
+function previewLines(progress: StoryProgressFields, lineCount: number) {
+  const words = new Set(progress.wordNotes?.map(note => note.lyricIndex));
+  const sections = progress.sectionNotesFull ?? progress.sectionNotes;
+  const breaks = progress.sectionBreaks ?? [];
+  let section = 0;
+  return Array.from({ length: lineCount }, (_, line) => {
+    if (line > breaks[section]) section++;
+    return progress.lyricTranslations?.[line] || words.has(line) || sections?.[section] ? "1" : "0";
+  }).join("");
+}
+
 export async function publishPreview(
   request: ActiveRequest,
   storyId: string,
   base: ReturnType<typeof storyFields>,
   progress: StoryProgressFields,
   revision: number,
-  previewVersion: string
+  previewVersion: string,
+  lineCount: number
 ) {
+  const lineMask = previewLines(progress, lineCount);
+  const visible = progress.overviewFull || progress.overview || lineMask.includes("1");
   await updateActiveRequest(request, (record, updatedAt) => {
     if (record.status === "IN_PROGRESS" &&
       typeof record.progressRevision === "number" && record.progressRevision >= revision) return;
 
-    const visible = !!(progress.overviewFull || progress.overview ||
-      Object.values(progress.lyricTranslations ?? {}).some(Boolean) ||
-      Object.values(progress.sectionNotesFull ?? progress.sectionNotes ?? {}).some(Boolean) || progress.wordNotes?.length);
     return {
       ...record,
       ...base,
       ...(visible && { review: { ...(record.review as object | undefined), storyId, trackId: base.trackId,
-        language: base.language, previewVersion } }),
+        language: base.language, previewVersion, lineMask } }),
       ...progress,
       sectionNotesErrorCode: progress.sectionNotesErrorCode ?? null,
       updatedAt,

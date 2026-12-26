@@ -7,7 +7,7 @@ export type SectionNotesStatus = NonNullable<StoryProgressFields["sectionNotesSt
 export type PlayableStoryFields = BaseStoryFields &
   Partial<Omit<GeneratedStoryFields, "sectionNotesStatus">> &
   Pick<StoryProgressFields, "sectionNotesStatus"> & {
-    review?: { requestId: string; previewVersion?: string; openingVersion?: string };
+    review?: { requestId: string; previewVersion?: string; openingVersion?: string; lineMask?: string };
   };
 
 export interface PlayableStory {
@@ -77,6 +77,9 @@ function mergeFields(previous: PlayableStoryFields, next: PlayableStoryFields): 
 
 export function mergeStoryProgress(previous: StoryProgress | null, next: StoryProgress): StoryProgress {
   if (!previous || previous.id !== next.id || next.status === "FINISHED") return next;
+  // A retry may replace the whole draft while keeping the same story ID.
+  if (previous.data.review?.previewVersion &&
+    previous.data.review.previewVersion !== next.data.review?.previewVersion) return next;
   return {
     ...next,
     data: mergeFields(previous.data, next.data),
@@ -89,10 +92,11 @@ export function mergeStoryProgress(previous: StoryProgress | null, next: StoryPr
 export function reportVersion(story: PlayableStoryFields, stored: boolean, opening: boolean, line?: number):
   Pick<ReportStoryInput, "stage" | "version" | "requestId"> | undefined {
   const review = story.review;
-  if (opening && line === undefined && !stored && review?.openingVersion) {
+  if (opening && line === undefined && !stored) {
+    if (!review?.openingVersion) return;
     return { stage: "opening", version: review.openingVersion, requestId: review.requestId };
   }
-  if (review?.previewVersion) {
+  if (review?.previewVersion && (line === undefined || review.lineMask?.[line] === "1")) {
     return { stage: "preview", version: review.previewVersion, requestId: review.requestId };
   }
   if (stored) return { stage: "saved", version: story.updatedAt };

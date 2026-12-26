@@ -901,6 +901,25 @@ test("reports pin a published output across preview replacement and a section-on
   assert.equal(opening.version, "first");
 });
 
+test("preview reports follow the shown generation and a published line, never stale drafts", () => {
+  const { mergeStoryProgress, getStoryPreview, reportVersion } = loadExports("entities/story/utils/storyPresentation.ts");
+  const base = { status: "IN_PROGRESS", storyId: "id" };
+  const previous = getStoryPreview({ ...base, overview: "old",
+    readyFields: { overview: true }, lyricTranslations: { 1: "old" },
+    review: { previewVersion: "old", lineMask: "01" } }, 2, "r");
+  const fresh = getStoryPreview({ ...base, review: { previewVersion: "new", lineMask: "10" },
+    lyricTranslations: { 0: "new" } }, 2, "r");
+  const merged = mergeStoryProgress(previous, fresh);
+  assert.equal(merged.data.overview, undefined);
+  assert.equal(merged.readyFields?.overview, undefined);
+  assert.equal(mergeStoryProgress(previous, getStoryPreview(base, 2, "r")).data.lyricTranslations, undefined);
+  assert.equal(reportVersion(merged.data, false, true), undefined);
+  assert.equal(reportVersion(merged.data, false, false, 1), undefined);
+  assert.equal(reportVersion(merged.data, false, false, 0).version, "new");
+  assert.equal(reportVersion(previous.data, false, false, 0), undefined);
+  assert.equal(reportVersion(previous.data, false, false, 1).version, "old");
+});
+
 const readUpdate = loadUtility("entities/story/apis/readStoryUpdate.ts", {
   require: () => require("../../apps/functions/lib/packages/schemas/src/rtdb.js"),
 });

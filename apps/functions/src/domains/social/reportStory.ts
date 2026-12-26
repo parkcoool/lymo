@@ -19,7 +19,7 @@ async function visiblePreview(uid: string, requestId: string | undefined, trackI
   const active = (await admin.database().ref("storyRequestsV2/" + requestId).get()).val();
   if (active?.ownerUid !== uid || active.review?.storyId !== storyId ||
     active.review.trackId !== trackId || active.review.language !== language) throw unavailable();
-  return active.review as { previewVersion?: string; opening?: string; openingVersion?: string };
+  return active.review as { lineMask?: string; previewVersion?: string; opening?: string; openingVersion?: string };
 }
 
 // One issue per output, position and reason. Never store reporter identity,
@@ -31,7 +31,8 @@ export const reportStory = onCall({ enforceAppCheck }, async (request): Promise<
   const review = stage === "saved" ? undefined : await visiblePreview(uid, requestId, trackId, language, storyId);
   const opening = stage === "opening" ? review?.opening : undefined;
   if (stage === "opening" && (!opening || review?.openingVersion !== version)) throw unavailable();
-  if (stage === "preview" && review?.previewVersion !== version) throw unavailable();
+  if (stage === "preview" && (review?.previewVersion !== version ||
+    (line !== undefined && review.lineMask?.[line] !== "1"))) throw unavailable();
   const db = admin.firestore();
   const ref = db.collection("storyReports").doc(documentKey(storyId, stage, version, line ?? -1, reason));
 
