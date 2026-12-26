@@ -28,10 +28,10 @@ export default function Intro({ coverColor, sample, children, ...track }: IntroP
   const size = width / fontScale < 340 ? 64 : 85;
   return (
     <LinearGradient style={styles.wrapper} colors={[coverColor, colors.background]}>
-      {track.title ? <Artwork sample={sample} title={track.title} image={track.image} uri={track.inline} size={size} radius={10} />
+      {track.title ? <Artwork testID="reader-album-cover" sample={sample} title={track.title} image={track.image} uri={track.inline} size={size} radius={10} />
         : <Skeleton height={size} width={size} />}
       <View style={styles.info}>
-        {track.title ? <Text accessibilityRole="header" style={styles.title} numberOfLines={3}>{track.title}</Text> :
+        {track.title ? <Text testID="reader-track-title" accessibilityRole="header" style={styles.title} numberOfLines={3}>{track.title}</Text> :
           <Skeleton height={25} width="75%" />}
         {artist ? <Text style={styles.artist} numberOfLines={2}>{artist}</Text> : <Skeleton width="46%" opacity={0.4} />}
         {!!detail && <Text style={styles.detail} numberOfLines={1}>{detail}</Text>}

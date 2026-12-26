@@ -117,6 +117,31 @@ def example():
     print("PASS  Saved line and expression, restarted, canceled deletion and returned to line 2", flush=True)
 
 
+def check_header():
+    smoke.wait_for("읽기 전용")
+    screen = smoke.nodes()
+    def bounds(name):
+        item = next(n for n in screen if n.get("resource-id", "").endswith(name))
+        return tuple(map(int, re.findall(r"\d+", item.get("bounds"))))
+    toolbar = next(n for n in screen if n.get("content-desc") == "읽기 설정")
+    edge = int(re.findall(r"\d+", toolbar.get("bounds"))[3])
+    left, top, right, bottom = bounds("reader-album-cover")
+    _, title_top, _, title_bottom = bounds("reader-track-title")
+    if top <= edge or abs((right - left) - (bottom - top)) > 2 or title_top <= edge or title_bottom <= title_top:
+        raise RuntimeError("Cover or title is obscured on first open")
+    print("PASS  Full album cover and title start below the toolbar", flush=True)
+
+
+def scroll_to(label):
+    width, height = map(int, smoke.shell("wm", "size").split()[-1].split("x"))
+    for _ in range(12):
+        if any(label in (n.get("text"), n.get("content-desc")) for n in smoke.nodes()):
+            return
+        smoke.shell("input", "swipe", str(width // 2), str(height * 4 // 5), str(width // 2), str(height // 3), "340")
+        time.sleep(0.4)
+    raise RuntimeError("Could not scroll to " + label)
+
+
 def long_track():
     smoke.start()
     tap("검색")
@@ -129,10 +154,7 @@ def long_track():
     smoke.shell("input", "keyevent", "66")
     tap("Rain Archive, Window Seat", prefix=True)
     smoke.wait_for("시간 정보가 없어요. 원하는 줄로 직접 이동할 수 있어요.")
-    header = next(n for n in smoke.nodes() if n.get("text") == "Rain Archive")
-    _, top, _, bottom = map(int, re.findall(r"\d+", header.get("bounds")))
-    if bottom <= top:
-        raise RuntimeError("Track title is obscured on first open")
+    check_header()
     tap("가사에서 찾기")
     tap("가사 검색")
     smoke.shell("input", "text", "117")
@@ -193,11 +215,15 @@ def long_track():
         raise RuntimeError("Last translation is too close to the system bar")
     print("PASS  Last translation above bottom overlay", flush=True)
     tap("Window 128 holds the afternoon rain", selected=True)
+    scroll_to("이 줄의 해석 신고")
     tap("이 줄의 해석 신고")
+    smoke.wait_for("128번째 줄  ·  한국어 해석")
+    scroll_to("번역이 틀리거나 어색해요")
     tap("번역이 틀리거나 어색해요")
     tap("신고 보내기")
     smoke.wait_for("신고를 접수했어요")
     tap("확인")
+    smoke.expect_count("lastLineReports", 1)
     smoke.wait_for("Window 128 holds the afternoon rain", selected=True)
     print("PASS  Report the translation on line 128 and return to the same line", flush=True)
 

@@ -31,8 +31,8 @@ const paletteArt = require("../../../assets/covers/palette.webp");
 
 // One illustrated contact sheet for recordings with missing or inaccessible
 // covers. Each window takes one tile, inset slightly to avoid adjacent edges.
-const Artwork = memo(function Artwork({ title, uri, image, size, radius = 9, sample = false, fallback }: {
-  title: string; uri?: string | null; image?: ImageRef; size: number; radius?: number; sample?: boolean; fallback?: number;
+const Artwork = memo(function Artwork({ title, uri, image, size, radius = 9, sample = false, fallback, testID }: {
+  testID?: string; title: string; uri?: string | null; image?: ImageRef; size: number; radius?: number; sample?: boolean; fallback?: number;
 }) {
   const [failed, setFailed] = useState<string | ImageRef>();
   const index = fallback ?? edition(title);
@@ -41,7 +41,7 @@ const Artwork = memo(function Artwork({ title, uri, image, size, radius = 9, sam
   const persistent = !image && !!source && /^https:/i.test(source);
   const unit = size * 1.025;
   const pad = (unit - size) / 2;
-  return <View style={[styles.frame, { width: size, height: size, borderRadius: radius }]}>
+  return <View testID={testID} style={[styles.frame, { width: size, height: size, borderRadius: radius }]}>
     {sample ? <Image source={moonArt} resizeMode="cover" style={styles.cover} accessible={false} fadeDuration={0} /> :
       target && target !== failed ? <ExpoImage source={image ?? { uri: source }} contentFit="cover" transition={120}
         cachePolicy={persistent ? "memory-disk" : "none"} style={styles.cover} onError={() => setFailed(target)} accessible={false} /> :
