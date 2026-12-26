@@ -136,12 +136,12 @@ internal object MediaSessions {
       controllers.remove(token)?.let { it.controller.unregisterCallback(it.callback) }
     }
 
-    fun stop() {
+    fun stop(notify: Boolean = true) {
       if (registered) manager.removeOnActiveSessionsChangedListener(sessionsChanged)
       registered = false
       for (token in controllers.keys.toList()) remove(token)
       order = emptyList()
-      changed(null)
+      if (notify) changed(null)
     }
   }
 }
@@ -200,10 +200,11 @@ internal data class CurrentMedia(
       if (playback.state in setOf(PlaybackState.STATE_NONE, PlaybackState.STATE_STOPPED, PlaybackState.STATE_ERROR)) {
         return null
       }
-      val title = metadata.getString(MediaMetadata.METADATA_KEY_TITLE)?.trim()?.takeIf { it.length in 1..200 }
-        ?: return null
-      val artist = metadata.getString(MediaMetadata.METADATA_KEY_ARTIST)?.trim()?.takeIf { it.length in 1..200 }
-        ?: return null
+      val title = mediaLabel(metadata.getString(MediaMetadata.METADATA_KEY_TITLE),
+        metadata.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)) ?: return null
+      val artist = mediaLabel(metadata.getString(MediaMetadata.METADATA_KEY_ARTIST),
+        metadata.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST),
+        metadata.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE)) ?: return null
       val duration = metadata.getLong(MediaMetadata.METADATA_KEY_DURATION).takeIf { it / 1000 in 1L..3600L }
         ?: return null
       return CurrentMedia(
@@ -220,6 +221,10 @@ internal data class CurrentMedia(
     }
   }
 }
+
+// Some players only provide the fields used in Android's compact media controls.
+internal fun mediaLabel(vararg fields: String?): String? =
+  fields.firstNotNullOfOrNull { field -> field?.trim()?.takeIf { it.length in 1..200 } }
 
 internal fun playbackPositionAt(
   position: Long,

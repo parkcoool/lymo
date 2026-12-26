@@ -1,27 +1,29 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 import MediaNotificationListenerModule, { type MediaSessionInfo } from "modules/media-notification-listener";
 
 import { useDeviceMediaStore } from "@/entities/deviceMedia/models/deviceMediaStore";
+import { isAppInForeground, subscribeToAppState } from "@/shared/utils/appForeground";
 
 import useCheckNotificationListenerPermission from "./useCheckNotificationListenerPermission";
 
 export default function useSyncDeviceMedia() {
   const { setData, setObservationError, setObserving, observationAttempt } = useDeviceMediaStore();
-  const granted = useCheckNotificationListenerPermission();
+  const foreground = useSyncExternalStore(subscribeToAppState, isAppInForeground);
+  const granted = useCheckNotificationListenerPermission(foreground);
   const queryClient = useQueryClient();
 
   useEffect(() => {
-    if (!granted) {
+    if (!granted || !foreground) {
       setData(null);
-      setObserving(false);
+      setObserving(granted);
       return;
     }
 
     let active = true;
     const handleSession = (session: MediaSessionInfo) => {
-      if (!active) return;
+      if (!active || !isAppInForeground()) return;
       if (
         !session.hasSession ||
         !session.title?.trim() ||
@@ -49,11 +51,11 @@ export default function useSyncDeviceMedia() {
     async function start() {
       try {
         await MediaNotificationListenerModule.startObservingMediaSession();
-        if (!active) return;
+        if (!active || !isAppInForeground()) return;
         handleSession(MediaNotificationListenerModule.getCurrentMediaSession());
         setObservationError(false);
       } catch {
-        if (!active) return;
+        if (!active || !isAppInForeground()) return;
         setData(null);
         setObservationError(true);
         void queryClient.invalidateQueries({ queryKey: ["notification-listener-permission"] });
@@ -68,5 +70,5 @@ export default function useSyncDeviceMedia() {
       subscription.remove();
       MediaNotificationListenerModule.stopObservingMediaSession();
     };
-  }, [granted, observationAttempt, queryClient, setData, setObservationError, setObserving]);
+  }, [foreground, granted, observationAttempt, queryClient, setData, setObservationError, setObserving]);
 }

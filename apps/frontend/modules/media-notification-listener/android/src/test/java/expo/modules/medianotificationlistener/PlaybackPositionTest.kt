@@ -5,6 +5,13 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class PlaybackPositionTest {
+  @Test fun emptyAndOversizedLabelsUseOnlyTheNextValidMediaField() {
+    assertEquals("가수", mediaLabel(" 가수 ", "다른 가수"))
+    assertEquals("노래 제목", mediaLabel(null, " ", " 노래 제목 "))
+    assertEquals("Artist", mediaLabel("X".repeat(201), "Artist"))
+    assertNull(mediaLabel(null, "", " ", "Z".repeat(210)))
+  }
+
   @Test fun playingUsesUpdatedPositionAndSpeed() {
     assertEquals(4_000L, playbackPositionAt(1_000, 20_000, 1.5f, true, 3_000, 5_000))
   }

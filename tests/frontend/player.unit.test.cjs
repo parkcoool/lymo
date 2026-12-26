@@ -174,7 +174,11 @@ test("briefly missing media clears the display while preserving the user's sync 
   let cleanup;
   const hooks = loadExports("entities/deviceMedia/hooks/useSyncDeviceMedia.ts", {
     require(name) {
-      if (name === "react") return { useEffect: (start) => { cleanup = start(); } };
+      if (name === "react") return {
+        useEffect: (start) => { cleanup = start(); },
+        useSyncExternalStore: (_, current) => current(),
+      };
+      if (name === "@/shared/utils/appForeground") return { isAppInForeground: () => true };
       if (name === "@tanstack/react-query") return { useQueryClient: () => ({}) };
       if (name === "@/shared/models/syncStore") {
         return { useSyncStore: () => ({ setIsSynced: (value) => { preference = value; } }) };

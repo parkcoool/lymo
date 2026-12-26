@@ -19,5 +19,6 @@ export type PlaybackClockInfo = { hasSession: false } | ({ hasSession: true } & 
 export type MediaSessionInfo = { hasSession: false } | ({ hasSession: true } & MediaSession);
 
 export type MediaNotificationListenerModuleEvents = {
+  onPlaybackClockChanged: (event: { sessionKey: string }) => void;
   onMediaSessionChanged: (mediaSessionInfo: MediaSessionInfo) => void;
 };

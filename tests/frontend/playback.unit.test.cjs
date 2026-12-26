@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const {
-  reactionTime, samplePlayback,
+  nextPlaybackDelay, reactionTime, samplePlayback,
 } = require("../../apps/frontend/src/entities/player/utils/playbackFrame.ts");
 
 const clock = (position, overrides = {}) => ({
@@ -67,4 +67,31 @@ test("missing, stale and invalid playback cannot update a line or send a reactio
     assert.equal(read(initial, invalid, 300), undefined);
     assert.equal(reactionTime(invalid, "A", 60), undefined);
   }
+});
+
+test("wake at the nearest lyric or bucket boundary, including offset, gaps and twofold speed", () => {
+  assert.equal(nextPlaybackDelay(clock(0), lines, 0), 500);
+  assert.equal(nextPlaybackDelay(clock(2870), lines, 0), 130);
+  assert.equal(nextPlaybackDelay(clock(2750, { playbackSpeed: 2 }), lines, 0.15), 50);
+  assert.equal(nextPlaybackDelay(clock(4910), lines, 0.8), 90);
+  assert.equal(nextPlaybackDelay(clock(1), lines, -0.12), 119);
+  assert.equal(nextPlaybackDelay(clock(2999), lines, 0), 32);
+  assert.equal(nextPlaybackDelay(clock(999, { isPlaying: false }), lines, 0), 2000);
+  assert.equal(nextPlaybackDelay({ hasSession: false }, lines, 0), 500);
+  assert.equal(nextPlaybackDelay(clock(null), lines, 0), 500);
+  assert.equal(nextPlaybackDelay(clock(500, { playbackSpeed: NaN }), lines, 0), 500);
+});
+
+test("adaptive clock keeps every visual transition with 80% fewer reads on a 60 second timeline", () => {
+  let samples = 0;
+  let changes = 0;
+  let previous;
+  for (let ms = 0; ms < 60_000; ms += nextPlaybackDelay(clock(ms), lines, 0)) {
+    const current = read(previous, clock(ms), ms);
+    samples++;
+    if (current.frame !== previous?.frame) changes++;
+    previous = current;
+  }
+  assert.equal(changes, 28);
+  assert.equal(samples, 120);
 });

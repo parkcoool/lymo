@@ -19,8 +19,8 @@ import { styles } from "./styles";
 
 const OPTIONS = [
   { value: "always", description: "이야기가 준비된 곡마다 받아요." },
-  { value: "normal", description: "흥미로운 이야기가 있으면 받아요." },
-  { value: "minimal", description: "특별한 이야기가 있을 때만 받아요." },
+  { value: "normal", description: "한 시간에 한 번까지 받아요." },
+  { value: "minimal", description: "세 시간에 한 번까지 받아요." },
   { value: "never", description: "알림과 백그라운드 전송을 멈춰요." },
 ] as const;
 

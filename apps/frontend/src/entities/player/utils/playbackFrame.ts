@@ -26,7 +26,32 @@ export function reactionTime(
   return seconds >= 0 && seconds < durationSeconds ? seconds : undefined;
 }
 
-/** Sample at 10 Hz. Keep the same frame until the screen actually changes. */
+/**
+ * Native clock events handle pauses and seeks. Between those events, aim for
+ * the next lyric boundary or reaction bucket. A watchdog catches missing ticks.
+ */
+export function nextPlaybackDelay(
+  clock: PlaybackClockInfo,
+  rows: Timeline,
+  delaySeconds: number
+): number {
+  if (!clock.hasSession) return 500;
+  if (!clock.isPlaying) return 2000;
+  const { position, playbackSpeed } = clock;
+  if (position == null || !Number.isFinite(position) || position < 0 ||
+    !Number.isFinite(playbackSpeed) || playbackSpeed <= 0) return 500;
+  const offset = position + delaySeconds * 1000;
+  let remaining = 5000 - (position % 5000);
+  for (const { lyric } of rows) {
+    const start = lyric.start * 1000 - offset;
+    const end = lyric.end * 1000 - offset;
+    if (start > 0 && start < remaining) remaining = start;
+    if (end > 0 && end < remaining) remaining = end;
+  }
+  return Math.max(32, Math.min(500, Math.ceil(remaining / playbackSpeed)));
+}
+
+/** Keep the same frame until the screen actually changes. */
 export function samplePlayback(
   previous: PlaybackSample | undefined,
   clock: PlaybackClockInfo,

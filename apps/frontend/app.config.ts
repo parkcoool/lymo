@@ -13,7 +13,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   platforms: ["android"],
   icon: "./assets/icon.png",
   splash: {
-    backgroundColor: "#161616",
+    backgroundColor: "#0E0E10",
     image: "./assets/splash-image.png",
     resizeMode: "contain",
   },
@@ -24,7 +24,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       foregroundImage: "./assets/icon-foreground.png",
       monochromeImage: "./assets/icon-foreground.png",
       backgroundImage: "./assets/icon-background.png",
-      backgroundColor: "#161616",
+      backgroundColor: "#0E0E10",
     },
     permissions: [
       "INTERNET",

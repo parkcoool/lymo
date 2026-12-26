@@ -49,7 +49,13 @@ class MediaNotificationListenerService : NotificationListenerService() {
       unregisterReceiver(notificationPermissions)
       receiverRegistered = false
     }
-    clearObserver()
+    // WorkManager may change its own receivers when a job starts. Android can
+    // rebind this listener in response. A rebind isn't a track change. Keep the
+    // unique job if still permitted. The worker checks the live session before
+    // both data transfer and delivery, even while the observer is detached.
+    observer?.stop(notify = false)
+    observer = null
+    if (!InsightSettings.canWork(this)) InsightWork.schedule(applicationContext, null)
   }
 
   private fun updateMonitoring() {

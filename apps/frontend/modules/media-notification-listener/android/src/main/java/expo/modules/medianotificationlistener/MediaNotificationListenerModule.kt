@@ -10,6 +10,10 @@ import android.util.Base64
 import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import kotlin.math.roundToInt
 
@@ -21,10 +25,11 @@ class MediaNotificationListenerModule : Module() {
   @Volatile private var encodedArtwork: String? = null
   private var artwork: Bitmap? = null
   private var artworkGeneration: Int? = null
+  private var rendering: Job? = null
 
   override fun definition() = ModuleDefinition {
     Name("MediaNotificationListener")
-    Events("onMediaSessionChanged")
+    Events("onMediaSessionChanged", "onPlaybackClockChanged")
 
     Function("hasNotificationListenerPermission") { MediaSessions.hasAccess(context) }
     Function("openNotificationListenerSettings") {
@@ -50,8 +55,10 @@ class MediaNotificationListenerModule : Module() {
 
   private fun onMediaChanged(media: CurrentMedia?) {
     val previous = current
-    if (media?.hasSameMetadata(previous) == true && previous?.token == media.token) {
+    if (media?.hasSameMetadata(previous) == true && previous?.token == media.token &&
+      artworkGeneration == media.artwork?.generationId) {
       current = media
+      if (previous.playback !== media.playback) notifyClock(media)
       return
     }
     val identityChanged = previous?.sessionKey != media?.sessionKey
@@ -61,17 +68,37 @@ class MediaNotificationListenerModule : Module() {
     val artworkChanged = when {
       newArtwork == null || artwork == null -> newArtwork !== artwork
       newArtwork === artwork -> generation != artworkGeneration
-      else -> newArtwork.isRecycled || artwork?.isRecycled == true || !newArtwork.sameAs(artwork)
+      // Comparing pixel buffers on the main thread stalls large album updates.
+      else -> true
     }
-    if (identityChanged || uriChanged || artworkChanged) {
+    val changed = identityChanged || uriChanged || artworkChanged
+    if (changed) {
+      rendering?.cancel()
+      rendering = null
       artwork = newArtwork
       artworkGeneration = generation
-      encodedArtwork = newArtwork?.let(::encodeArtwork)
+      encodedArtwork = null
     }
     current = media
-    if (identityChanged || uriChanged || artworkChanged) {
-      sendEvent("onMediaSessionChanged", snapshot(media))
+    if (media != null && !identityChanged && previous?.playback !== media.playback) notifyClock(media)
+    if (!changed) return
+    // Metadata and the clock do not need to wait for a bitmap conversion.
+    // Cancellation and the identity checks protect against quick track changes.
+    if (identityChanged || newArtwork == null) sendEvent("onMediaSessionChanged", snapshot(media))
+    if (media == null || newArtwork == null) return
+    val session = media.sessionKey
+    rendering = appContext.mainQueue.launch {
+      val encoded = withContext(Dispatchers.Default) { encodeArtwork(newArtwork) }
+      val latest = current ?: return@launch
+      if (session != latest.sessionKey || artwork !== newArtwork || artworkGeneration != generation ||
+        !MediaSessions.hasAccess(context)) return@launch
+      encodedArtwork = encoded
+      sendEvent("onMediaSessionChanged", snapshot(latest))
     }
+  }
+
+  private fun notifyClock(media: CurrentMedia) {
+    sendEvent("onPlaybackClockChanged", mapOf("sessionKey" to media.sessionKey))
   }
 
   private fun encodeArtwork(bitmap: Bitmap): String? {
@@ -83,8 +110,10 @@ class MediaNotificationListenerModule : Module() {
         (bitmap.height * scale).roundToInt().coerceAtLeast(1), true
       )
       val output = ByteArrayOutputStream()
-      if (!thumbnail.compress(Bitmap.CompressFormat.PNG, 100, output)) return null
-      "data:image/png;base64," + Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
+      @Suppress("DEPRECATION")
+      val format = if (android.os.Build.VERSION.SDK_INT >= 30) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP
+      if (!thumbnail.compress(format, 88, output)) return null
+      "data:image/webp;base64," + Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
     }.getOrNull()
   }
 
@@ -113,6 +142,8 @@ class MediaNotificationListenerModule : Module() {
   }
 
   private fun stop() {
+    rendering?.cancel()
+    rendering = null
     observer?.stop()
     observer = null
   }

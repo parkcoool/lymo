@@ -5,7 +5,7 @@ import MediaNotificationListenerModule from "modules/media-notification-listener
 
 import type { LyricRow } from "@/entities/player/ui/Lyrics/Lyrics";
 import {
-  reactionTime, samplePlayback, type PlaybackFrame, type PlaybackSample,
+  nextPlaybackDelay, reactionTime, samplePlayback, type PlaybackFrame, type PlaybackSample,
 } from "@/entities/player/utils/playbackFrame";
 import usePlayerQueriesEnabled from "@/shared/hooks/usePlayerQueriesEnabled";
 import { isAppInForeground } from "@/shared/utils/appForeground";
@@ -27,25 +27,36 @@ export default function usePlaybackFrame(
       setFrame(undefined);
       return;
     }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let stopped = false;
     const update = () => {
-      if (!isAppInForeground()) return;
+      clearTimeout(timer);
+      if (stopped || !isAppInForeground()) return;
       try {
+        const clock = MediaNotificationListenerModule.getCurrentPlaybackClock();
         const sample = samplePlayback(
-          last.current, MediaNotificationListenerModule.getCurrentPlaybackClock(),
+          last.current, clock,
           sessionKey, performance.now(), rows, delaySeconds, durationSeconds
         );
         if (sample?.frame !== last.current?.frame) setFrame(sample?.frame);
         last.current = sample;
+        timer = setTimeout(update, nextPlaybackDelay(clock, rows, delaySeconds));
       } catch {
+        stopped = true;
         last.current = undefined;
         setFrame(undefined);
-        clearInterval(interval);
         void queryClient.invalidateQueries({ queryKey: ["notification-listener-permission"] });
       }
     };
-    const interval = setInterval(update, 100);
+    const subscription = MediaNotificationListenerModule.addListener("onPlaybackClockChanged", (event) => {
+      if (event.sessionKey === sessionKey) update();
+    });
     update();
-    return () => clearInterval(interval);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      subscription.remove();
+    };
   }, [sessionKey, enabled, rows, delaySeconds, durationSeconds, queryClient]);
 
   // Tap time is independent of render cadence and the user's lyric offset.
