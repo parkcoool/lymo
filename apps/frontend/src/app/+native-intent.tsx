@@ -3,7 +3,7 @@
 export function redirectSystemPath({ path }: { path: string; initial: boolean }): string {
   if (typeof path !== "string" || path.length > 320) return "/";
   const route = path.replace(/^lymoapp:\/\/\/?/i, "").replace(/^\//, "");
-  if (/^(?:sample|library|search|setting(?:\/(?:fonts|activity|insight))?)\/?$/.test(route)) {
+  if (/^(?:sample|library|search|setting(?:\/(?:fonts|activity|insight|data))?)\/?$/.test(route)) {
     return "/" + route.replace(/\/$/, "");
   }
   // Notification links contain a public catalog key. Reject repeated fields,

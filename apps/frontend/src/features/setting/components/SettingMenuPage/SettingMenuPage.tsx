@@ -58,6 +58,8 @@ export default function SettingMenuPage() {
               {(error || savingFailed) && <Notice title="기록 설정을 저장하거나 읽지 못했어요" onPress={retry} />}
               <SettingItem title="내 감상 통계" icon={<Glyph name="stats" size={21} />}
                 onPress={() => router.push("/setting/activity")} />
+              <SettingItem title="데이터 사용 안내" icon={<Glyph name="details" size={21} />}
+                onPress={() => router.push("/setting/data")} />
               <PrivacyTipItem />
             </View>
             <Text style={styles.footnote} textBreakStrategy="balanced">최근 기록, 가사, 표현은 이 기기에만 저장해요.{"\n"}앱을 삭제하면 함께 지워져요.</Text>

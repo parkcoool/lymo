@@ -25,6 +25,7 @@ export default function SettingLayout() {
         ),
       }}>
         <Stack.Screen name="index" options={{ title: "설정" }} />
+        <Stack.Screen name="data" options={{ title: "데이터 사용 안내" }} />
         <Stack.Screen name="activity" options={{ title: "내 감상 통계" }} />
         <Stack.Screen name="fonts" options={{ title: "글꼴 라이선스" }} />
         <Stack.Screen name="insight" options={{ title: "인사이트 알림" }} />
