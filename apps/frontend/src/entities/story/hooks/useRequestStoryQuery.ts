@@ -3,12 +3,11 @@ import type { RequestStoryInput, RequestStoryOutput } from "@lymo/schemas/functi
 import { StoryRequestSchema, type StoryRequest } from "@lymo/schemas/rtdb";
 import type { Language } from "@lymo/schemas/shared";
 import { onValue, ref } from "@react-native-firebase/database";
-import { httpsCallable } from "@react-native-firebase/functions";
 import { experimental_streamedQuery as streamedQuery, useQuery } from "@tanstack/react-query";
 import { useRef } from "react";
 
 import database from "@/core/database";
-import functions from "@/core/functions";
+import { callable } from "@/core/functions";
 import KnownError from "@/shared/errors/KnownError";
 import usePlayerQueriesEnabled from "@/shared/hooks/usePlayerQueriesEnabled";
 import { runWhenForeground } from "@/shared/utils/appForeground";
@@ -17,7 +16,7 @@ import { createStreamChannel } from "@/shared/utils/createStreamChannel";
 import getStoryById from "../apis/getStoryById";
 import { getStoryPreview, mergeStoryProgress, type StoryProgress } from "../utils/storyPresentation";
 
-const requestStory = httpsCallable<RequestStoryInput, RequestStoryOutput>(functions, "requestStory");
+const requestStory = callable<RequestStoryInput, RequestStoryOutput>("requestStory");
 const REQUEST_TIMEOUT_MS = 6 * 60 * 1000;
 
 type RetryRequest = { mode: "all" } | { mode: "sectionNotes"; attempt: string };
@@ -42,7 +41,7 @@ export default function useRequestStoryQuery(
         const input: RequestStoryInput = retryRequest?.mode === "sectionNotes"
           ? { trackId, language, retrySectionNotes: true, sectionNotesAttempt: retryRequest.attempt }
           : { trackId, language, ...(retryRequest?.mode === "all" ? { retry: true } : {}) };
-        const { data } = await runWhenForeground(signal, () => requestStory(input));
+        const { data } = await runWhenForeground(signal, () => requestStory(input, signal));
         if (signal.aborted) return;
 
         const channel = createStreamChannel<StoryRequest>();

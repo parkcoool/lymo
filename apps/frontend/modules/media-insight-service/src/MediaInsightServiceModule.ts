@@ -10,6 +10,7 @@ declare class MediaInsightServiceModule extends NativeModule<MediaInsightService
   requestPostNotificationPermission(): void;
   openNotificationSettings(): void;
   setDebugEmulatorHost(host: string): void;
+  refreshCallableCredentials(uid: string): Promise<void>;
 }
 
 export default requireNativeModule<MediaInsightServiceModule>("MediaInsightService");

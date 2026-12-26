@@ -1,22 +1,19 @@
 import type { RecordStoryViewInput, RecordStoryViewOutput } from "@lymo/schemas/functions";
-import { httpsCallable } from "@react-native-firebase/functions";
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 
-import functions from "@/core/functions";
+import { retryTransient } from "@/core/callableRecovery";
+import { callable } from "@/core/functions";
 import updateCachedStoryStats from "@/entities/story/utils/updateCachedStoryStats";
 
-const recordStoryView = httpsCallable<RecordStoryViewInput, RecordStoryViewOutput>(
-  functions,
-  "recordStoryView"
-);
+const recordStoryView = callable<RecordStoryViewInput, RecordStoryViewOutput>("recordStoryView");
 
 export default function useIncreaseViews(storyId?: string) {
   const recorded = useRef(new Set<string>());
   const inFlight = useRef(new Set<string>());
   const { mutate } = useMutation({
     mutationFn: async (id: string) => (await recordStoryView({ storyId: id })).data,
-    retry: 1,
+    retry: retryTransient,
     onSuccess: ({ viewCount }, id, _context, { client }) => {
       recorded.current.add(id);
       updateCachedStoryStats(client, id, { viewCount });

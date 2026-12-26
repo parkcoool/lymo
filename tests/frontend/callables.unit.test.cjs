@@ -1,0 +1,75 @@
+const assert = require("node:assert/strict");
+const { test } = require("node:test");
+const { createCallableRecovery, retryTransient } = require("../../apps/frontend/src/core/callableRecovery.ts");
+
+const rejected = { code: "functions/unauthenticated" };
+const fail = async () => { throw rejected; };
+
+test("simultaneous 401s share one refresh, including a delayed first response", async () => {
+  let refreshes = 0;
+  let calls = 0;
+  const run = createCallableRecovery(() => "owner", async () => { refreshes++; });
+  const delayed = Promise.withResolvers();
+  const late = run(async () => ++calls === 1 ? delayed.promise : "late");
+  const requests = Array.from({ length: 5 }, () => {
+    let first = true;
+    return run(async () => {
+      if (first) {
+        first = false;
+        return fail();
+      }
+      return "ok";
+    });
+  });
+  assert.deepEqual(await Promise.all(requests), Array(5).fill("ok"));
+  delayed.reject(rejected);
+  assert.equal(await late, "late");
+  assert.equal(refreshes, 1);
+  await assert.rejects(run(fail), rejected);
+  assert.equal(refreshes, 1);
+});
+
+test("a second 401 and a failed refresh never loop", async () => {
+  for (const succeeds of [true, false]) {
+    let calls = 0;
+    let refreshes = 0;
+    const run = createCallableRecovery(() => "owner", async () => {
+      refreshes++;
+      if (!succeeds) throw new Error("unavailable");
+    });
+    await assert.rejects(run(async () => { calls++; return fail(); }), rejected);
+    await assert.rejects(run(fail), rejected);
+    assert.equal(calls, succeeds ? 2 : 1);
+    assert.equal(refreshes, 1);
+  }
+});
+
+test("never replay under a different account, after cancellation, or on permission denial", async () => {
+  for (const kind of ["changed", "cancelled", "denied", "signed-out"]) {
+    const controller = new AbortController();
+    let uid = kind === "signed-out" ? undefined : "owner";
+    let calls = 0;
+    let refreshes = 0;
+    const run = createCallableRecovery(() => uid, async () => {
+      refreshes++;
+      if (kind === "changed") uid = "other";
+      if (kind === "cancelled") controller.abort();
+    });
+    await assert.rejects(run(async () => {
+      calls++;
+      throw kind === "denied" ? { code: "permission-denied" } : rejected;
+    }, controller.signal));
+    assert.equal(calls, 1);
+    assert.equal(refreshes, ["changed", "cancelled"].includes(kind) ? 1 : 0);
+  }
+});
+
+test("only temporary failures receive one transport retry", () => {
+  for (const code of ["functions/unavailable", "aborted", "deadline-exceeded", "internal"]) {
+    assert.equal(retryTransient(0, { code }), true);
+    assert.equal(retryTransient(1, { code }), false);
+  }
+  for (const code of ["not-found", "EXTERNAL_TRACK_NOT_FOUND", "unauthenticated", "resource-exhausted"]) {
+    assert.equal(retryTransient(0, { code }), false);
+  }
+});

@@ -22,6 +22,7 @@ export default function ErrorIndicator({ error, retry, retrying }: ErrorIndicato
     message = ERROR_MESSAGES[error.code] ?? message;
   } else if ("code" in error && typeof error.code === "string") {
     const code = error.code.split("/").at(-1);
+    if (code === "unauthenticated") message = "앱 인증에 실패했어요. 잠시 후 다시 시도해주세요.";
     if (code === "resource-exhausted") message = "요청이 많아요. 잠시 후 다시 시도해주세요.";
     if (code === "unavailable" || code === "deadline-exceeded") {
       message = "연결이 지연됐어요. 잠시 후 다시 시도해주세요.";

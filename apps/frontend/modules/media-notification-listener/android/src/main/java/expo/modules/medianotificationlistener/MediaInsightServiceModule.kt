@@ -10,8 +10,13 @@ import android.os.Build
 import android.provider.Settings
 import androidx.core.app.ActivityCompat
 import com.google.firebase.FirebaseApp
+import com.google.firebase.appcheck.FirebaseAppCheck
+import com.google.firebase.auth.FirebaseAuth
+import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeout
 
 class MediaInsightServiceModule : Module() {
   private val context: Context get() = requireNotNull(appContext.reactContext).applicationContext
@@ -33,6 +38,19 @@ class MediaInsightServiceModule : Module() {
     Function("setDebugEmulatorHost") { host: String ->
       if (InsightSettings.usesDemoEmulators(context, FirebaseApp.getInstance())) {
         InsightSettings.setEmulatorHost(context, host)
+      }
+    }
+    // Keep both credentials in the native Firebase SDK. No token crosses the JS bridge.
+    AsyncFunction("refreshCallableCredentials") Coroutine { uid: String ->
+      withTimeout(15_000) {
+        val app = FirebaseApp.getInstance()
+        val auth = FirebaseAuth.getInstance(app)
+        val user = requireNotNull(auth.currentUser?.takeIf { it.uid == uid })
+        user.getIdToken(true).await()
+        if (!InsightSettings.usesDemoEmulators(context, app)) {
+          FirebaseAppCheck.getInstance(app).getAppCheckToken(true).await()
+        }
+        check(auth.currentUser?.uid == uid)
       }
     }
     OnActivityEntersForeground { MediaNotificationListenerService.refreshInsight(context) }
