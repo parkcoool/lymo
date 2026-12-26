@@ -18,26 +18,27 @@ const IndexedTranslationsSchema = z.object({
 
 const japaneseTiming = "Respect the timing even if it changes the expected story. For Japanese, Xのうちに means during X (while X still lasts), Xになる前に means before X begins, and X過ぎ means just after X. Keep negation attached to the right verb.\n";
 
-// Recognize complete scat phrases without joining the text on either side
-// of a match. A repeated word can still belong to the sentence, as in
-// なれなれなれしあわせになれ, and a sustained vowel can end a word.
-function isScat(run: string) {
-  const rest = run.replace(/(?:シュビドゥバ|しゅびどぅば|(.)\1{2,}|([ラリルレロナパらりるれろなぱ]{2,3})\2{2,})ー*/gu, "");
-  return !rest || /^[ラリルレロナパらりるれろなぱ]$/u.test(rest);
+// Keep whole words, including a repeated beginning (なれなれなれしあわせになれ)
+// or a sustained ending (どこにもいかないいい). Scat can appear between two
+// runs, so leave a boundary rather than joining its neighbors. Only the
+// retry decision uses this text. The model receives the original lyrics.
+function translationEvidence(text: string) {
+  const normalized = text.normalize("NFKC");
+  if (/\p{Script=Han}/u.test(normalized)) return normalized;
+  return normalized
+    .replace(/(?:シュビドゥバ|しゅびどぅば)ー*/gu, " ")
+    .replace(/[\p{Script=Katakana}\p{Script=Hiragana}ー]+/gu, run =>
+      /^(.)\1{2,}ー*$/u.test(run) ? " " : run
+    );
 }
 
 // Only reject an all-null response when the passage contains meaningful
 // words. Backing vocals on an otherwise monolingual track are allowed.
 function needsTranslation(text: string, language: "ko" | "en") {
-  const normalized = text.normalize("NFKC");
-  const cjk = normalized.match(/[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/gu) ?? [];
-  // If any run contains words, keep the entire line as evidence. A short
-  // aside such as "(Oh)" does not erase a complete sentence.
+  const cjk = translationEvidence(text).match(/[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/gu) ?? [];
+  // A short aside such as "(Oh)" does not erase a complete sentence.
   if (cjk.length >= 8 && new Set(cjk).size >= 6 &&
-      !/^([\p{Script=Katakana}\p{Script=Hiragana}]{2,7})\1+$/u.test(cjk.join(""))) {
-    const runs = normalized.match(/[\p{Script=Hiragana}\p{Script=Katakana}ー]+/gu) ?? [];
-    if (/\p{Script=Han}/u.test(normalized) || !runs.every(isScat)) return true;
-  }
+      !/^([\p{Script=Katakana}\p{Script=Hiragana}]{2,7})\1+$/u.test(cjk.join(""))) return true;
   const words = text.toLowerCase().match(/[a-z]+|[가-힣]+/gu) ?? [];
   if (language === "ko") {
     const english = words.filter(word =>
