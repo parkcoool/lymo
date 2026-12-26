@@ -30,16 +30,24 @@ async function existingRecording(input: TrackSearch, indexed: IndexResult) {
     const rank = score(title, artists, durationInSeconds);
     if (rank >= 1 && rank > tiedRank) ranks.set(doc.id, rank);
   }
-  if (indexed?.kind === "match") ranks.set(indexed.id, indexed.rank);
-  const candidates = Array.from(ranks, ([id, rank]) => ({ id, rank })).sort((a, b) => b.rank - a.rank);
-  const best = candidates[0];
-  if (!best || candidates[1]?.rank === best.rank) return null;
-  if (indexed?.kind === "match" && indexed.id === best.id) return { id: indexed.id, data: indexed.data };
-  const stored = await getTrackDoc({ trackId: best.id });
-  if (!stored) return null;
-  const { title, artists, durationInSeconds } = stored.data;
-  const verifiedRank = score(title, artists, durationInSeconds);
-  return verifiedRank >= 1 && verifiedRank > tiedRank ? stored : null;
+  // A stale summary may overstate its recording's score. Keep the verified
+  // index match in contention and fall through when a better-looking body is stale.
+  const known = indexed?.kind === "match" ? indexed : null;
+  if (known) ranks.delete(known.id);
+  let best = known ? { id: known.id, data: known.data } : null;
+  let bestRank = known?.rank ?? tiedRank;
+  for (const [trackId, estimated] of [...ranks].sort((a, b) => b[1] - a[1])) {
+    if (estimated < bestRank) break;
+    const stored = await getTrackDoc({ trackId });
+    if (!stored) continue;
+    const { title, artists, durationInSeconds } = stored.data;
+    const rank = score(title, artists, durationInSeconds);
+    if (rank < 1 || rank < bestRank) continue;
+    best = rank === bestRank ? null : stored;
+    bestRank = rank;
+    if (!best && bestRank === 2) return null;
+  }
+  return best;
 }
 
 export async function findRecording(input: TrackSearch) {

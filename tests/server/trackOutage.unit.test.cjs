@@ -333,3 +333,28 @@ test("a crowded private index cannot trigger more summary reads", async t => {
   assert.equal(await findRecording(query), null);
   assert.equal(db.collection.mock.callCount() - before, 1);
 });
+
+test("joined and featured credit labels identify one recording whichever provider writes first", async t => {
+  const data = fakeStore(t);
+  for (const [first, second] of [["Alpha x Beta", "Alpha feat. Beta"], ["Alpha feat. Beta", "Alpha x Beta"]]) {
+    data.clear();
+    await createTrackDoc("original", recording(200, [first]));
+    assert.equal((await createTrackDoc("other", recording(200, [second]))).id, "original");
+    assert.equal(data.has("tracks/other"), false);
+  }
+});
+
+test("a stale legacy summary cannot outrank a closer confirmed recording", async t => {
+  const data = fakeStore(t);
+  const { findRecording } = require(base + "shared/tools/resolveTrack");
+  const query = { title: "Room", artist: "Choir", durationInSeconds: 200 };
+  await createTrackDoc("indexed", recording(201));
+  data.set("trackSummaries/legacy", recording(200));
+  assert.equal((await findRecording(query)).id, "indexed");
+  data.set("tracks/legacy", recording(202));
+  assert.equal((await findRecording(query)).id, "indexed");
+  data.set("tracks/legacy", recording(201));
+  assert.equal(await findRecording(query), null);
+  data.set("tracks/legacy", recording(200));
+  assert.equal((await findRecording(query)).id, "legacy");
+});
