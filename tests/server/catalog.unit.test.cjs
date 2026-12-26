@@ -235,6 +235,8 @@ test("exact catalog keys and final filtering agree on title and guest pairs in b
     ["Song feat. !!! (Sped Up)", "Lead", "Song (Sped Up)", "!!!"],
     ["Song feat. Bob (Radio Edit)", "Lead", "Song (Radio Edit)", "Bob"],
     ["Song feat. Bob(Live)", "Lead", "Song (Live)", "Bob"],
+    ...["Live - 2024", "Live at Wembley (2024)", "Remixed by Bob", "Remixes"].map(edition =>
+      ["Song feat. !!! (" + edition + ")", "Lead", "Song (" + edition + ")", "!!!"]),
     ["Something (feat. 달) - Live", "Lead", "Something - Live", "달"],
   ]) {
     const index = catalogTerms(title, [artist]);

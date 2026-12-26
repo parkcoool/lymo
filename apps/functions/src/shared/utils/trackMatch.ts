@@ -115,15 +115,26 @@ function symbolCredits(names: string | string[], guest?: string) {
 
 // Keep the edition delimiter independent of spaces around it. Only a
 // recording label counts: "f(x)" and "Deliver" are not live editions.
-const catalogEdition = /\b(?:live|remix|mix|version|ver|acoustic|instrumental|radio|edit|remaster(?:ed)?|sped up|slowed|karaoke|demo|extended|reprise|mono|stereo|original|cover|unplugged)\b|버전|라이브|리믹스|어쿠스틱|리마스터/iu;
+const catalogEdition = /\b(?:live|remix(?:ed|es)?|mix(?:ed|es)?|version|ver|acoustic|instrumental|radio|edit|remaster(?:ed)?|sped up|slowed|karaoke|demo|extended|reprise|mono|stereo|original|cover|unplugged)\b|버전|라이브|리믹스|어쿠스틱|리마스터/iu;
 
 function editionStart(label: string) {
-  const dash = label.search(/\s[-–—]\s/u);
-  const limit = dash < 0 ? label.length : dash;
-  for (const match of label.slice(0, limit).matchAll(/[([]([^()[\]]+)[)\]]/gu)) {
-    if (match.index > 0 && catalogEdition.test(match[1])) return match.index;
+  // Inspect each outer bracket once, including its nested labels and dashes.
+  // A leading parenthesis can be part of a name, as in "(G)I-DLE".
+  let depth = 0;
+  let opening = 0;
+  for (let i = 0; i < label.length; i++) {
+    const ch = label[i];
+    if (ch === "(" || ch === "[") {
+      if (depth === 0) opening = i;
+      depth++;
+    } else if (depth > 0 && (ch === ")" || ch === "]")) {
+      depth--;
+      if (depth === 0 && opening > 0 && catalogEdition.test(label.slice(opening + 1, i))) return opening;
+    } else if (depth === 0 && /[-–—]/u.test(ch) && label[i - 1] === " " && label[i + 1] === " ") {
+      return i;
+    }
   }
-  return limit;
+  return label.length;
 }
 
 // A nested pair can belong to the artist, as in "feat. f(x)" or
