@@ -1,3 +1,5 @@
+import { symbolicArtistNames } from "../utils/trackMatch";
+
 // Only public track labels are indexed. Normalize width, case and emoji
 // presentation before separating words from punctuation.
 function normalize(text: string) {
@@ -79,7 +81,7 @@ export function catalogQuery(query: string) {
     }
   }
   const matches = (title: string, artists: string[]) => {
-    const names = [title, ...artists];
+    const names = [title, ...artists, ...symbolicArtistNames(title, artists)];
     if (literal) {
       const indexed = catalogTerms(title, artists);
       return exacts.some(key => indexed.includes(key)) ||
@@ -133,7 +135,11 @@ export function catalogTerms(title: string, artists: string[]) {
     }
   };
   for (const label of labels) add(label);
-  for (const artist of [labels.slice(1).join(" ").slice(0, 240), ...labels.slice(1)]) {
+  // Providers often collapse multiple credits into a single label. Reserve
+  // exact entries for symbol-only artists before spending the prefix budget.
+  const guests = symbolicArtistNames(labels[0], labels.slice(1)).slice(0, 8);
+  for (const guest of guests) add(guest);
+  for (const artist of [labels.slice(1).join(" ").slice(0, 240), ...labels.slice(1), ...guests]) {
     if (!artist) continue;
     add(labels[0] + " " + artist, [labels[0], artist]);
     add(artist + " " + labels[0], [artist, labels[0]]);

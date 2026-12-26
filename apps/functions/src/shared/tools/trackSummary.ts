@@ -6,7 +6,7 @@ import { catalogTerms } from "./catalogTerms";
 
 export function trackSummary(track: Track) {
   const summary = TrackSummarySchema.parse(track);
-  const lines = track.lyrics?.lrclib ?? Object.values(track.lyrics ?? {}).find(value => value?.length);
+  const lines = track.lyrics?.lrclib?.length ? track.lyrics.lrclib : track.lyrics?.none;
   return {
     ...summary,
     searchTerms: catalogTerms(summary.title, summary.artists),

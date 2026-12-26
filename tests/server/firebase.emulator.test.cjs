@@ -157,7 +157,7 @@ test("Firebase rules and callables preserve owner boundaries and server-owned st
     signal: AbortSignal.timeout(15_000),
   });
   assert.ok(backfill.ok, await backfill.clone().text());
-  const backfillState = (await db.doc("maintenance/trackSummariesV4").get()).data();
+  const backfillState = (await db.doc("maintenance/trackSummariesV5").get()).data();
   assert.equal(backfillState?.complete, true);
   assert.equal(backfillState?.skippedCount, 0);
   const summary = (await summaryRef.get()).data();

@@ -96,7 +96,7 @@ function compareCredits(wanted: Credits, other: Credits) {
 // Whole names such as "!!!" or "+" are credits, even when punctuation
 // inside an ordinary name ("X.Y.") can safely be ignored. Extract them
 // before the full-label comparison or the partial-credit fallback.
-function symbolCredits(names: string | string[], guest?: string) {
+function symbolsInCredits(names: string | string[], guest?: string) {
   const fields = Array.isArray(names) ? names : [names];
   const parts = [...fields, ...(guest ? [guest] : [])].flatMap(name => {
     const label = name.normalize("NFKC").replace(/[\uFE0E\uFE0F]/gu, "").trim();
@@ -106,7 +106,15 @@ function symbolCredits(names: string | string[], guest?: string) {
       .flatMap(part => part.trim().split(/[,;、]|\s+(?:&|×|x)\s+/iu));
     return pieces.some(piece => piece.trim()) ? pieces : [label];
   }).map(part => part.replace(/\s+/g, "")).filter(part => part && !/[\p{L}\p{N}]/u.test(part));
-  return [...new Set(parts)].sort().join("\n");
+  return [...new Set(parts)].sort();
+}
+
+function symbolCredits(names: string | string[], guest?: string) {
+  return symbolsInCredits(names, guest).join("\n");
+}
+
+export function symbolicArtistNames(title: string, artists: string[]) {
+  return symbolsInCredits(artists, titleParts(title).guest);
 }
 
 export function matchingSymbolCredits(input: TrackSearch, title: string, artists: string[]) {

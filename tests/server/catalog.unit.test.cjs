@@ -187,6 +187,33 @@ test("a second spelling cannot break a tie between conflicting timed results", a
   assert.equal(fetch.mock.callCount(), 3);
 });
 
+test("symbol-only guests can be searched in joined artist credits or a title credit", () => {
+  for (const [title, artists] of [
+    ["Something", ["Lead feat. !!!"]], ["Something", ["Lead & !!!"]],
+    ["Something", ["Lead, !!!, +"]], ["Something (feat. !!!)", ["Lead"]],
+    ["Something", ["Blue Star X feat. ！！！"]],
+  ]) {
+    const terms = catalogTerms(title, artists);
+    const query = catalogQuery("!!!");
+    assert.equal(query.matches(title, artists), true);
+    assert.ok(terms.includes(query.exact));
+    assert.equal(catalogQuery("!").matches(title, artists), false);
+    assert.ok(catalogQuery("!!! Something").matches(title, artists));
+    assert.ok(terms.length <= 192);
+  }
+  assert.equal(catalogQuery("!!!").matches("Something!!!", ["Lead"]), false);
+  assert.equal(catalogQuery("!!!").matches("Something", ["Lead!!!"]), false);
+});
+
+test("summary metadata uses the first populated lyrics provider", () => {
+  const { trackSummary } = require(base + "shared/tools/trackSummary");
+  const data = trackSummary({ title: "Other", artists: ["Test"], album: null, albumArt: "", publishedAt: null,
+    createdAt: new Date().toISOString(), stats: { viewCount: 0, favoriteCount: 0 }, storyCount: 0,
+    durationInSeconds: 60, lyrics: { lrclib: [], none: [{ start: 7, end: 60, text: "test" }] } });
+  assert.equal(data.lineCount, 1);
+  assert.equal(data.firstLineAt, 7);
+});
+
 test("exact title and artist are indexed together in either order", () => {
   const terms = catalogTerms("비 오는 오후", ["작은 우산"]);
   assert.ok(terms.includes("=비오는오후작은우산"));
