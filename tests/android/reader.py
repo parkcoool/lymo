@@ -1,0 +1,134 @@
+"""Read the built-in example and a long, untimed demo track. Never uses a phone."""
+from pathlib import Path
+import re
+import sys
+import time
+
+import smoke
+
+LINE = "I lend the river my last worry"
+TARGET = "Window 117 holds the afternoon rain"
+
+
+def tap(label, *, prefix=False, selected=False, allow_many=False):
+    limit = time.monotonic() + 20
+    while time.monotonic() < limit:
+        items = []
+        for node in smoke.nodes():
+            names = [node.get("text", ""), node.get("content-desc", "")]
+            if not any((s.startswith(label) if prefix else s == label) for s in names):
+                continue
+            if node.get("enabled") == "true" and (not selected or node.get("selected") == "true"):
+                items.append(node)
+        if not items:
+            continue
+        choices = [n for n in items if n.get("clickable") == "true"] or items
+        if len(choices) != 1 and not allow_many:
+            raise RuntimeError("More than one target for " + label)
+        left, top, right, bottom = map(int, re.findall(r"\d+", choices[0].get("bounds")))
+        smoke.shell("input", "tap", str((left + right) // 2), str((top + bottom) // 2))
+        time.sleep(0.3)
+        return
+    raise RuntimeError("Missing control: " + label)
+
+
+def press_back():
+    smoke.shell("input", "keyevent", "4")
+    time.sleep(0.4)
+
+
+def example():
+    smoke.start()
+    tap("재생 중인 음악 연결하기")
+    tap("나중에")
+    tap("해석 미리 보기")
+    tap("예시 일시정지")
+    smoke.wait_for("예시 이어 보기")
+    print("PASS  Declined media access and opened the silent example", flush=True)
+    tap("읽기 설정")
+    tap("학습")
+    press_back()
+    tap("번역 확인", allow_many=True)
+    smoke.wait_for("번역 가리기")
+    tap("읽기 설정")
+    tap("감상")
+    press_back()
+    smoke.wait_for("마지막 걱정을 강물에 빌려줘")
+    tap("읽기 설정")
+    tap("해석")
+    press_back()
+    print("PASS  Learn, reveal, listen and interpretation", flush=True)
+    tap("가사에서 찾기")
+    tap("2, " + LINE, prefix=True)
+    tap(LINE, selected=True)
+    tap("가사 저장")
+    tap("lend 표현 저장")
+    smoke.wait_for("lend 표현 저장 취소")
+    press_back()
+    smoke.start()
+    tap("보관함")
+    tap("가사")
+    smoke.wait_for(LINE + " 저장 취소")
+    tap("가사 전체 삭제")
+    tap("취소")
+    smoke.wait_for(LINE + " 저장 취소")
+    tap("표현")
+    smoke.wait_for("lend 저장 취소")
+    tap("2번째 줄, lend", prefix=True)
+    smoke.wait_for(LINE, selected=True)
+    print("PASS  Saved line and expression, restarted, canceled deletion and returned to line 2", flush=True)
+
+
+def long_track():
+    smoke.start()
+    tap("검색")
+    tap("Lymo에 등록된 곡만")
+    if not any(n.get("checked") == "true" and n.get("content-desc") == "Lymo에 등록된 곡만"
+               for n in smoke.nodes()):
+        raise RuntimeError("Local catalog filter is not checked")
+    tap("곡 제목 또는 가수")
+    smoke.shell("input", "text", "Rain")
+    smoke.shell("input", "keyevent", "66")
+    tap("Rain Archive, Window Seat", prefix=True)
+    smoke.wait_for("시간 정보가 없어요. 원하는 줄로 직접 이동할 수 있어요.")
+    tap("가사에서 찾기")
+    tap("가사 검색")
+    smoke.shell("input", "text", "117")
+    tap("117, " + TARGET, prefix=True)
+    smoke.wait_for(TARGET, selected=True)
+    print("PASS  Catalog search and jump to line 117 in a 128-line untimed track", flush=True)
+    for size in ("더 크게", "기본"):
+        tap("읽기 설정")
+        tap(size)
+        press_back()
+        smoke.wait_for(TARGET, selected=True)
+    smoke.start()
+    tap("이어서 보기, Rain Archive")
+    smoke.wait_for(TARGET, selected=True)
+    print("PASS  Long track resize, idle layout and restored reader anchor", flush=True)
+    tap("가사에서 찾기")
+    tap("가사 검색")
+    smoke.shell("input", "text", "128")
+    tap("128, Window 128", prefix=True)
+    smoke.wait_for("Window 128 holds the afternoon rain", selected=True)
+    last = next(n for n in smoke.nodes() if n.get("text") == "128번째 유리창에 오후의 비가 맺혀")
+    height = int(smoke.shell("wm", "size").split()[-1].split("x")[-1])
+    if int(re.findall(r"\d+", last.get("bounds"))[-1]) > height * 0.94:
+        raise RuntimeError("Last translation is too close to the system bar")
+    print("PASS  Last translation above bottom overlay", flush=True)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) < 3 or sys.argv[3:] not in ([], ["--long"]):
+        raise SystemExit("Usage: python3 tests/android/reader.py emulator-PORT path/to/app-debug.apk [--long]")
+    smoke.serial = sys.argv[1]
+    smoke.check_install(Path(sys.argv[2]))
+    if "tcp:8081 tcp:8081" not in smoke.adb("reverse", "--list"):
+        raise SystemExit("Forward Metro first.")
+    if smoke.has_listener_access():
+        raise SystemExit("Start without notification listener access on a fresh demo installation.")
+    if "--long" not in sys.argv[3:]:
+        example()
+    long_track()
+    if smoke.has_listener_access():
+        raise RuntimeError("Unexpected change in listener access")

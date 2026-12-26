@@ -207,7 +207,7 @@ export default function PlayerView({
           drawDistance={530}
           viewabilityConfig={{ minimumViewTime: 0, itemVisiblePercentThreshold: 1 }}
           onScroll={handleScroll}
-          scrollEventThrottle={110}
+          scrollEventThrottle={16}
           showsVerticalScrollIndicator={false}
           onScrollBeginDrag={() => {
             anchor.current = undefined;
@@ -246,7 +246,11 @@ export default function PlayerView({
               </Pressable>}
             </View>
           }
+          // FlashList clamps programmatic moves to the end of the last item,
+          // excluding footers. Keep its translation clear of floating controls.
+          getItemType={(item, index) => index === rows.length - 1 ? "last" : item.note ? "annotated" : "line"}
           renderItem={({ item, index }) => <Lyrics row={item} index={index} activeSection={activeSection === item.sectionIndex}
+            tailSpace={index === rows.length - 1 ? (sample ? 35 : bottom + (device ? 98 : 46)) : 0}
             activeLine={validMark === undefined && index === activeIndex} marked={validMark === index} saved={saved.has(index)} onSelect={showLine} />}
           ListFooterComponent={<>
             {story && !sample && <StoryInfo story={story} isCompleted={isCompleted} />}

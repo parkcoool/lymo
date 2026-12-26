@@ -20,6 +20,7 @@ export interface LyricRow {
 interface LyricsProps {
   row: LyricRow;
   index: number;
+  tailSpace: number;
   activeSection: boolean;
   activeLine: boolean;
   marked: boolean;
@@ -27,10 +28,10 @@ interface LyricsProps {
   onSelect: (index: number) => void;
 }
 
-const Lyrics = memo(function Lyrics({ row, index, activeSection, activeLine, marked, saved, onSelect }: LyricsProps) {
+const Lyrics = memo(function Lyrics({ row, index, tailSpace, activeSection, activeLine, marked, saved, onSelect }: LyricsProps) {
   const { lyric, note, facts, startsSection } = row;
-  return <View style={[styles.row, startsSection && styles.section]}>
-    {note && <Paragraph note={note} facts={facts} active={activeSection} />}
+  return <View style={[styles.row, startsSection && styles.section, { paddingBottom: tailSpace }]}>
+    {note && <Paragraph key={row.sectionIndex} note={note} facts={facts} active={activeSection} />}
     <Sentence index={index} sentence={lyric.text} translation={lyric.translation} wordNotes={lyric.wordNotes}
       active={activeLine} saved={saved} marked={marked} onOpen={() => onSelect(index)} />
   </View>;
