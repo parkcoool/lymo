@@ -7,7 +7,7 @@ const read = file => readFileSync(new URL(file, dir), "utf8");
 const source = read("portfolio.html")
   .replace('<link rel="stylesheet" href="portfolio.css">', () => `<style>\n${read("portfolio.css")}</style>`)
   .replace('<script src="portfolio.js"></script>', () => `<script>\n${read("portfolio.js")}</script>`);
-const result = source.replace(/src="(assets\/[a-z-]+\.(png|mp4))"/g, (_, file, extension) => {
+const result = source.replace(/src="(assets\/(?:v1\.1\/)?[a-z-]+\.(png|mp4))"/g, (_, file, extension) => {
   const type = extension === "mp4" ? "video/mp4" : "image/png";
   const data = readFileSync(new URL(file, dir)).toString("base64");
   return `src="data:${type};base64,${data}"`;

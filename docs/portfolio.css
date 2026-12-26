@@ -1,11 +1,11 @@
 :root {
-  --ink: #141925;
-  --night: #10131f;
-  --slate: #242a3b;
-  --paper: #f7f5ef;
-  --sea: #9cf1da;
-  --apricot: #ffbc95;
-  --teal: #146653;
+  --ink: #19181d;
+  --night: #0e0e10;
+  --slate: #27252c;
+  --paper: #fff9f3;
+  --sea: #ffa078;
+  --apricot: #c6baff;
+  --teal: #913b20;
   font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
   color: var(--ink);
   background: var(--night);
@@ -27,10 +27,10 @@ a { color: inherit; text-underline-offset: .28em; text-decoration-thickness: 1px
 :focus-visible { outline: 3px solid currentColor; outline-offset: 5px }
 em { font-style: normal; color: var(--sea) }
 .page { padding: 0 max(6vw, 24px) }
-.night { background: var(--night); color: #fff; --muted: #c2cada; --rule: #393e50; --accent: var(--sea) }
-.light { background: var(--paper); --muted: #44505c; --rule: #cfd2cf; --accent: var(--teal) }
+.night { background: var(--night); color: #fff; --muted: #cbc8ce; --rule: #39363c; --accent: var(--sea) }
+.light { background: var(--paper); --muted: #534c52; --rule: #dfd6d1; --accent: var(--teal) }
 .sheet { max-width: 1080px; margin: auto; padding: 80px 0 100px }
-.cover { overflow: hidden; background: radial-gradient(ellipse at 82% 47%, #283053, transparent 52%), var(--night) }
+.cover { overflow: hidden; background: radial-gradient(ellipse at 82% 47%, #49282f, transparent 52%), var(--night) }
 .cover .sheet { padding: 43px 0 55px }
 .mast, .section-id, .brand, .actions, footer, .contact, .timeline figcaption, .note {
   display: flex; align-items: center; justify-content: space-between;
@@ -52,7 +52,7 @@ h1 { font-size: clamp(58px, 6.2vw, 93px); line-height: 1.16; letter-spacing: -.0
 .anchor { text-decoration: none }
 .anchor span { color: var(--sea); font-size: .8em }
 .anchor:hover, .show-settings:hover { text-decoration: underline; text-underline-offset: 4px }
-.cta:hover { background: #c7ffef }
+.cta:hover { background: #ffc4aa }
 .device { isolation: isolate; display: grid; place-items: center; position: relative }
 .record {
   position: absolute;
@@ -63,11 +63,11 @@ h1 { font-size: clamp(58px, 6.2vw, 93px); line-height: 1.16; letter-spacing: -.0
   border-radius: 50%;
   border: 1px solid #636886;
   background:
-    radial-gradient(circle, #10131f 0 1%, var(--apricot) 1.15% 19%, transparent 19.2%),
+    radial-gradient(circle, #0e0e10 0 1%, var(--apricot) 1.15% 19%, transparent 19.2%),
     repeating-radial-gradient(circle, #afb4d81f 0 1px, transparent 1px 6px),
     conic-gradient(from 12deg, #16182c, #414465 18%, #101420 31%, #21233d, #111524 64%, #3b4361 82%, #16182c);
 }
-.phone { border-radius: 10% / 4.5%; outline: 5px solid #222532; box-shadow: 0 20px 45px -16px #02041066 }
+.phone { border-radius: 10% / 4.5%; outline: 5px solid #28282e; box-shadow: 0 20px 45px -16px #02041066 }
 .device .phone { width: clamp(226px, 22vw, 288px); outline: 6px solid #282b36; box-shadow: 0 0 0 8px #757889, 0 25px 70px #0008 }
 .meta { display: grid; grid-template-columns: 1fr 1.05fr 1fr; gap: 24px; border-top: 1px solid var(--rule); padding-top: 27px }
 .meta dt { font-size: .85rem; color: var(--muted); margin-bottom: 6px }
@@ -102,9 +102,9 @@ body:has(dialog[open]) { overflow: hidden }
 .player video { display: block; width: min(34dvh, 36vw); height: auto; border-radius: 12px; background: #000 }
 .chapters { width: min(300px, 42vw); padding-right: 6px }
 .chapters nav { display: grid; gap: 3px }
-.chapters button { border-radius: 9px; text-align: left; color: #c2cada; font-size: .9rem; padding: .6em .75em }
+.chapters button { border-radius: 9px; text-align: left; color: #cbc8ce; font-size: .9rem; padding: .6em .75em }
 .chapters button:hover { background: var(--slate) }
-.chapters button[aria-current] { color: var(--sea); background: #203137 }
+.chapters button[aria-current] { color: var(--sea); background: #392523 }
 .chapters time { margin-right: 12px; font-size: .82rem; font-variant-numeric: tabular-nums }
 #scene { color: #eef0f8; font-weight: 450; min-height: 5em; margin: 22px 10px 0 }
 @media screen and (max-width: 660px) and (orientation: portrait) {
@@ -130,7 +130,7 @@ body:has(dialog[open]) { overflow: hidden }
 .result strong { display: block; font-size: clamp(47px, 5.3vw, 74px); font-weight: 720; letter-spacing: -.06em; line-height: 1.22; white-space: nowrap; margin-top: 10px }
 .result strong span { font-weight: 400; font-size: .66em; color: var(--muted); vertical-align: .12em }
 .result small { margin-left: .3em; font-size: .35em; color: var(--muted); letter-spacing: -.02em }
-.timeline, .comparison { background: #1d2232; padding: 24px 30px; border-radius: 18px }
+.timeline, .comparison { background: #1c1c20; padding: 24px 30px; border-radius: 18px }
 .timeline figcaption { margin-bottom: 18px }
 output { color: var(--sea); font-weight: 700 }
 .rows { --indent: 55px; position: relative; font-size: .88rem }

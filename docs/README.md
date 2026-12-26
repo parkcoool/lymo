@@ -8,7 +8,7 @@
 
 | 목적 | 먼저 읽기 | 다음에 볼 근거 |
 | --- | --- | --- |
-| 제품과 개발자의 역할 소개 | [포트폴리오](portfolio.md) | [발표용 영상](assets/presentation.mp4) · [앱 화면](assets/) · [실험 기록](verification.md) |
+| 제품과 개발자의 역할 소개 | [1.1.0 사용 흐름](reader.md) · [설계 과정](portfolio.md) | [40초 시연](assets/v1.1/tour.mp4) · [앱 화면](assets/v1.1/) · [실험 기록](verification.md) |
 | 기기 재생이 가사와 맞는 원리 이해 | [시스템 구조](architecture.md) | [재생 상태 계산](../apps/frontend/src/entities/player/utils/playbackFrame.ts) |
 | 새 곡의 조회 실패와 중복 등록 재현 | [곡 검색과 복구](architecture.md) · [운영 대응](operations.md) | [외부 서비스 장애 테스트](../tests/server/trackOutage.unit.test.cjs) |
 | 해석 생성과 출처 확인 | [AI 생성과 검증](generation.md) | [모델 응답 테스트](../tests/server/modelBoundary.unit.test.cjs) |
@@ -27,4 +27,4 @@
 
 ## 이 문서에 사용한 자료
 
-예시 표지와 화면은 데모 환경에서만 사용합니다. [그림 제작 과정](../tests/android/session/artwork.md)과 [무음 미디어 세션](../tests/android/session/SessionActivity.java)을 함께 보관합니다. 초기에 사용한 소개 이미지와 이전 배포 절차는 [변경 전 README](https://github.com/parkcoool/lymo/blob/2b7ebdf018c8bbee89223ee746f7ff8260d3b6d6/README.md)에서 볼 수 있습니다. 저장소 접근 권한이 필요합니다.
+앱에 넣은 ‘달빛 산책’은 직접 쓴 무음 예시입니다. 문서의 화면은 별도 데모 환경에서 촬영했습니다. [그림 제작 과정](../tests/android/session/artwork.md)과 [무음 미디어 세션](../tests/android/session/SessionActivity.java)을 함께 보관합니다. 초기에 사용한 소개 이미지와 이전 배포 절차는 [변경 전 README](https://github.com/parkcoool/lymo/blob/2b7ebdf018c8bbee89223ee746f7ff8260d3b6d6/README.md)에서 볼 수 있습니다. 저장소 접근 권한이 필요합니다.

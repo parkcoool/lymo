@@ -53,7 +53,8 @@ for (const file of [...list("docs/assets", ".png"), ...list("docs/evidence", ".p
   const data = readFileSync(resolve(root, file));
   assert.equal(data.subarray(0, 8).toString("hex"), "89504e470d0a1a0a", file);
   const expected = file.startsWith("docs/evidence/") ? [278, 602] :
-    file.endsWith("icon.png") ? [160, 160] : [720, 1600];
+    file.startsWith("docs/assets/v1.1/") ? [1080, 2340] :
+      file.endsWith("icon.png") ? [160, 160] : [720, 1600];
   assert.deepEqual([data.readUInt32BE(16), data.readUInt32BE(20)], expected, file);
 }
 
