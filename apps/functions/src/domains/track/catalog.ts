@@ -25,7 +25,7 @@ async function savedItems(query: string): Promise<CatalogItem[]> {
   const prefix = Array.from(longest).slice(0, 12).join("");
   const summary = admin.firestore().collection("trackSummaries");
   const queryFor = (term: string) => summary.where("searchTerms", "array-contains", term)
-    .select("title", "artists", "album", "albumArt", "durationInSeconds", "lyricsTiming");
+    .select("title", "artists", "album", "albumArt", "durationInSeconds", "lyricsTiming", "lineCount", "firstLineAt");
   const exact = queryFor("=" + words.join("")).limit(20).get();
   const broad = queryFor(prefix).limit(40);
   const [matches, first] = await Promise.all([exact, broad.get()]);
@@ -38,9 +38,12 @@ async function savedItems(query: string): Promise<CatalogItem[]> {
       const text = catalogWords([title, ...artists].join(" ")).join("");
       if (!words.every(word => text.includes(word)) &&
         !catalogTerms(title, artists).includes("=" + words.join(""))) continue;
+      const { lineCount, firstLineAt } = doc.data();
+      const hasTiming = lyricsTiming !== "plain" && Number.isFinite(firstLineAt) && firstLineAt >= 0;
       cards.set(doc.id, {
         source: "saved", trackId: doc.id, title, artists, album, albumArt: thumbnail(albumArt),
         durationInSeconds, timed: lyricsTiming !== "plain",
+        ...(Number.isInteger(lineCount) && lineCount > 0 && { lineCount, firstLineAt: hasTiming ? firstLineAt : null }),
       });
     }
   };

@@ -616,6 +616,9 @@ test("manual versions stay separate from automatic lookup and survive a second s
   const user = await anonUser();
   const { result } = await invoke("searchCatalog", { query: artist + " " + title, catalogOnly: true }, user);
   assert.deepEqual(result.items.map(i => i.trackId).sort(), [selected.id, first.id].sort());
+  assert.equal(result.items.find(i => i.trackId === first.id).firstLineAt, 1);
+  assert.equal(result.items.find(i => i.trackId === selected.id).firstLineAt, 3);
+  assert.equal(result.items[0].lineCount, 1);
   const joined = await invoke("searchCatalog", { query: "짧은산책두가지리듬", catalogOnly: true }, user);
   assert.deepEqual(joined.result.items.map(i => i.trackId).sort(), [selected.id, first.id].sort());
 });

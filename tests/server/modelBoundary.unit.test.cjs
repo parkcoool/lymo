@@ -73,7 +73,8 @@ test("translation retries malformed output and keeps mixed-language lines at the
 });
 
 test("a vocal refrain is allowed to have no translation but a foreign passage is retried", async () => {
-  for (const [language, text] of [["ko", "Ooh ooh ooh ooh"], ["en", "우우우 우우 우우 워어"]]) {
+  for (const [language, text] of [["ko", "Ooh ooh ooh ooh"], ["en", "우우우 우우 우우 워어"],
+    ["en", "랄랄라 랄랄라 랄랄라"], ["ko", "Lalala lalala lalala lalala"]]) {
     modelReplies.push(JSON.stringify([{ index: 0, text: null }]));
     const input = { config: { language }, lyrics: [{ start: 0, end: 2, text }] };
     assert.deepEqual(await generateLyricsTranslationsFlow(input), [null]);

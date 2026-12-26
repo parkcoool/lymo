@@ -128,7 +128,10 @@ const CatalogMetadataSchema = z.object({
   timed: z.boolean(),
 });
 export const CatalogItemSchema = z.discriminatedUnion("source", [
-  CatalogMetadataSchema.extend({ source: z.literal("saved"), trackId: TrackIdSchema }),
+  CatalogMetadataSchema.extend({
+    source: z.literal("saved"), trackId: TrackIdSchema,
+    lineCount: z.number().int().positive().optional(), firstLineAt: z.number().nonnegative().nullable().optional(),
+  }),
   CatalogMetadataSchema.extend({
     source: z.literal("lrclib"), selection: CatalogSelectionSchema,
     lineCount: z.number().int().positive(), firstLineAt: z.number().nonnegative().nullable(),

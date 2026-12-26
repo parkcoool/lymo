@@ -6,7 +6,15 @@ import { catalogTerms } from "./catalogTerms";
 
 export function trackSummary(track: Track) {
   const summary = TrackSummarySchema.parse(track);
-  return { ...summary, searchTerms: catalogTerms(summary.title, summary.artists) };
+  const lines = track.lyrics?.lrclib ?? Object.values(track.lyrics ?? {}).find(value => value?.length);
+  return {
+    ...summary,
+    searchTerms: catalogTerms(summary.title, summary.artists),
+    ...(lines?.length && {
+      lineCount: lines.length,
+      firstLineAt: track.lyricsTiming === "plain" ? null : (lines[0]?.start ?? null),
+    }),
+  };
 }
 
 export function updateTrackStats(

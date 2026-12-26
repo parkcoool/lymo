@@ -38,7 +38,7 @@ async function evaluate(fixture) {
     saveField: async key => { stages[key] = Math.round(performance.now() - start); },
   };
   requests = [];
-  const result = { id: fixture.id, stages, calls: requests };
+  const result = { id: fixture.id, lines: lyrics.length, stages, calls: requests };
   try {
     result.story = await generateStory(input, generators);
     const { lyricTranslations, wordNotes, sectionBreaks, sectionNotes } = result.story;
@@ -49,6 +49,13 @@ async function evaluate(fixture) {
       exactWords: wordNotes.every(({ lyricIndex, word }) => lyrics[lyricIndex]?.text.includes(word)),
       noInventedFacts: Object.values(result.story.generation).every(stage => !stage.groundedFacts?.length),
       targetLanguage: fixture.language === "ko" ? /[가-힣]/u.test(result.story.overview) : /[a-z]/i.test(result.story.overview),
+      ...(fixture.id === "mixed" && { multilingual: [0, 3, 4, 6, 7].every(i => /[가-힣]/u.test(lyricTranslations[i] ?? "")),
+        noRedundant: [1, 2, 5].every(i => lyricTranslations[i] === null) }),
+      ...(fixture.id === "vocals" && { noRedundant: lyricTranslations.every(line => line === null) }),
+      ...(fixture.id === "roof" && {
+        longForm: lyricTranslations.every(line => !!line),
+        repeat: [16, 28, 36, 40].every(start => [0, 1, 2, 3].every(i => lyricTranslations[start + i] === lyricTranslations[4 + i])),
+      }),
       ...(fixture.id === "platform" && { repeat: lyricTranslations[2] === lyricTranslations[6] && lyricTranslations[3] === lyricTranslations[7] }),
       ...(fixture.id === "kitchen" && { mixedLine: lyricTranslations[1] === null && !!lyricTranslations[2] }),
       ...(fixture.id === "paper" && { mixedLine: !!lyricTranslations[2] && lyricTranslations[3] === null }),
@@ -65,7 +72,10 @@ async function evaluate(fixture) {
 
 async function run() {
   const results = [];
-  for (const fixture of fixtures) {
+  const subset = process.argv.slice(2);
+  const included = fixtures.filter(item => !subset.length || subset.includes(item.id));
+  if (!included.length) throw new Error("Unknown fixtures");
+  for (const fixture of included) {
     results.push(await evaluate(fixture));
     fs.writeFileSync(process.env.LYMO_EVAL_OUTPUT, JSON.stringify({ aiModels, results }, null, 2) + "\n");
   }

@@ -1,4 +1,11 @@
 // Original text written for model evaluation. No artist, recording or audio input.
+const refrain = [
+  "I mark the hour on a paper cup",
+  "Another ring of tea to hold the day",
+  "If the roof remembers how to open",
+  "Let the little square of sky stay",
+];
+
 module.exports = [
   {
     id: "platform", language: "ko", lines: [
@@ -34,5 +41,65 @@ module.exports = [
       "네가 신던 신발만 대문 안에 남았어",
     ],
     checks: ["영어만 있는 줄은 null", "먼저 간다는 말의 중의성 유지", "근거 없는 사망·사건·인물 서사 배제"],
+  },
+  {
+    id: "mixed", language: "ko", lines: [
+      "駅の時計を一分だけ戻した",
+      "집에 늦는다고 말하고 나서",
+      "Ooh ooh ooh ooh",
+      "Te guardé el asiento junto al sol",
+      "No era tarde, solo era diciembre",
+      "그날도 지각인 줄 알았어",
+      "But the whole town was running slow",
+      "一分でいい、ここにいて",
+    ],
+    checks: ["일본어와 스페인어를 한국어로 번역", "추임새를 억지로 해석하지 않기", "여러 언어가 한 화자의 말투로 이어지는지"],
+  },
+  {
+    id: "roof", language: "ko", lines: [
+      "The locksmith left his ladder on the landing",
+      "I carried up a kettle and a spoon",
+      "Our street was down to one last working streetlight",
+      "It blinked a welcome every afternoon",
+      ...refrain,
+      "The caretaker has moved a chair for winter",
+      "The pigeons hold a meeting on the rail",
+      "My brother sends a picture of his kitchen",
+      "There's a hole where we used to hang the mail",
+      "I type a line and let the light go out",
+      "The kettle has a ring of silver rust",
+      "Some things taste better left without a name",
+      "Some things need the smallest bit of trust",
+      ...refrain,
+      "When the weather turns I keep my voice down",
+      "There's a nursery two floors below",
+      "The children draw a sun without a shadow",
+      "I have a dozen things they shouldn't know",
+      "How a ladder shakes under a careful hand",
+      "How a key can leave you on the stair",
+      "How the room you thought would always have a door",
+      "Can turn into a little square of air",
+      ...refrain,
+      "He calls while I am halfway down the steps",
+      "There's a kettle in the distance on his end",
+      "I have no use for all my practiced words",
+      "I tell him there's a picture I should send",
+      ...refrain, ...refrain,
+      "I draw a window on the paper cup",
+      "I hold it to the city as I wait",
+      "The light below me blinks a little faster",
+      "The locksmith turns a key inside the gate",
+    ],
+    checks: ["48행 순서 유지", "반복 후렴 5회 표현 일관성", "반복 구간 경계와 마지막 장면 해설"],
+  },
+  {
+    id: "vocals", language: "ko", lines: [
+      "동네 끝 세탁소에 해가 들었어",
+      "Ooh ooh ooh ooh", "흠흠 흠흠 흠흠",
+      "어제 널어 둔 생각이 다 말랐어",
+      "Woah woah woah woah",
+      "가벼워진 옷깃이 자꾸 웃어",
+    ],
+    checks: ["한국어만 있는 가사 통과", "불필요한 번역 없음", "가사 속 비유를 보여 주는 해설"],
   },
 ];

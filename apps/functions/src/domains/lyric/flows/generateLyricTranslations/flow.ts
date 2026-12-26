@@ -21,12 +21,14 @@ const IndexedTranslationsSchema = z.object({
 function needsTranslation(text: string, language: "ko" | "en") {
   const words = text.toLowerCase().match(/[a-z]+|[가-힣]+/gu) ?? [];
   if (language === "ko") {
-    return !/[가-힣]/u.test(text) && words.filter(word =>
+    const english = words.filter(word =>
       /^[a-z]{3,}$/u.test(word) && !/^(?:o+[hu]*|u+h+|a+h*|m+h*m*|h+m+|w+o+a*h*|ye+a+h*|la+|na+|da+|doo+|hey+)$/u.test(word)
-    ).length >= 4;
+    );
+    return !/[가-힣]/u.test(text) && english.length >= 4 && new Set(english).size >= 3;
   }
-  return words.filter(word => /^[가-힣]{2,}$/u.test(word) &&
-    !/^[아오우어음흠라나두하예워야]+$/u.test(word)).length >= 3;
+  const korean = words.filter(word => /^[가-힣]{2,}$/u.test(word) &&
+    !/^[아오우어음흠라나두하예워야]+$/u.test(word));
+  return new Set(korean).size >= 3;
 }
 
 export const generateLyricsTranslationsFlow = ai.defineFlow(
