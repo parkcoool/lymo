@@ -98,8 +98,25 @@ node --test tests/server/generation.unit.test.cjs tests/server/modelBoundary.uni
 
 ```sh
 npm run build -w @lymo/functions
+report="$(mktemp)"
 GCLOUD_PROJECT="${FIREBASE_PROJECT_ID:?프로젝트 ID를 설정하세요}" LYMO_VERTEX_EVALUATION=yes \
-  LYMO_EVAL_OUTPUT="$(mktemp)" node scripts/evaluate-stories.cjs
+  LYMO_EVAL_OUTPUT="$report" node scripts/evaluate-stories.cjs
+node scripts/summarize-stories.cjs "$report"
 ```
 
 마지막에 `platform kitchen paper`처럼 예시 이름을 나열하면 해당 입력만 검사합니다. 첫 한 문장과 전체 작업을 따로 실행하므로 두 시간을 더하지 않습니다. 앱의 체감 시간에는 곡 조회, 서버 준비, 저장과 화면 갱신이 추가됩니다. 원문과 번역의 줄 수, 언어, 후렴구, 수량과 방향 등을 자동 검사합니다. 표현의 자연스러움과 감정에 대한 해석은 예시별 점검표로 따로 읽어 봅니다. 결과 파일에는 가상 입력에 대한 응답이 들어갑니다.
+
+### 1.1.0 번역 평가
+
+[2026년 12월 27일의 결과](evidence/story-v5.json)는 직접 쓴 10곡을 세 번씩 호출한 기록입니다. 한국어와 영어로 번역했습니다. 번역 프롬프트는 `translation-5`입니다. 휴대폰이나 데이터베이스를 통과하지 않은 Vertex AI 직접 호출입니다.
+
+| 측정 항목 | 결과 |
+| --- | --- |
+| 번역·개요·문단 풀이 완성 | 30회 중 30회. 전체 작업 중앙값 13.14초, 최장 28.74초 |
+| 별도로 부른 첫 문장 | 30회 중 27회가 표시 조건 통과. 통과한 문장의 응답 시간 중앙값 0.91초 |
+| 전체 자동 검사 통과 | 30회 중 26회. 나머지 네 번은 선택 항목인 표현 풀이가 두 번 모두 늦어져 빠졌습니다. |
+| 모델 사용량 | 본문 생성 179회 호출 중 146회에 사용량이 기록됐습니다. 기록된 합계는 108,359토큰입니다. 첫 문장과 사용량이 누락된 호출은 제외했습니다. |
+
+세 번 모두 시간 표현이 중요한 두 곡에서 아침이 오기 전과 아침이 다 가기 전을 구분했습니다. 정오 직전과 직후의 순서도 확인했습니다. 자연스러움과 감정의 해석에는 여전히 차이가 있습니다. 원문에 없는 사건을 단정하지 않는지도 별도로 읽어야 합니다.
+
+[집계 스크립트](../scripts/summarize-stories.cjs)에 모델 설정이 같은 결과 파일을 여러 개 넘길 수 있습니다. 저장된 결과에 [현재 기준](../tests/quality/checks.cjs)을 다시 적용합니다. 모델 호출은 없습니다. 개별 결과에는 가사와 생성 내용이 포함됩니다. 집계 파일에는 예시 이름, 시간, 검사 실패 항목과 사용량만 남습니다. 특정 검사에 실패해 평가 명령이 종료 코드 1을 반환한 경우에도 저장된 기록으로 원인을 확인할 수 있습니다.

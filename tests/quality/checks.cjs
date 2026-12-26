@@ -7,6 +7,7 @@ const untranslated = {
 function checkStory(fixture, story) {
   const inTarget = text => typeof text === "string" &&
     (fixture.language === "ko" ? /[가-힣]/u.test(text) : /[a-z]{2}/iu.test(text));
+  const comparable = text => text.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
   const keepOriginal = index => fixture.id === "vocals" || untranslated[fixture.id]?.includes(index);
   const { lyricTranslations, wordNotes, sectionBreaks, sectionNotes } = story;
   return {
@@ -16,8 +17,11 @@ function checkStory(fixture, story) {
     exactWords: wordNotes.every(({ lyricIndex, word }) => fixture.lines[lyricIndex]?.includes(word)),
     noUnexpectedSources: Object.values(story.generation).every(stage => !stage.groundedFacts?.length),
     targetLanguage: inTarget(story.overview),
-    translatedLines: fixture.lines.every((_, i) =>
-      keepOriginal(i) ? lyricTranslations[i] === null : inTarget(lyricTranslations[i])),
+    translatedLines: fixture.lines.every((original, i) => {
+      const line = lyricTranslations[i];
+      if (keepOriginal(i)) return line === null;
+      return inTarget(line) && comparable(line) !== comparable(original);
+    }),
     noteLanguage: wordNotes.every(({ note }) => inTarget(note)) &&
       sectionNotes.every(text => text === null || inTarget(text)),
     ...(fixture.id === "mixed" && { multilingual: [0, 3, 4, 6, 7].every(i => /[가-힣]/u.test(lyricTranslations[i] ?? "")),

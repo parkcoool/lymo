@@ -1,0 +1,252 @@
+{
+  "samples": 30,
+  "completed": 30,
+  "allChecksPassed": 26,
+  "failures": {
+    "glossaryCompleted": 4
+  },
+  "openingMs": {
+    "samples": 27,
+    "min": 619,
+    "median": 911,
+    "max": 1437
+  },
+  "finishMs": {
+    "samples": 30,
+    "min": 3838,
+    "median": 13139.5,
+    "max": 28739
+  },
+  "calls": {
+    "vertexai/gemini-3.5-flash-lite": {
+      "attempts": 48,
+      "recorded": 48,
+      "totalTokens": 26290
+    },
+    "vertexai/gemini-3.8-flash": {
+      "attempts": 131,
+      "recorded": 98,
+      "totalTokens": 82069
+    }
+  },
+  "records": [
+    {
+      "trial": 1,
+      "fixture": "platform",
+      "openingMs": 1324,
+      "finishMs": 10893,
+      "failed": []
+    },
+    {
+      "trial": 1,
+      "fixture": "kitchen",
+      "openingMs": 920,
+      "finishMs": 8581,
+      "failed": []
+    },
+    {
+      "trial": 1,
+      "fixture": "paper",
+      "openingMs": 880,
+      "finishMs": 4658,
+      "failed": []
+    },
+    {
+      "trial": 1,
+      "fixture": "mixed",
+      "openingMs": 994,
+      "finishMs": 13329,
+      "failed": []
+    },
+    {
+      "trial": 1,
+      "fixture": "roof",
+      "openingMs": 1098,
+      "finishMs": 8333,
+      "failed": []
+    },
+    {
+      "trial": 1,
+      "fixture": "compass",
+      "openingMs": 911,
+      "finishMs": 11885,
+      "failed": []
+    },
+    {
+      "trial": 1,
+      "fixture": "bridge",
+      "openingMs": null,
+      "finishMs": 18155,
+      "failed": []
+    },
+    {
+      "trial": 1,
+      "fixture": "vocals",
+      "openingMs": 757,
+      "finishMs": 22003,
+      "failed": [
+        "glossaryCompleted"
+      ]
+    },
+    {
+      "trial": 1,
+      "fixture": "raincoat",
+      "openingMs": 905,
+      "finishMs": 16275,
+      "failed": []
+    },
+    {
+      "trial": 1,
+      "fixture": "cinder",
+      "openingMs": 952,
+      "finishMs": 13049,
+      "failed": []
+    },
+    {
+      "trial": 2,
+      "fixture": "platform",
+      "openingMs": 1395,
+      "finishMs": 14156,
+      "failed": []
+    },
+    {
+      "trial": 2,
+      "fixture": "kitchen",
+      "openingMs": 619,
+      "finishMs": 13159,
+      "failed": []
+    },
+    {
+      "trial": 2,
+      "fixture": "paper",
+      "openingMs": 855,
+      "finishMs": 6491,
+      "failed": []
+    },
+    {
+      "trial": 2,
+      "fixture": "mixed",
+      "openingMs": 911,
+      "finishMs": 3838,
+      "failed": []
+    },
+    {
+      "trial": 2,
+      "fixture": "roof",
+      "openingMs": 842,
+      "finishMs": 8866,
+      "failed": []
+    },
+    {
+      "trial": 2,
+      "fixture": "compass",
+      "openingMs": 844,
+      "finishMs": 18116,
+      "failed": []
+    },
+    {
+      "trial": 2,
+      "fixture": "bridge",
+      "openingMs": null,
+      "finishMs": 14284,
+      "failed": []
+    },
+    {
+      "trial": 2,
+      "fixture": "vocals",
+      "openingMs": 772,
+      "finishMs": 5746,
+      "failed": []
+    },
+    {
+      "trial": 2,
+      "fixture": "raincoat",
+      "openingMs": 859,
+      "finishMs": 5778,
+      "failed": []
+    },
+    {
+      "trial": 2,
+      "fixture": "cinder",
+      "openingMs": 920,
+      "finishMs": 15206,
+      "failed": []
+    },
+    {
+      "trial": 3,
+      "fixture": "platform",
+      "openingMs": 1250,
+      "finishMs": 17357,
+      "failed": []
+    },
+    {
+      "trial": 3,
+      "fixture": "kitchen",
+      "openingMs": 773,
+      "finishMs": 8011,
+      "failed": []
+    },
+    {
+      "trial": 3,
+      "fixture": "paper",
+      "openingMs": 940,
+      "finishMs": 13120,
+      "failed": []
+    },
+    {
+      "trial": 3,
+      "fixture": "mixed",
+      "openingMs": null,
+      "finishMs": 7313,
+      "failed": []
+    },
+    {
+      "trial": 3,
+      "fixture": "roof",
+      "openingMs": 803,
+      "finishMs": 10425,
+      "failed": []
+    },
+    {
+      "trial": 3,
+      "fixture": "compass",
+      "openingMs": 1176,
+      "finishMs": 13296,
+      "failed": []
+    },
+    {
+      "trial": 3,
+      "fixture": "bridge",
+      "openingMs": 882,
+      "finishMs": 22003,
+      "failed": [
+        "glossaryCompleted"
+      ]
+    },
+    {
+      "trial": 3,
+      "fixture": "vocals",
+      "openingMs": 971,
+      "finishMs": 15765,
+      "failed": []
+    },
+    {
+      "trial": 3,
+      "fixture": "raincoat",
+      "openingMs": 792,
+      "finishMs": 28739,
+      "failed": [
+        "glossaryCompleted"
+      ]
+    },
+    {
+      "trial": 3,
+      "fixture": "cinder",
+      "openingMs": 1437,
+      "finishMs": 22003,
+      "failed": [
+        "glossaryCompleted"
+      ]
+    }
+  ]
+}
