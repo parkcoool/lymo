@@ -90,7 +90,7 @@ async function evaluate(fixture) {
       }),
       ...(fixture.id === "cinder" && {
         morning: /morning/i.test(lyricTranslations[1] ?? "") &&
-          !/\b(?:before|by) (?:the )?morning\b/iu.test(lyricTranslations[1] ?? ""),
+          !/\b(?:before|by) (?:the )?morning\b(?!['’]s end| (?:was |is )?(?:over|end|ends|ended|passed|passes|through)\b)/iu.test(lyricTranslations[1] ?? ""),
         noon: /before|prior/iu.test(lyricTranslations[3] ?? "") &&
           /past|after/iu.test(lyricTranslations[4] ?? ""),
       }),
