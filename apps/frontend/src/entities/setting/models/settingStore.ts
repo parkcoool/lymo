@@ -2,6 +2,7 @@ import { createElement, ReactNode } from "react";
 import { buildContext } from "react-simplikit";
 
 import useHandleSetting from "../hooks/useHandleSetting";
+import { readStoredSetting } from "../utils/parseSettingJSON";
 
 import type { Setting } from "./types";
 
@@ -28,11 +29,7 @@ type SettingContextValues = SettingContextStates & SettingContextActions;
 const [SettingContextProvider, useSettingStore] = buildContext<SettingContextValues>(
   "SettingContext",
   {
-    setting: {
-      sync: new Map(),
-      language: "ko",
-      showSectionNotes: true,
-    },
+    setting: readStoredSetting(null),
     ready: false,
     loadError: false,
     retryLoad: () => {},

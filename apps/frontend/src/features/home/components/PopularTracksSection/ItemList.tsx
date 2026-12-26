@@ -17,7 +17,7 @@ export default function ItemList() {
   if (!user && authError) {
     return <TrackListStatus message="로그인에 실패했어요." onRetry={retryAuth} />;
   }
-  if (isError) {
+  if (isError && !popularTracks?.length) {
     return <TrackListStatus message="곡 목록을 불러오지 못했어요." onRetry={() => void refetch()} />;
   }
   if (!user || !popularTracks) return <Fallback />;

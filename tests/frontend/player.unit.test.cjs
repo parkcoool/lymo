@@ -609,3 +609,24 @@ test("the new preview keeps a facts-only overview while accepting legacy preview
   assert.equal(legacy.data.overview, "구형 곡 소개");
   assert.deepEqual(Array.from(legacy.data.sectionNotes), ["구형 문단 해설"]);
 });
+
+test("damaged preferences do not block startup or restore consent from JSON", () => {
+  const { readStoredSetting } = loadExports("entities/setting/utils/parseSettingJSON.ts");
+  for (const raw of [null, "", "{broken", "true", "null", "[]"]) {
+    const settings = readStoredSetting(raw);
+    assert.equal(settings.language, "ko");
+    assert.equal(settings.showSectionNotes, true);
+    assert.equal(settings.sync.size, 0);
+    assert.equal(settings.insightConsent, undefined);
+  }
+  const settings = readStoredSetting(JSON.stringify({
+    language: "en", showSectionNotes: "false", insightConsent: true, notificationFrequency: "always",
+    sync: { first: 100, second: -10_000, third: 10_000, wrong: "20", huge: -10_001, empty: null },
+  }));
+  assert.equal(settings.language, "en");
+  assert.equal(settings.showSectionNotes, true);
+  assert.deepEqual(Array.from(settings.sync.keys()), ["first", "second", "third"]);
+  assert.equal(settings.insightConsent, undefined);
+  assert.equal(settings.notificationFrequency, undefined);
+  assert.equal(readStoredSetting('{"sync":{"overflow":1e400}}').sync.size, 0);
+});

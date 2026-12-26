@@ -6,14 +6,9 @@ import MediaInsightServiceModule from "modules/media-insight-service";
 
 import type { Setting } from "../models/types";
 import convertSettingToJSON from "../utils/convertSettingToJSON";
-import isSettingJSON from "../utils/isSettingJSON";
-import parseSettingJSON from "../utils/parseSettingJSON";
+import { readStoredSetting } from "../utils/parseSettingJSON";
 
-const INITIAL_SETTING: Setting = {
-  sync: new Map(),
-  language: "ko",
-  showSectionNotes: true,
-};
+const INITIAL_SETTING = readStoredSetting(null);
 const SAVE_DELAY_MS = 350;
 
 function applyInsightSetting(setting: Setting) {
@@ -50,8 +45,7 @@ export default function useHandleSetting() {
     async function restore() {
       try {
         const saved = await AsyncStorage.getItem("setting");
-        const stored = saved ? JSON.parse(saved) : null;
-        const parsed = isSettingJSON(stored) ? parseSettingJSON(stored) : INITIAL_SETTING;
+        const parsed = readStoredSetting(saved);
         if (!active) return;
 
         latest.current = {
