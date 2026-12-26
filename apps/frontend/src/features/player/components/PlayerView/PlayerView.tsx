@@ -126,8 +126,10 @@ export default function PlayerView({
   const opening = noOverview || listen ? "unavailable" : !isCompleted && device && track
     ? !generation ? "lookup" : overviewReady ? "readable" : "waiting"
     : "none";
-  const tracking = useTracking(activeIndex, opening, menu !== undefined ||
-    (device && paused) || (sample && !example.running), sample, indices, device ? setting.autoFollow : undefined);
+  const covered = menu !== undefined || (device && paused) || (sample && !example.running);
+  const tracking = useTracking(
+    activeIndex, opening, covered, sample, indices, device ? setting.autoFollow : undefined, frame?.isPlaying
+  );
   useIncreaseViews(isCompleted && !sample ? story?.id : undefined);
   const readable = useMemo(() => !!story && hasReadableInterpretation(setting, story.data.overview, sections, !listen),
     [setting, story, sections, listen]);

@@ -5,6 +5,7 @@ type Timeline = readonly { lyric: { start: number; end: number } }[];
 export interface PlaybackFrame {
   sessionKey: string;
   activeIndex: number;
+  isPlaying: boolean;
   bucketIndex?: number;
   seekVersion: number;
 }
@@ -64,7 +65,7 @@ export function samplePlayback(
   if (!clock.hasSession || clock.sessionKey !== expectedSessionKey ||
     clock.position === null || !Number.isFinite(clock.position) || clock.position < 0) return undefined;
 
-  const { position, sessionKey } = clock;
+  const { position, sessionKey, isPlaying } = clock;
   const last = previous?.frame.sessionKey === sessionKey ? previous : undefined;
   const before = last?.frame;
   const seek = last && (position < last.position - 200 ||
@@ -75,9 +76,9 @@ export function samplePlayback(
     Math.round(lyric.start * 1000) <= time && time < Math.round(lyric.end * 1000));
   const seconds = reactionTime(clock, expectedSessionKey, durationSeconds);
   const bucketIndex = seconds === undefined ? undefined : Math.floor(seconds / 5);
-  const frame = before && before.activeIndex === activeIndex &&
+  const frame = before && before.activeIndex === activeIndex && before.isPlaying === isPlaying &&
     before.bucketIndex === bucketIndex && before.seekVersion === seekVersion
     ? before
-    : { sessionKey, activeIndex, bucketIndex, seekVersion };
+    : { sessionKey, activeIndex, isPlaying, bucketIndex, seekVersion };
   return { frame, position, sampledAt: now };
 }

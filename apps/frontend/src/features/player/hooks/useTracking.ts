@@ -12,7 +12,7 @@ const WAIT_FOR_OPENING_MS = 10_000;
 const READ_OPENING_MS = 5_000;
 
 export default function useTracking(activeIndex: number, opening: Opening = "none", covered = false,
-  walkthrough = false, lineIndices?: readonly number[], autoFollow?: boolean) {
+  walkthrough = false, lineIndices?: readonly number[], autoFollow?: boolean, playing = true) {
   const focused = useWindowFocus();
   const active = usePlayerQueriesEnabled() && focused && !covered;
   const listRef = useRef<FlashListRef<ReaderItem>>(null);
@@ -139,13 +139,16 @@ export default function useTracking(activeIndex: number, opening: Opening = "non
     // The first visible page may be far from the current line on a mid-song
     // launch. Only hold there if the listener has actually browsed away.
     const start = !userScrolled.current;
-    if (tracking || (!isVisible && !start) || !hasCurrent || !active || drag?.touching) return;
+    // Align once even if a song opens paused. After the reader drags,
+    // preserve the viewport until playback resumes or they choose to follow.
+    if (tracking || !hasCurrent || !active || drag?.touching) return;
+    if (!start && (!isVisible || !playing)) return;
     const timer = setTimeout(() => {
       setDrag(null);
       setTracking(true);
     }, start && walkthrough ? (isVisible ? 3400 : 1500) : 700);
     return () => clearTimeout(timer);
-  }, [active, drag, isVisible, tracking, walkthrough, hasCurrent]);
+  }, [active, drag, isVisible, tracking, walkthrough, hasCurrent, playing]);
 
   const handleExpand = () => {
     if (hold === "opening") setHold("details");

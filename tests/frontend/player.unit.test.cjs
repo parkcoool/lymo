@@ -977,6 +977,7 @@ function trackingPlayer(t, opening = "waiting", indices) {
   let covered = false;
   let windowFocused = true;
   let autoFollow;
+  let playing = true;
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const changed = (old, next) => !old || next.some((value, i) => !Object.is(value, old[i]));
   const react = {
@@ -1010,7 +1011,7 @@ function trackingPlayer(t, opening = "waiting", indices) {
   });
   function render() {
     cursor = 0;
-    view = useTracking(index, opening, covered, false, indices, autoFollow);
+    view = useTracking(index, opening, covered, false, indices, autoFollow, playing);
   }
   function unmount() { hooks.forEach(h => h.cleanup?.()); }
   render();
@@ -1023,6 +1024,7 @@ function trackingPlayer(t, opening = "waiting", indices) {
     focus(focused) { active = focused; render(); },
     layout(next) { indices = next; render(); },
     prefer(value) { autoFollow = value; render(); },
+    play(value) { playing = value; render(); },
     settings(open) { covered = open; render(); },
     windowFocus(value) { windowFocused = value; render(); },
     update(value, active = index) { opening = value; index = active; render(); },
@@ -1190,6 +1192,43 @@ test("an opening delivered in the background has a full five seconds on return",
   assert.deepEqual(player.scrolls, []);
   player.tick(1);
   assert.deepEqual(player.scrolls, [0]);
+});
+
+test("a paused song aligns initially, then leaves manual reading in place until the song resumes", t => {
+  const player = trackingPlayer(t, "none");
+  player.play(false);
+  player.tick(700);
+  assert.deepEqual(player.scrolls, [0]);
+  player.view.handleDrag();
+  player.tick(0);
+  player.view.handleContactEnd();
+  player.tick(0);
+  player.tick(12_000);
+  assert.deepEqual(player.scrolls, [0]);
+  player.play(true);
+  player.tick(699);
+  player.play(false);
+  player.tick(5000);
+  assert.deepEqual(player.scrolls, [0]);
+  player.play(true);
+  player.tick(700);
+  assert.deepEqual(player.scrolls, [0, 0]);
+});
+
+test("paused manual browsing only jumps on an explicit return when playback resumes off screen", t => {
+  const player = trackingPlayer(t, "none");
+  player.play(false);
+  player.view.handleDrag();
+  player.tick(0);
+  player.update("none", 5);
+  player.play(true);
+  player.tick(1200);
+  assert.deepEqual(player.scrolls, []);
+  assert.equal(player.view.showMoveToCurrent, true);
+  player.play(false);
+  player.view.handleMoveToCurrent();
+  player.tick(0);
+  assert.deepEqual(player.scrolls, [5]);
 });
 
 test("a drag that starts before the first follow cancels its pending timer", t => {

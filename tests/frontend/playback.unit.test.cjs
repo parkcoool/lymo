@@ -37,8 +37,10 @@ test("lyric offset, pause, a gap and the track end never shift reaction timestam
   const paused = read(delayed, clock(4900, { isPlaying: false }), 200, 1.1);
   assert.equal(paused.frame.activeIndex, 2);
   assert.equal(paused.frame.bucketIndex, undefined);
+  assert.equal(paused.frame.isPlaying, false);
   const resumed = read(paused, clock(5000), 300);
   assert.equal(resumed.frame.bucketIndex, 1);
+  assert.equal(resumed.frame.isPlaying, true);
   assert.equal(read(undefined, clock(300), 0, -1).frame.activeIndex, -1);
   assert.equal(read(undefined, clock(60_000), 0).frame.activeIndex, -1);
   assert.equal(reactionTime(clock(60_000), "A", 60), undefined);
