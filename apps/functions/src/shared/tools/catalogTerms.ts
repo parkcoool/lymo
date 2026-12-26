@@ -54,7 +54,7 @@ export function catalogQuery(query: string) {
   const variants = [...new Set([stripped, query.trim()])].map(label => {
     const keys = labelKeys(label);
     const pairs = keys.literal ? pairKeys(label) : [];
-    return { ...keys, pairs };
+    return { ...keys, label, pairs };
   });
   const { words, literal, first, last } = variants[0];
   const exacts = variants.flatMap(v => v.pairs.length ? v.pairs : [v.exact]);
@@ -67,7 +67,12 @@ export function catalogQuery(query: string) {
   if (prefix) prefixes.add(prefix);
   for (const v of variants) {
     const side = v.first ?? v.last;
-    if (v.literal && v.pairs.length) prefixes.add(v.literal);
+    if (v.literal && v.pairs.length) {
+      prefixes.add(v.literal);
+      // The compact pair key covers every split, including the older index
+      // and queries with more than 30 possible boundaries. Verify below.
+      prefixes.add("@" + v.literal);
+    }
     if (side) {
       prefixes.add("^" + side);
       prefixes.add(side); // Older summaries have only the literal key.
@@ -75,18 +80,27 @@ export function catalogQuery(query: string) {
   }
   const matches = (title: string, artists: string[]) => {
     const names = [title, ...artists];
-    const indexed = catalogTerms(title, artists);
-    if (exacts.some(key => indexed.includes(key))) return true;
-    if (literal) return variants.some(v => names.some(name => symbolKey(name) === v.literal));
+    if (literal) {
+      const indexed = catalogTerms(title, artists);
+      return exacts.some(key => indexed.includes(key)) ||
+        variants.some(v => names.some(name => symbolKey(name) === v.literal));
+    }
     if (edge) {
       const symbols = names.flatMap(name => {
         const keys = labelKeys(name);
         return [keys.literal, keys.first, keys.last];
       });
-      if (!variants.some(v => (!v.first || symbols.includes(v.first)) && (!v.last || symbols.includes(v.last)))) return false;
+      if (!variants.some(v => (!v.first || symbols.includes(v.first)) && (!v.last || symbols.includes(v.last)))) {
+        // Two adjacent symbol labels may look like one. Only join them
+        // when the query actually has a space at the field boundary.
+        const clean = (label: string) => normalize(label).trim().replace(/\s+/gu, " ");
+        return variants.some(v => [...artists, artists.join(" ")].some(artist =>
+          clean(v.label) === clean(title + " " + artist) || clean(v.label) === clean(artist + " " + title)));
+      }
     }
     const text = catalogWords(names.join(" ")).join("");
-    return words.length > 0 && words.every(word => text.includes(word));
+    return words.length > 0 && (words.every(word => text.includes(word)) ||
+      exacts.some(key => catalogTerms(title, artists).includes(key)));
   };
   return { exact, prefix, exacts: [...new Set(exacts)].slice(0, 30),
     prefixes: [...prefixes], hasSymbol: !!(literal || edge), matches };
@@ -103,7 +117,10 @@ export function catalogTerms(title: string, artists: string[]) {
       if (pair) {
         const a = symbolKey(pair[0]);
         const b = symbolKey(pair[1]);
-        if (a && b) terms.add(symbolPair(a, b));
+        if (a && b) {
+          terms.add(symbolPair(a, b));
+          terms.add("@" + literal);
+        }
       } else {
         terms.add(literal);
         terms.add("^" + literal);

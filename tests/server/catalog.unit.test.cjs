@@ -147,6 +147,13 @@ test("standalone symbol labels stay selective on either side of a compound searc
     assert.ok(search.exacts.some(key => catalogTerms(title, [artist]).includes(key)), query);
   }
   assert.ok(catalogQuery("!!! Sunrise").prefixes.includes("#!!!"));
+  assert.ok(catalogQuery("+ !!!").prefixes.includes("@#+!!!"));
+  assert.equal(catalogQuery("!!! Sunrise").matches("!", ["!! Sunrise"]), false);
+  const many = catalogQuery("! ".repeat(31) + "+");
+  const manyTerms = catalogTerms("!".repeat(31), ["+"]);
+  assert.ok(many.exacts.length <= 30);
+  assert.ok(many.prefixes.some(key => manyTerms.includes(key)));
+  assert.equal(many.matches("!".repeat(31), ["+"]), true);
   const band = "? and the Mysterians";
   const index = catalogTerms("Example", [band]);
   for (const text of [band, "? and the Mys", band + " Example"]) {
