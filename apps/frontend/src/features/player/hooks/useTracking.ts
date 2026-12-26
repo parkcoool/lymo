@@ -143,7 +143,6 @@ export default function useTracking<Item>(activeIndex: number, opening: Opening 
     listRef,
     jumpToLine,
     firstVisible: visible.last >= 0 ? visible.first : undefined,
-    lastVisible: visible.last,
     following,
     handleViewableItemsChanged,
     handleScrollToIndexFailed,

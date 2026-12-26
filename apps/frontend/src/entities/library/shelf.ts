@@ -59,7 +59,7 @@ function isCard(item: unknown): item is AlbumCard {
 
 export const visitKey = ({ trackId, language }: AlbumCard) => `${trackId}:${language}`;
 export const clipKey = (clip: Clip) => JSON.stringify([
-  visitKey(clip), clip.storyId, clip.line, clip.kind, clip.text,
+  visitKey(clip), clip.storyId, clip.line, clip.kind, clip.text, clip.meaning,
 ]);
 
 export function readShelf(raw: string | null): Shelf {
@@ -93,6 +93,7 @@ export type ShelfAction =
   | { type: "resolve"; card: AlbumCard; lines: readonly { text: string; translation?: string | null;
     wordNotes?: readonly { word: string; note: string }[] }[] }
   | { type: "toggle"; clip: Clip }
+  | { type: "removeClip"; clip: Clip }
   | { type: "deleteClips"; kind: Clip["kind"] };
 
 export function updateShelf(shelf: Shelf, action: ShelfAction): Shelf {
@@ -136,11 +137,17 @@ export function updateShelf(shelf: Shelf, action: ShelfAction): Shelf {
         if (item.storyId && item.meaning === meaning) return [item];
         const next = { ...item, storyId: card.storyId, meaning };
         changed = true;
-        if (!item.storyId && keys.has(clipKey(next))) return [];
+        if (keys.has(clipKey(next))) return [];
         keys.add(clipKey(next));
         return [next];
       });
       return changed ? { ...shelf, clips } : shelf;
+    }
+    case "removeClip": {
+      // Deleting from a stale confirmation must never resurrect a removed item.
+      const key = clipKey(action.clip);
+      const clips = shelf.clips.filter(item => item.savedAt !== action.clip.savedAt || clipKey(item) !== key);
+      return clips.length === shelf.clips.length ? shelf : { ...shelf, clips };
     }
     case "deleteClips":
       return { ...shelf, clips: shelf.clips.filter(clip => clip.kind !== action.kind) };

@@ -11,20 +11,20 @@ interface UseProcessLyricsParams {
 }
 
 export default function useProcessLyrics({ track, story }: UseProcessLyricsParams) {
+  const { lyricsProvider, sectionBreaks, lyricTranslations, sectionNotes, wordNotes } = story ?? {};
+  const sectionFacts = story?.generation?.sectionNotes?.groundedFacts;
+  const sources = track?.lyrics;
+  // User and favorite stats can change while the same lines are on screen.
   return useMemo(() => {
-    if (!track) return [];
-    const lyrics = story
-      ? track.lyrics[story.lyricsProvider]
-      : Object.values(track.lyrics).find((lines) => !!lines?.length);
+    if (!sources) return [];
+    const lyrics = lyricsProvider
+      ? sources[lyricsProvider]
+      : Object.values(sources).find((lines) => !!lines?.length);
     if (!lyrics) return [];
 
     return groupLyricsIntoSections({
       lyrics,
-      sectionBreaks: story?.sectionBreaks,
-      lyricTranslations: story?.lyricTranslations,
-      sectionNotes: story?.sectionNotes,
-      sectionFacts: story?.generation?.sectionNotes?.groundedFacts,
-      wordNotes: story?.wordNotes,
+      sectionBreaks, lyricTranslations, sectionNotes, sectionFacts, wordNotes,
     });
-  }, [track, story]);
+  }, [sources, lyricsProvider, sectionBreaks, lyricTranslations, sectionNotes, sectionFacts, wordNotes]);
 }

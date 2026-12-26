@@ -257,3 +257,21 @@ test("the font notices shown in the app include each family’s full original li
     assert.match(license, /SIL OPEN FONT LICENSE/);
   }
 });
+
+test("resolving a previously saved translation keeps different revisions and removes exact duplicates only", () => {
+  const older = { ...clip, meaning: "예전 번역", storyId: "saved-1" };
+  const current = { ...clip, savedAt: 125 };
+  const pending = { ...current, meaning: "", savedAt: 162 };
+  const old = readShelf(JSON.stringify({ visits: [], clips: [pending, current, older] }));
+  const finish = { type: "resolve", card: { ...data, storyId: "saved-1" },
+    lines: [{}, {}, { text: current.text, translation: current.meaning }] };
+  const next = updateShelf(old, finish);
+  assert.equal(next.clips.length, 2);
+  assert.equal(next.clips[0].meaning, current.meaning);
+  assert.equal(next.clips[1].meaning, older.meaning);
+  assert.equal(new Set(next.clips.map(clipKey)).size, 2);
+  assert.equal(updateShelf(next, { type: "removeClip", clip: pending }), next);
+  const removed = updateShelf(next, { type: "removeClip", clip: next.clips[0] });
+  assert.equal(removed.clips.length, 1);
+  assert.equal(updateShelf(removed, { type: "removeClip", clip: next.clips[0] }), removed);
+});

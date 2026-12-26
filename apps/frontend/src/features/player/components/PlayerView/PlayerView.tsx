@@ -145,7 +145,7 @@ export default function PlayerView({
       cancelAnimationFrame(next);
       clearTimeout(settled);
     };
-  }, [validMark, layout, jumpToLine]);
+  }, [validMark, layout, jumpToLine, rows, story?.data.overview]);
 
   useEffect(() => {
     setPausedOverride(undefined);

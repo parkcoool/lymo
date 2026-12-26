@@ -110,7 +110,7 @@ export default function LibraryPage() {
     if ("kind" in item) return <ReadingCard clip={item} remove={() =>
       Alert.alert("저장을 취소할까요?", item.text, [
         { text: "닫기", style: "cancel" },
-        { text: "저장 취소", style: "destructive", onPress: () => dispatch({ type: "toggle", clip: item }) },
+        { text: "저장 취소", style: "destructive", onPress: () => dispatch({ type: "removeClip", clip: item }) },
       ])} />;
     const detail = [item.language === "ko" ? "한국어 해석" : "영어 해석"];
     if ("viewedAt" in item) {
