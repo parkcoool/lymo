@@ -18,6 +18,8 @@ disableGenkitOTelInitialization();
 // Genkit also has a direct exporter and can reuse a host's global OTel
 // providers. Allow the inspector only in an explicit local Genkit session.
 if (process.env.GENKIT_ENV !== "dev" || process.env.K_SERVICE || process.env.FUNCTION_TARGET) {
+  process.env.GENKIT_ENV = "prod";
+  process.env.GENKIT_REFLECTION_ENABLED = "false";
   delete process.env.GENKIT_TELEMETRY_SERVER;
   setTelemetryServerUrl("");
   configureInstrumentation({

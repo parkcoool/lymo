@@ -22,6 +22,8 @@ test("production Genkit initialization and provider errors keep input and output
     delete process.env.FUNCTIONS_EMULATOR;
     process.env.ENABLE_FIREBASE_MONITORING = "true";
     process.env.K_SERVICE = "fixture";
+    process.env.GENKIT_ENV = "dev";
+    process.env.GENKIT_REFLECTION_ENABLED = "true";
     process.env.GENKIT_TELEMETRY_SERVER = "http://localhost.invalid";
     const { logs } = require("@opentelemetry/api-logs");
     const { trace } = require("@opentelemetry/api");
@@ -37,6 +39,7 @@ test("production Genkit initialization and provider errors keep input and output
       return new Response("ok");
     };
     const ai = require("./lib/apps/functions/src/config/genkit").default;
+    if (process.env.GENKIT_ENV !== "prod" || process.env.GENKIT_REFLECTION_ENABLED !== "false") process.exit(5);
     if (process.env.ENABLE_FIREBASE_MONITORING !== "false") process.exit(2);
     if (Object.keys(require.cache).some(key => key.includes("@genkit-ai/firebase/"))) process.exit(3);
     const { logger } = require("genkit/logging");
