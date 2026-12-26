@@ -82,3 +82,33 @@ test("a cached story, an unfocused screen and a reader who leaves early remain d
   cache.close();
   assert.deepEqual(events, ["open", "unknown", "early", "open", { type: "ready", generating: false, ms: 154 }, "finished"]);
 });
+
+test("only interpretation visible in the current mode counts as ready", () => {
+  const { hasReadableInterpretation: readable } = require("../../apps/frontend/src/entities/activity/reading.ts");
+  const mode = { readingMode: "listen", showOriginal: true, showTranslation: true, showSectionNotes: true };
+  const line = [{ note: null, lyrics: [{ text: "하늘", translation: "Sky" }] }];
+  const note = [{ note: "이야기", lyrics: [] }];
+  assert.equal(readable(mode, "이야기", note), false);
+  assert.equal(readable(mode, "", line), true);
+  assert.equal(readable({ ...mode, showTranslation: false }, "", line), false);
+  const learn = { ...mode, readingMode: "learn" };
+  assert.equal(readable(learn, "", line), false);
+  assert.equal(readable(learn, "", note), true);
+  assert.equal(readable({ ...learn, showSectionNotes: false }, "", note), false);
+  assert.equal(readable({ ...learn, showOriginal: false }, "", line), true);
+  assert.equal(readable(learn, "이야기", []), true);
+});
+
+test("a successful retry counts once and deliberately hidden translations do not count as abandonment", () => {
+  const events = [];
+  const reading = createReading(action => events.push(action), () => 5);
+  reading.active(true);
+  reading.identify("unknown");
+  reading.identify("unknown");
+  reading.retryRecognition();
+  reading.identify("identified");
+  reading.identify("identified");
+  reading.present(true, false);
+  reading.close();
+  assert.deepEqual(events, ["open", "unknown", "identified", "finished"]);
+});

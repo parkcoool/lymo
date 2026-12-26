@@ -2,6 +2,7 @@ import type { WordNote } from "@lymo/schemas/shared";
 import { memo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 
+import { useRevealTranslation } from "@/entities/activity/ReadingActivity";
 import { useSettingStore } from "@/entities/setting/models/settingStore";
 import { readingStyle } from "@/entities/setting/utils/reading";
 import Glyph from "@/shared/components/Glyph";
@@ -27,6 +28,7 @@ const Sentence = memo(function Sentence({
   const { setting } = useSettingStore();
   const { readingMode, showOriginal, showTranslation, textSize } = setting;
   const [revealed, setRevealed] = useState(false);
+  const revealTranslation = useRevealTranslation();
   const font = readingStyle(textSize);
   const original = showOriginal || !translation;
   const learning = readingMode === "learn" && original && showTranslation && !!translation;
@@ -53,7 +55,10 @@ const Sentence = memo(function Sentence({
         {saved && <View accessible accessibilityLabel="저장됨"><Glyph name="bookmark" solid color={colors.accent} size={17} /></View>}
       </Pressable>
       {learning && <Pressable accessibilityRole="button" accessibilityState={{ expanded: revealed }}
-        style={styles.reveal} onPress={() => setRevealed(old => !old)}>
+        style={styles.reveal} onPress={() => {
+          if (!revealed) revealTranslation();
+          setRevealed(old => !old);
+        }}>
         <Glyph name={revealed ? "close" : "plus"} size={17} color={colors.accent} />
         <Text style={styles.revealText}>{revealed ? "번역 가리기" : "번역 확인"}</Text>
       </Pressable>}

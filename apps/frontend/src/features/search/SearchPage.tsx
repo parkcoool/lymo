@@ -42,6 +42,10 @@ function itemKey(item: CatalogItem) {
   return item.source === "saved" ? item.trackId : "provider-" + item.selection.providerId;
 }
 
+function recordSearch(data: CatalogSearchOutput | undefined) {
+  localActivity(!data ? "outage" : data.items.length ? "matched" : data.providerUnavailable ? "outage" : "empty");
+}
+
 function message(error: unknown) {
   if (error && typeof error === "object" && "code" in error) {
     switch (String(error.code).split("/").at(-1)) {
@@ -64,21 +68,13 @@ export default function SearchPage() {
   const [opening, setOpening] = useState<string>();
   const [failure, setFailure] = useState<string>();
   const request = useRef(0);
+  const pendingSearch = useRef<{ term: string; catalogOnly: boolean; uid?: string } | undefined>(undefined);
   const input = useRef<TextInput>(null);
   const uid = user?.uid;
   const enabled = !!term && !!uid && active;
   const results = useQuery({
     queryKey: ["catalog", uid, term, catalogOnly],
-    queryFn: async ({ signal }) => {
-      try {
-        const { data } = await searchCatalog({ query: term, catalogOnly }, signal, uid);
-        if (!signal.aborted) localActivity(data.items.length ? "matched" : data.providerUnavailable ? "outage" : "empty");
-        return data;
-      } catch (error) {
-        if (!signal.aborted) localActivity("outage");
-        throw error;
-      }
-    },
+    queryFn: async ({ signal }) => (await searchCatalog({ query: term, catalogOnly }, signal, uid)).data,
     enabled, staleTime: 2 * 60_000, gcTime: 5 * 60_000, retry: false,
   });
 
@@ -86,6 +82,21 @@ export default function SearchPage() {
     request.current++;
     setOpening(undefined);
   }, [uid]);
+
+  // Observe only user submissions. Query functions also run in the background
+  // and skip fresh cache hits when going from one term back to another.
+  useEffect(() => {
+    const pending = pendingSearch.current;
+    if (!pending || !enabled || pending.term !== term || pending.catalogOnly !== catalogOnly) return;
+    if (pending.uid && pending.uid !== uid) {
+      pendingSearch.current = undefined;
+      return;
+    }
+    pending.uid = uid;
+    if (results.isPending || results.fetchStatus !== "idle") return;
+    pendingSearch.current = undefined;
+    recordSearch(results.isError ? undefined : results.data);
+  }, [enabled, term, catalogOnly, uid, results.isPending, results.fetchStatus, results.isError, results.data]);
 
   useFocusEffect(useCallback(() => {
     const draft = takeSuggestion();
@@ -97,7 +108,7 @@ export default function SearchPage() {
       input.current?.focus();
     }
     setOpening(undefined);
-    return () => { request.current++; };
+    return () => { request.current++; pendingSearch.current = undefined; };
   }, []));
 
   const submit = () => {
@@ -105,12 +116,30 @@ export default function SearchPage() {
     Keyboard.dismiss();
     setFailure(undefined);
     if (term === text.trim()) {
-      if (enabled && !results.isFetching) void results.refetch();
-    } else setTerm(text.trim());
+      if (enabled && !results.isFetching) {
+        pendingSearch.current = undefined;
+        const id = ++request.current;
+        void results.refetch().then(response => {
+          if (id === request.current) recordSearch(response.isError ? undefined : response.data);
+        });
+      }
+    } else {
+      request.current++;
+      pendingSearch.current = { term: text.trim(), catalogOnly, uid };
+      setTerm(text.trim());
+    }
+  };
+
+  const toggleFilter = () => {
+    request.current++;
+    pendingSearch.current = term ? { term, catalogOnly: !catalogOnly, uid } : undefined;
+    setFailure(undefined);
+    setCatalogOnly(!catalogOnly);
   };
 
   const choose = async (item: CatalogItem) => {
     if (opening || !active || !uid) return;
+    pendingSearch.current = undefined;
     const id = ++request.current;
     setOpening(itemKey(item));
     setFailure(undefined);
@@ -130,7 +159,10 @@ export default function SearchPage() {
     setFailure(undefined);
     setOpening(undefined);
     setText(value);
-    if (value.trim() !== term) setTerm("");
+    if (value.trim() !== term) {
+      pendingSearch.current = undefined;
+      setTerm("");
+    }
   };
 
   const empty = () => {
@@ -145,7 +177,7 @@ export default function SearchPage() {
     return <Notice icon="music" title="검색 결과가 없어요" message={catalogOnly ?
       "Lymo에 등록된 곡에서 찾을 수 없어요." : "괄호나 피처링 표기를 빼고 검색해 보세요."}
       action={catalogOnly ? "전체에서 검색" : "검색어 수정"}
-      onPress={() => catalogOnly ? setCatalogOnly(false) : input.current?.focus()} />;
+      onPress={() => catalogOnly ? toggleFilter() : input.current?.focus()} />;
   };
 
   return (
@@ -169,7 +201,7 @@ export default function SearchPage() {
           </Pressable>}
         </View>
         <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: catalogOnly }} disabled={!!opening}
-          style={styles.check} onPress={() => { setFailure(undefined); setCatalogOnly(!catalogOnly); }}>
+          style={styles.check} onPress={toggleFilter}>
           <View style={[styles.radio, catalogOnly && styles.checked]}>
             {catalogOnly && <Glyph name="check" size={13} weight={3} color={colors.accentInk} />}
           </View>

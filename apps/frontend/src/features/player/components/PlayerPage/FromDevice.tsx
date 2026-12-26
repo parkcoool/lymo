@@ -15,7 +15,7 @@ export default function FromDevice(deviceMedia: DeviceMedia) {
   const { data: track, error, isFetching, refetch } = useRetrieveTrack({ title, artist, durationInSeconds });
 
   const miss = error instanceof KnownError && ["EXTERNAL_TRACK_NOT_FOUND", "EXTERNAL_LYRICS_NOT_FOUND", "LYRICS_NOT_FOUND"].includes(error.code);
-  useRecognitionResult(track ? "identified" : error && !isFetching ? miss ? "unknown" : "lookupError" : undefined);
+  const retryRecognition = useRecognitionResult(track ? "identified" : error && !isFetching ? miss ? "unknown" : "lookupError" : undefined);
 
   if (!track && error) {
     return (
@@ -23,7 +23,10 @@ export default function FromDevice(deviceMedia: DeviceMedia) {
         suggestion={{ title, artist }}
         error={error}
         retrying={isFetching}
-        retry={async () => void (await refetch())}
+        retry={async () => {
+          retryRecognition?.();
+          await refetch();
+        }}
       />
     );
   }

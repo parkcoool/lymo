@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import usePlayerQueriesEnabled from "@/shared/hooks/usePlayerQueriesEnabled";
 import useWindowFocus from "@/shared/hooks/useWindowFocus";
@@ -16,7 +16,15 @@ export function ReadingActivity({ children }: { children: ReactNode }) {
     reading.active(active);
     return () => reading.active(false);
   }, [active, reading]);
-  useEffect(() => () => reading.close(), [reading]);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      // Strict Mode may immediately attach this reader again.
+      void Promise.resolve().then(() => { if (!mounted.current) reading.close(); });
+    };
+  }, [reading]);
   return <Reader.Provider value={reading}>{children}</Reader.Provider>;
 }
 
@@ -27,6 +35,12 @@ export function useRecognitionResult(result?: "identified" | "unknown" | "lookup
   useEffect(() => {
     if (active && result) reading?.identify(result);
   }, [active, reading, result]);
+  return reading?.retryRecognition;
+}
+
+export function useRevealTranslation() {
+  const reading = useContext(Reader);
+  return () => reading?.present(false);
 }
 
 export function useReadingResult(pending: boolean, readable: boolean, completed: boolean, covered: boolean) {
@@ -36,8 +50,8 @@ export function useReadingResult(pending: boolean, readable: boolean, completed:
   useEffect(() => {
     if (!reading) return;
     if (pending) reading.pending();
-    if (!readable || !active) return;
-    const frame = requestAnimationFrame(() => reading.present(completed));
+    if ((!readable && !completed) || !active) return;
+    const frame = requestAnimationFrame(() => reading.present(completed, readable));
     return () => cancelAnimationFrame(frame);
   }, [active, completed, pending, reading, readable]);
 }
