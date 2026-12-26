@@ -86,3 +86,39 @@ test("a network retry after an account change never writes as the next user", as
   await assert.rejects(send(), /로그인/);
   assert.equal(sent, 1);
 });
+
+test("two screens serialize favorite retries for one account and story", async () => {
+  const { MutationObserver, QueryClient } = require("@tanstack/react-query");
+  const { favoriteMutationKey } = require("../../apps/frontend/src/entities/player/ui/StoryInfo/favoriteMutation.ts");
+  const client = new QueryClient();
+  const writes = [];
+  const committed = Promise.withResolvers();
+  const lost = Promise.withResolvers();
+  const first = new MutationObserver(client, {
+    ...favoriteMutationKey("song", "user-a"),
+    async mutationFn(selected) {
+      writes.push(selected);
+      if (writes.length === 1) {
+        committed.resolve();
+        await lost.promise;
+        throw { code: "functions/unavailable" };
+      }
+    },
+    retry: retryTransient, retryDelay: 0,
+  });
+  const second = new MutationObserver(client, {
+    ...favoriteMutationKey("song", "user-a"),
+    mutationFn: async (selected) => { writes.push(selected); },
+  });
+  const request = first.mutate(true);
+  await committed.promise;
+  const cancel = second.mutate(false);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(writes, [true]);
+  assert.equal(client.isMutating({ mutationKey: favoriteMutationKey("song", "user-a").mutationKey }), 2);
+  assert.equal(client.isMutating({ mutationKey: favoriteMutationKey("song", "user-b").mutationKey }), 0);
+  lost.resolve();
+  await Promise.all([request, cancel]);
+  assert.deepEqual(writes, [true, true, false]);
+  client.clear();
+});

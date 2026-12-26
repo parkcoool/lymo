@@ -12,7 +12,7 @@ const sample = () => {
     console.log(JSON.stringify({
       ms, rssMiB: process.memoryUsage().rss / 2 ** 20,
       modules: modules.length, handlers: Object.keys(handlers).length,
-      loadedGenkit: modules.some(file => file.includes("/node_modules/genkit/")),
+      loadedGenkit: Boolean(require.cache[require.resolve("genkit")]),
     }));
   `;
   const stdout = execFileSync(process.execPath, ["-e", source], {

@@ -1,6 +1,6 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import type { SetFavoriteInput, SetFavoriteOutput } from "@lymo/schemas/functions";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useMutationState, useQuery } from "@tanstack/react-query";
 import { Alert, Text, TouchableOpacity } from "react-native";
 
 import { retryTransient } from "@/core/callableRecovery";
@@ -10,6 +10,7 @@ import updateCachedStoryStats from "@/entities/story/utils/updateCachedStoryStat
 
 import getFavorite from "../../apis/getFavorite";
 
+import { favoriteMutationKey } from "./favoriteMutation";
 import { styles } from "./styles";
 
 const setFavorite = userMutation<SetFavoriteInput, SetFavoriteOutput>("setFavorite");
@@ -27,7 +28,9 @@ export default function Favorite({ storyId, favoriteCount }: FavoriteProps) {
     queryFn: () => getFavorite({ storyId, userId: user?.uid }),
     enabled: !!user,
   });
-  const { mutate, isPending, variables } = useMutation({
+  const identity = favoriteMutationKey(storyId, user?.uid);
+  const { mutate } = useMutation({
+    ...identity,
     mutationFn: setFavorite,
     retry: retryTransient,
     onSuccess: async (result, { uid, input: { storyId } }, _context, { client }) => {
@@ -48,8 +51,12 @@ export default function Favorite({ storyId, favoriteCount }: FavoriteProps) {
     },
   });
 
-  const pendingHere = isPending && variables.uid === user?.uid && variables.input.storyId === storyId;
-  const selected = pendingHere ? variables.input.favorite : favorite;
+  const pending = useMutationState({
+    filters: { mutationKey: identity.mutationKey, exact: true, status: "pending" },
+    select: (mutation) => (mutation.state.variables as Parameters<typeof setFavorite>[0]).input.favorite,
+  });
+  const pendingHere = pending.length > 0;
+  const selected = pending.at(-1) ?? favorite;
   const count = selected === favorite ? favoriteCount : Math.max(0, favoriteCount + (selected ? 1 : -1));
   const disabled = pendingHere || !user || (favorite === undefined && !error);
   return (

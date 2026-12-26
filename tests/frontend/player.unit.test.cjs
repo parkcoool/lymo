@@ -652,3 +652,48 @@ test("player validation errors stay short and never include document contents", 
   assert.throws(() => readTrack({ title: "private" }), { message: "저장된 곡을 불러오지 못했어요." });
   assert.throws(() => readStory({ stats: {} }), { message: "저장된 해석을 불러오지 못했어요." });
 });
+
+test("a story completed offscreen records one view when the player becomes active", () => {
+  const refs = [];
+  const sent = [];
+  let active = false;
+  let uid = "a";
+  let options, cursor, deps;
+  const mutate = (input) => { sent.push(input); };
+  const useIncreaseViews = loadUtility("features/player/hooks/useIncreaseViews.ts", {
+    require(name) {
+      switch (name) {
+        case "react":
+          return {
+            useRef(value) { return refs[cursor++] ??= { current: value }; },
+            useEffect(effect, next) {
+              if (!deps || deps.some((value, index) => value !== next[index])) effect();
+              deps = next;
+            },
+          };
+        case "@tanstack/react-query": return { useMutation(opts) { options = opts; return { mutate }; } };
+        case "@/core/functions": return { userMutation: () => () => {} };
+        case "@/entities/auth/model/userStore": return { useUserStore: () => ({ user: { uid } }) };
+        case "@/shared/hooks/usePlayerQueriesEnabled": return { default: () => active };
+        default: return { default: () => {} };
+      }
+    },
+  });
+  function render() { cursor = 0; useIncreaseViews("story"); }
+  render();
+  assert.equal(sent.length, 0);
+  active = true;
+  render();
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].uid, "a");
+  options.onSuccess({ viewCount: 1 }, sent[0], null, { client: {} });
+  options.onSettled(null, null, sent[0]);
+  active = false;
+  render();
+  active = true;
+  render();
+  assert.equal(sent.length, 1);
+  uid = "b";
+  render();
+  assert.equal(sent.at(1).uid, "b");
+});
