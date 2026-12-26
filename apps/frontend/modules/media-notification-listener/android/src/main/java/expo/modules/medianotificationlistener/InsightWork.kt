@@ -72,6 +72,17 @@ class InsightWorker(context: Context, parameters: WorkerParameters) : CoroutineW
   override suspend fun doWork(): Result {
     val configuration = InsightSettings.configuration(context)
     val media = eligibleMedia(configuration) ?: return Result.success()
+    fun failed(): Result {
+      // Rebinding can enqueue another job after a terminal failure. Apply
+      // the same cooldown as a miss only while this task still owns the song.
+      InsightSettings.ifCurrent(context, configuration) {
+        if (eligibleMedia(configuration)?.sessionKey == media.sessionKey) {
+          InsightSettings.markUnavailable(context, media, configuration)
+        }
+      }
+      return Result.failure()
+    }
+    fun retry(): Result = if (runAttemptCount < 2) Result.retry() else failed()
     return try {
       withTimeout(90_000) {
         val app = FirebaseApp.getInstance()
@@ -100,7 +111,7 @@ class InsightWorker(context: Context, parameters: WorkerParameters) : CoroutineW
               ))
           }
         } ?: return@withTimeout Result.success()
-        val response = request.await().data as? Map<*, *> ?: return@withTimeout Result.failure()
+        val response = request.await().data as? Map<*, *> ?: return@withTimeout failed()
         if (response["success"] != true) return@withTimeout retry()
         val data = response["data"] as? Map<*, *>
         InsightSettings.ifCurrent(context, configuration) {
@@ -133,14 +144,12 @@ class InsightWorker(context: Context, parameters: WorkerParameters) : CoroutineW
         FirebaseFunctionsException.Code.ABORTED,
         FirebaseFunctionsException.Code.INTERNAL,
         FirebaseFunctionsException.Code.UNAVAILABLE -> retry()
-        else -> Result.failure()
+        else -> failed()
       }
     } catch (_: Exception) {
       retry()
     }
   }
-
-  private fun retry(): Result = if (runAttemptCount < 2) Result.retry() else Result.failure()
 
   private fun eligibleMedia(configuration: InsightSettings.Configuration): CurrentMedia? {
     if (isStopped || configuration.revision != inputData.getLong(InsightWork.REVISION, -1) ||

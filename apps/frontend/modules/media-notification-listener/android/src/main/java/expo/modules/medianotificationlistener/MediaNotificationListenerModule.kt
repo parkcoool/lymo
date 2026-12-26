@@ -136,6 +136,7 @@ class MediaNotificationListenerModule : Module() {
       "packageName" to media.packageName,
       "title" to media.title,
       "artist" to media.artist,
+      "manualOnly" to media.manualOnly,
       "album" to media.album.orEmpty(),
       "durationInMs" to media.duration,
       "albumArtBase64" to encodedArtwork
@@ -145,7 +146,13 @@ class MediaNotificationListenerModule : Module() {
   private fun stop() {
     rendering?.cancel()
     rendering = null
-    observer?.stop()
+    // A late "session disappeared" event can reach a newly mounted subscriber.
+    // Stopping observation is not evidence that playback stopped.
+    observer?.stop(notify = false)
     observer = null
+    current = null
+    artwork = null
+    artworkGeneration = null
+    encodedArtwork = null
   }
 }

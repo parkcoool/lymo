@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-na
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import getMetadataString from "@/entities/track/utils/getTrackDetailString";
+import { suggestSearch } from "@/features/search/searchDraft";
 import { albumPalette } from "@/shared/components/Artwork";
 import Glyph from "@/shared/components/Glyph";
 import ScreenTitle from "@/shared/components/ScreenTitle";
@@ -26,12 +27,15 @@ export default function DeviceMedia({ deviceMedia: media, onConnect, connectDisa
   const { width, height } = useWindowDimensions();
   const { top } = useSafeAreaInsets();
   const size = Math.round(Math.min(width * 0.46, height * 0.245, 240));
-  const disabled = !isSynced && connectDisabled;
-  const label = isSynced ? "감상하기" : "기기와 연동하기";
+  const disabled = !media.manualOnly && !isSynced && connectDisabled;
+  const label = media.manualOnly ? "제목으로 직접 검색" : isSynced ? "감상하기" : "기기와 연동하기";
   const [, shade] = albumPalette(media.title);
   const { data: dominant } = useDominantColorQuery(media.albumArtBase64, shade);
   const wash = mixColors([dominant || shade, "#0F0D1455"]);
-  const open = isSynced ? () => router.push({ pathname: "/player", params: { source: "device" } }) : onConnect;
+  const open = media.manualOnly ? () => {
+    suggestSearch(media.title);
+    router.push("/search");
+  } : isSynced ? () => router.push({ pathname: "/player", params: { source: "device" } }) : onConnect;
   return (
     <View style={{ paddingTop: top }}>
       <LinearGradient colors={[wash, wash, colors.background]} locations={[0, 0.25, 0.945]}
@@ -46,7 +50,7 @@ export default function DeviceMedia({ deviceMedia: media, onConnect, connectDisa
         </Pressable>
         <View style={styles.status}>
           <Glyph name="wave" weight={2.3} size={18} color={colors.accent} />
-          <Text style={styles.caption}>{isSynced ? "기기와 연동 중" : "지금 듣는 곡"}</Text>
+          <Text style={styles.caption}>{media.manualOnly ? "가수 정보 없음" : isSynced ? "기기와 연동 중" : "지금 듣는 곡"}</Text>
         </View>
         <Text style={styles.title} numberOfLines={2} accessibilityRole="header">{media.title}</Text>
         <Text style={styles.artist} numberOfLines={2}>{getMetadataString(media)}</Text>
@@ -55,7 +59,7 @@ export default function DeviceMedia({ deviceMedia: media, onConnect, connectDisa
             accessibilityState={{ disabled, busy: disabled }} disabled={disabled}
             style={({ pressed }) => [styles.button, (pressed || disabled) && styles.pressed]}
             onPress={open}>
-            <Glyph name={isSynced ? "details" : "headphones"} size={19} color="#191617" weight={2.2} />
+            <Glyph name={media.manualOnly ? "search" : isSynced ? "details" : "headphones"} size={19} color="#191617" weight={2.2} />
             <Text style={styles.buttonText}>{disabled ? "설정 확인 중" : label}</Text>
           </Pressable>
           {isSynced && <Pressable accessibilityRole="button" accessibilityLabel="연동 해제하기"

@@ -169,6 +169,8 @@ test("briefly missing media clears the display while preserving the user's sync 
     durationInMs: 120_000,
   };
   let preference = true;
+  let foreground = true;
+  let cancelled;
   let media;
   let listener;
   let cleanup;
@@ -178,8 +180,10 @@ test("briefly missing media clears the display while preserving the user's sync 
         useEffect: (start) => { cleanup = start(); },
         useSyncExternalStore: (_, current) => current(),
       };
-      if (name === "@/shared/utils/appForeground") return { isAppInForeground: () => true };
-      if (name === "@tanstack/react-query") return { useQueryClient: () => ({}) };
+      if (name === "@/shared/utils/appForeground") return { isAppInForeground: () => foreground };
+      if (name === "@tanstack/react-query") return {
+        useQueryClient: () => ({ cancelQueries: ({ queryKey }) => { cancelled = queryKey[0]; } }),
+      };
       if (name === "@/shared/models/syncStore") {
         return { useSyncStore: () => ({ setIsSynced: (value) => { preference = value; } }) };
       }
@@ -220,6 +224,17 @@ test("briefly missing media clears the display while preserving the user's sync 
   listener({ ...valid, title: "Next", sessionKey: "next" });
   assert.equal(media.sessionKey, "next");
   assert.equal(preference, true);
+  foreground = false;
+  cleanup();
+  hooks.default();
+  assert.equal(cancelled, "retrieve-track");
+  listener({ hasSession: false });
+  assert.equal(media.sessionKey, "next");
+  foreground = true;
+  hooks.default();
+  await new Promise(setImmediate);
+  listener({ ...valid, manualOnly: true });
+  assert.equal(media.manualOnly, true);
   cleanup();
 });
 

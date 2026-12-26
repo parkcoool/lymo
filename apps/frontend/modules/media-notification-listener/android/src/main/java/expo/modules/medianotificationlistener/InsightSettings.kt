@@ -87,6 +87,7 @@ internal object InsightSettings {
     manager(context).getNotificationChannel(CHANNEL_ID)?.importance == NotificationManager.IMPORTANCE_NONE
 
   fun canSend(context: Context, media: CurrentMedia, configuration: Configuration): Boolean {
+    if (media.manualOnly) return false
     val stored = prefs(context)
     val now = System.currentTimeMillis()
     val lastSent = stored.getLong("sentAt", 0)

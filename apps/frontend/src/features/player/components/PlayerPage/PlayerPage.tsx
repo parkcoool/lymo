@@ -30,6 +30,12 @@ export default function PlayerPage({ trackId, source }: PlayerPageProps) {
     return <FromManual key={trackId} trackId={trackId} />;
   }
   if (source === "device") {
+    if (deviceMedia?.manualOnly) return (
+      <ErrorIndicator
+        suggestion={{ title: deviceMedia.title }}
+        error={new Error("재생 중인 곡의 가수 정보가 없어요. 제목으로 직접 찾아보세요.")}
+      />
+    );
     if (deviceMedia) return (
       <SessionConfirmed.Provider value={!observing}>
         <FromDevice key={deviceMedia.sessionKey} {...deviceMedia} />

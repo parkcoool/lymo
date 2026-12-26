@@ -11,6 +11,7 @@ export interface MediaSession extends PlaybackClock {
   packageName: string;
   title: string;
   artist: string;
+  manualOnly: boolean;
   album: string;
   durationInMs: number;
   albumArtBase64: string | null;

@@ -150,6 +150,7 @@ internal data class CurrentMedia(
   val packageName: String,
   val title: String,
   val artist: String,
+  val manualOnly: Boolean,
   val album: String?,
   val duration: Long,
   val mediaId: String?,
@@ -173,7 +174,7 @@ internal data class CurrentMedia(
   }
 
   val sessionKey: String by lazy {
-    digest(workIdentity, token.hashCode().toString())
+    digest(workIdentity, token.hashCode().toString(), manualOnly.toString())
   }
 
   val artwork: Bitmap?
@@ -201,14 +202,18 @@ internal data class CurrentMedia(
       if (playback.state in setOf(PlaybackState.STATE_NONE, PlaybackState.STATE_STOPPED, PlaybackState.STATE_ERROR)) {
         return null
       }
-      val title = mediaLabel(metadata.getString(MediaMetadata.METADATA_KEY_TITLE),
-        metadata.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)) ?: return null
-      val artist = mediaLabel(metadata.getString(MediaMetadata.METADATA_KEY_ARTIST),
-        metadata.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)) ?: return null
+      val labels = mediaLabels(
+        metadata.getString(MediaMetadata.METADATA_KEY_TITLE),
+        metadata.getString(MediaMetadata.METADATA_KEY_ARTIST),
+        metadata.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST),
+        metadata.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE),
+        metadata.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE)
+      ) ?: return null
       val duration = metadata.getLong(MediaMetadata.METADATA_KEY_DURATION).takeIf { it / 1000 in 1L..3600L }
         ?: return null
       return CurrentMedia(
-        controller.packageName, title, artist, metadata.getString(MediaMetadata.METADATA_KEY_ALBUM),
+        controller.packageName, labels.title, labels.artist, labels.manualOnly,
+        metadata.getString(MediaMetadata.METADATA_KEY_ALBUM),
         duration, metadata.getString(MediaMetadata.METADATA_KEY_MEDIA_ID), controller.sessionToken,
         playback, metadata
       )
@@ -225,6 +230,20 @@ internal data class CurrentMedia(
 // Some players only provide the fields used in Android's compact media controls.
 internal fun mediaLabel(vararg fields: String?): String? =
   fields.firstNotNullOfOrNull { field -> field?.trim()?.takeIf { it.length in 1..200 } }
+
+internal data class MediaLabels(val title: String, val artist: String, val manualOnly: Boolean)
+
+// DISPLAY_SUBTITLE can be a podcast description. A compact-only media card
+// is safe to display locally, but never evidence of a particular performer.
+internal fun mediaLabels(
+  title: String?, artist: String?, albumArtist: String?, displayTitle: String?, subtitle: String?
+): MediaLabels? {
+  val primary = mediaLabel(title, displayTitle) ?: return null
+  val credit = mediaLabel(artist, albumArtist)
+  if (credit != null) return MediaLabels(primary, credit, false)
+  if (mediaLabel(displayTitle) == null) return null
+  return MediaLabels(primary, mediaLabel(subtitle) ?: return null, true)
+}
 
 internal fun playbackPositionAt(
   position: Long,

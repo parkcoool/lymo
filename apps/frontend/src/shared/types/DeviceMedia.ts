@@ -4,6 +4,7 @@ export type DeviceMedia = {
   sessionKey: string;
   title: string;
   artist: string;
+  manualOnly?: boolean;
   album: string | null;
   durationInSeconds: number;
   albumArtBase64?: string;

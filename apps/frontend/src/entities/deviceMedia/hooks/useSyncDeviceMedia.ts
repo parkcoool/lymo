@@ -46,6 +46,7 @@ export default function useSyncDeviceMedia() {
         sessionKey: session.sessionKey,
         title: session.title.trim(),
         artist: session.artist.trim(),
+        manualOnly: session.manualOnly,
         album: session.album || null,
         albumArtBase64: session.albumArtBase64 ?? undefined,
         durationInSeconds: Math.floor(session.durationInMs / 1000),
@@ -73,6 +74,9 @@ export default function useSyncDeviceMedia() {
 
     return () => {
       active = false;
+      // A disabled query may still have a retry waiting for foreground focus.
+      // Re-enable it only after start() confirms the media session again.
+      void queryClient.cancelQueries({ queryKey: ["retrieve-track"] });
       subscription.remove();
       MediaNotificationListenerModule.stopObservingMediaSession();
     };
