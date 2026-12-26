@@ -64,7 +64,8 @@ export async function publishOpening(request: OpeningRequest, fields: ReturnType
       ...fields, ...record, storyId, overview,
       // The full overview replaces this sentence after a few seconds.
       // Keep its origin with the private request for delayed reporting.
-      review: { ...record.review, storyId, opening: overview },
+      review: { ...record.review, storyId, trackId: fields.trackId, language: fields.language,
+        opening: overview, openingVersion: documentKey(overview) },
       sectionNotesStatus: record.sectionNotesStatus ?? "IN_PROGRESS",
       status: record.worker ? "IN_PROGRESS" : record.status,
       updatedAt: fields.updatedAt,

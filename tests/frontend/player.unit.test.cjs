@@ -881,6 +881,26 @@ test("the installed player reads an opening without marking other work or views 
   assert.equal(getStoryPresentation(full, undefined, false).openingVisible, false);
 });
 
+test("reports pin a published output across preview replacement and a section-only retry", () => {
+  const { getStoryPresentation, getStoryPreview, reportVersion } = loadExports("entities/story/utils/storyPresentation.ts");
+  const input = { storyId: "same", status: "IN_PROGRESS", overview: "first", review: { openingVersion: "first" } };
+  const stored = { id: "same", data: { updatedAt: "saved", overview: "saved overview" } };
+  const initial = getStoryPreview(input, 2, "request");
+  const opening = reportVersion(initial.data, false, true);
+  assert.deepEqual({ ...opening }, { stage: "opening", version: "first", requestId: "request" });
+  assert.equal(reportVersion(initial.data, false, true, 1), undefined);
+  const draft = getStoryPreview({ ...input, review: { ...input.review, previewVersion: "preview" },
+    readyFields: { sectionNotes: true }, sectionNotes: ["new"] }, 2, "request");
+  const updated = getStoryPresentation(stored, draft, true);
+  assert.equal(updated.isStored, true);
+  assert.deepEqual({ ...reportVersion(updated.story.data, true, false) },
+    { stage: "preview", version: "preview", requestId: "request" });
+  assert.deepEqual({ ...reportVersion(stored.data, true, false) }, { stage: "saved", version: "saved" });
+  assert.equal(reportVersion(getStoryPreview(input, 2).data, false, true), undefined);
+  assert.equal(reportVersion(getStoryPreview({ ...input, review: undefined }, 2, "retry").data, false, true), undefined);
+  assert.equal(opening.version, "first");
+});
+
 const readUpdate = loadUtility("entities/story/apis/readStoryUpdate.ts", {
   require: () => require("../../apps/functions/lib/packages/schemas/src/rtdb.js"),
 });

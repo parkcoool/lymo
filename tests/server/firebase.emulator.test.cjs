@@ -374,7 +374,7 @@ test("AI flags are private, bounded, idempotent and available during generation"
   const track = db.doc("tracks/" + trackId);
   const story = db.doc("stories/" + storyId);
   const savedAt = new Date().toISOString();
-  const input = { trackId, storyId, language: "ko", line: 0, reason: "translation", stage: "saved", savedAt };
+  const input = { trackId, storyId, language: "ko", line: 0, reason: "translation", stage: "saved", version: savedAt };
   const call = (data, owner = user) => invoke("reportStory", data, owner);
   const flags = db.collection("storyReports");
   assert.equal((await call(input, null)).error.status, "UNAUTHENTICATED");
@@ -398,8 +398,7 @@ test("AI flags are private, bounded, idempotent and available during generation"
   assert.equal(match.size, 1);
   const doc = match.docs[0];
   const { createdAt, expiresAt, ...publicFields } = doc.data();
-  const { savedAt: version, ...expected } = input;
-  assert.deepEqual(publicFields, { ...expected, version });
+  assert.deepEqual(publicFields, input);
   assert.equal(expiresAt.toMillis() - createdAt.toMillis(), 30 * 86400_000);
   assert.deepEqual((await call(input)).result, { accepted: true });
   assert.deepEqual((await doc.ref.get()).data(), doc.data());
@@ -410,20 +409,31 @@ test("AI flags are private, bounded, idempotent and available during generation"
     await assertFails(direct.delete());
   }
   const previewId = documentKey(trackId, "ko", "bot");
-  const preview = { storyId: previewId, trackId, language: "ko", reason: "unsafe", stage: "opening" };
+  const requestId = documentKey(user.localId, "ko", "Fixture", "Singer", 60);
+  const openingVersion = documentKey("먼저 도착한 해석");
+  const preview = { storyId: previewId, trackId, language: "ko", reason: "unsafe",
+    stage: "opening", requestId, version: openingVersion };
   const claim = db.doc("storyOpeningClaims/" + previewId);
   const job = db.doc("storyGenerationJobs/" + previewId);
   await claim.set({ createdAt: new Date() });
   await job.set({ expiresAt: new Date(Date.now() + 86400000) });
   assert.equal((await call(preview)).error.status, "NOT_FOUND");
-  const owned = getDatabase(app).ref("storyRequestsV2/" + documentKey(user.localId, "ko", trackId));
+  const owned = getDatabase(app).ref("storyRequestsV2/" + requestId);
   await owned.set({ ownerUid: user.localId, updatedAt: savedAt, status: "FINISHED", storyId: previewId,
-    review: { storyId: previewId, opening: "먼저 도착한 해석", previewAt: savedAt } });
+    review: { storyId: previewId, trackId, language: "ko", opening: "먼저 도착한 해석", openingVersion, previewVersion: "shared" } });
   assert.equal((await call(preview, other)).error.status, "NOT_FOUND");
   await db.doc("stories/" + previewId).set({ ...fields, userId: "bot" });
   assert.deepEqual((await call(preview)).result, { accepted: true });
-  assert.deepEqual((await call({ ...preview, stage: "preview" })).result, { accepted: true });
-  assert.deepEqual((await call({ ...preview, stage: "saved", savedAt })).result, { accepted: true });
+  const partial = { ...preview, stage: "preview", version: "shared" };
+  assert.deepEqual((await call(partial)).result, { accepted: true });
+  assert.deepEqual((await call({ ...input, storyId: previewId, reason: "unsafe", line: undefined })).result, { accepted: true });
+  const otherId = documentKey(other.localId, "ko", trackId);
+  const secondary = getDatabase(app).ref("storyRequestsV2/" + otherId);
+  await secondary.set({ ...(await owned.get()).val(), ownerUid: other.localId });
+  assert.deepEqual((await call({ ...partial, requestId: otherId }, other)).result, { accepted: true });
+  await secondary.remove();
+  await owned.child("review/previewVersion").set("replacement");
+  assert.equal((await call(partial)).error.status, "NOT_FOUND");
   const records = (await flags.where("storyId", "==", previewId).get()).docs.map(d => d.data());
   assert.equal(records.filter(r => r.opening === "먼저 도착한 해석").length, 1);
   assert.equal(records.some(r => "ownerUid" in r || "userId" in r), false);

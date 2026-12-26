@@ -95,10 +95,11 @@ export const ReportStoryInputSchema = z.object({
   trackId: TrackIdSchema,
   language: LanguageSchema,
   stage: z.enum(["opening", "preview", "saved"]),
-  savedAt: z.string().max(64).optional(),
+  version: z.string().min(1).max(64),
+  requestId: z.string().regex(/^[0-9a-f]{64}$/).optional(),
   reason: z.enum(["unsafe", "translation", "context", "source", "version"]),
   line: z.number().int().min(0).max(299).optional(),
-}).strict().refine(data => (data.stage === "saved") === (data.savedAt !== undefined)
+}).strict().refine(data => (data.stage === "saved") === (data.requestId === undefined)
   && (data.stage !== "opening" || data.line === undefined));
 export type ReportStoryInput = z.infer<typeof ReportStoryInputSchema>;
 export type ReportStoryOutput = { accepted: true };

@@ -14,11 +14,12 @@ function unavailable() {
 
 // A reservation is not evidence of a published preview. This private receipt
 // is written atomically with the AI output, and expires with the request.
-async function visiblePreview(uid: string, trackId: string, language: string, storyId: string) {
-  const key = documentKey(uid, language, trackId);
-  const active = (await admin.database().ref("storyRequestsV2/" + key).get()).val();
-  if (active?.ownerUid !== uid || active.review?.storyId !== storyId) throw unavailable();
-  return active.review as { previewAt?: string; opening?: string };
+async function visiblePreview(uid: string, requestId: string | undefined, trackId: string, language: string, storyId: string) {
+  if (!requestId) throw unavailable();
+  const active = (await admin.database().ref("storyRequestsV2/" + requestId).get()).val();
+  if (active?.ownerUid !== uid || active.review?.storyId !== storyId ||
+    active.review.trackId !== trackId || active.review.language !== language) throw unavailable();
+  return active.review as { previewVersion?: string; opening?: string; openingVersion?: string };
 }
 
 // One issue per output, position and reason. Never store reporter identity,
@@ -26,12 +27,11 @@ async function visiblePreview(uid: string, trackId: string, language: string, st
 export const reportStory = onCall({ enforceAppCheck }, async (request): Promise<ReportStoryOutput> => {
   const { uid, input } = authenticatedInput(request, ReportStoryInputSchema);
   await takeQuota("reportStory", uid, 20, HOUR, 500);
-  const { storyId, trackId, language, line, reason, stage, savedAt } = input;
-  const review = stage === "saved" ? undefined : await visiblePreview(uid, trackId, language, storyId);
+  const { storyId, trackId, language, line, reason, stage, version, requestId } = input;
+  const review = stage === "saved" ? undefined : await visiblePreview(uid, requestId, trackId, language, storyId);
   const opening = stage === "opening" ? review?.opening : undefined;
-  if (stage === "opening" && !opening) throw unavailable();
-  const version = stage === "saved" ? savedAt : opening ? documentKey(opening) : review?.previewAt;
-  if (typeof version !== "string") throw unavailable();
+  if (stage === "opening" && (!opening || review?.openingVersion !== version)) throw unavailable();
+  if (stage === "preview" && review?.previewVersion !== version) throw unavailable();
   const db = admin.firestore();
   const ref = db.collection("storyReports").doc(documentKey(storyId, stage, version, line ?? -1, reason));
 

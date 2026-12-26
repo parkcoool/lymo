@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 
 import { GeneratedStoryFieldsSchema, Story, Track } from "@lymo/schemas/doc";
@@ -36,6 +37,7 @@ interface StoryJob {
   leaseUntil: number;
   inputKey: string;
   checkpoint: StoryCheckpoint;
+  reviewVersion?: string;
   sectionNotesErrorCode?: ErrorCode;
   revision: number;
   expiresAt: Date;
@@ -137,7 +139,8 @@ export async function ensureDefaultStory({
       storyRef.id,
       base,
       previewFields(job.checkpoint, job.sectionNotesErrorCode, previousGeneration),
-      job.revision
+      job.revision,
+      job.reviewVersion ?? documentKey("legacy", job.inputKey)
     );
   }
 
@@ -156,6 +159,7 @@ export async function ensureDefaultStory({
         leaseUntil: deadline + 30_000,
         inputKey,
         checkpoint: resumable?.checkpoint ?? checkpoint,
+        reviewVersion: resumable ? resumable.reviewVersion ?? documentKey("legacy", resumable.inputKey) : randomUUID(),
         revision: (job?.revision ?? 0) + 1,
         expiresAt: timestampAfter(CHECKPOINT_LIFETIME_MS),
       };

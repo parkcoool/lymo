@@ -1,11 +1,14 @@
 import type { BaseStoryFields, GeneratedStoryFields } from "@lymo/schemas/doc";
+import type { ReportStoryInput } from "@lymo/schemas/functions";
 import type { StoryProgressFields, StoryReadyFields, StoryRequest } from "@lymo/schemas/rtdb";
 
 export type SectionNotesStatus = NonNullable<StoryProgressFields["sectionNotesStatus"]>;
 
 export type PlayableStoryFields = BaseStoryFields &
   Partial<Omit<GeneratedStoryFields, "sectionNotesStatus">> &
-  Pick<StoryProgressFields, "sectionNotesStatus">;
+  Pick<StoryProgressFields, "sectionNotesStatus"> & {
+    review?: { requestId: string; previewVersion?: string; openingVersion?: string };
+  };
 
 export interface PlayableStory {
   id: string;
@@ -30,7 +33,8 @@ export function normalizeIndexedStrings(
 
 export function getStoryPreview(
   update: Extract<StoryRequest, { status: "IN_PROGRESS" }>,
-  lyricCount?: number
+  lyricCount?: number,
+  requestId?: string
 ): StoryProgress {
   const ready = update.readyFields;
   return {
@@ -39,6 +43,7 @@ export function getStoryPreview(
     readyFields: ready,
     data: {
       ...update,
+      review: requestId && update.review ? { ...update.review, requestId } : undefined,
       userAvatar: update.userAvatar ?? null,
       overview: update.overviewFull ?? update.overview,
       sectionNotes: normalizeIndexedStrings(
@@ -79,6 +84,20 @@ export function mergeStoryProgress(previous: StoryProgress | null, next: StoryPr
   };
 }
 
+// Choose the output the reader actually saw. In particular, a section
+// retry can publish fresh notes over a previously saved interpretation.
+export function reportVersion(story: PlayableStoryFields, stored: boolean, opening: boolean, line?: number):
+  Pick<ReportStoryInput, "stage" | "version" | "requestId"> | undefined {
+  const review = story.review;
+  if (opening && line === undefined && !stored && review?.openingVersion) {
+    return { stage: "opening", version: review.openingVersion, requestId: review.requestId };
+  }
+  if (review?.previewVersion) {
+    return { stage: "preview", version: review.previewVersion, requestId: review.requestId };
+  }
+  if (stored) return { stage: "saved", version: story.updatedAt };
+}
+
 export function getStoryPresentation(
   saved: PlayableStory | null,
   progress: StoryProgress | null | undefined,
@@ -94,6 +113,7 @@ export function getStoryPresentation(
         ...stored,
         data: {
           ...stored.data,
+          review: matchingPreview.readyFields?.sectionNotes ? matchingPreview.data.review : undefined,
           sectionBreaks: matchingPreview.data.sectionBreaks ?? stored.data.sectionBreaks,
           sectionNotes: matchingPreview.data.sectionNotes ?? stored.data.sectionNotes,
           sectionNotesStatus: matchingPreview.data.sectionNotesStatus ?? stored.data.sectionNotesStatus,

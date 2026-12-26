@@ -1,4 +1,4 @@
-import { BaseStoryFields, Story, Track } from "@lymo/schemas/doc";
+import { Story, Track } from "@lymo/schemas/doc";
 import { ErrorCode } from "@lymo/schemas/error";
 import { StoryProgressFields } from "@lymo/schemas/rtdb";
 import { Language, LyricsProvider } from "@lymo/schemas/shared";
@@ -100,9 +100,10 @@ export interface FinishedStory {
 export async function publishPreview(
   request: ActiveRequest,
   storyId: string,
-  base: BaseStoryFields,
+  base: ReturnType<typeof storyFields>,
   progress: StoryProgressFields,
-  revision: number
+  revision: number,
+  previewVersion: string
 ) {
   await updateActiveRequest(request, (record, updatedAt) => {
     if (record.status === "IN_PROGRESS" &&
@@ -114,7 +115,8 @@ export async function publishPreview(
     return {
       ...record,
       ...base,
-      ...(visible && { review: { ...(record.review as object | undefined), storyId, previewAt: base.updatedAt } }),
+      ...(visible && { review: { ...(record.review as object | undefined), storyId, trackId: base.trackId,
+        language: base.language, previewVersion } }),
       ...progress,
       sectionNotesErrorCode: progress.sectionNotesErrorCode ?? null,
       updatedAt,

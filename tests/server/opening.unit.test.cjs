@@ -4,6 +4,7 @@ const admin = require("firebase-admin");
 
 const built = "../../apps/functions/lib/apps/functions/src/";
 const { generateOpening, openingBody, readOpening } = require(built + "domains/story/flows/generateOpening/flow");
+const { documentKey } = require(built + "shared/http/callable");
 const { publishOpening } = require(built + "domains/story/triggers/onStoryRequestCreate/opening");
 const { claimPendingRequest, publishPreview, publishFinished, storyFields, storyResult } =
   require(built + "domains/story/triggers/onStoryRequestCreate/utils");
@@ -124,17 +125,18 @@ for (const first of ["opening", "worker"]) {
     assert.equal(firstScreen.readyFields, undefined);
     assert.equal(firstScreen.generation, undefined);
     assert.equal(ref.val().worker, "worker");
-    await publishPreview(request, "story", fields, { sectionBreaks: [1], readyFields: { sectionBreaks: true } }, 1);
+    await publishPreview(request, "story", fields, { sectionBreaks: [1], readyFields: { sectionBreaks: true } }, 1, "shared");
     assert.equal(ref.val().overview, ko);
     assert.equal(ref.val().progressRevision, 1);
-    assert.deepEqual(ref.val().review, { storyId: "story", opening: ko });
-    await publishPreview(request, "story", fields, { overviewFull: "상세 해석", readyFields: { overview: true } }, 2);
+    const proof = { storyId: "story", language: "ko", trackId: "track", opening: ko, openingVersion: documentKey(ko) };
+    assert.deepEqual(ref.val().review, proof);
+    await publishPreview(request, "story", fields, { overviewFull: "상세 해석", readyFields: { overview: true } }, 2, "shared");
     assert.equal(ref.val().overviewFull, "상세 해석");
     assert.equal(await publish(ref), "superseded");
     assert.equal(await publishFinished(request, { storyId: "story" }), true);
     assert.equal(await publishFinished(request, { storyId: "stale" }), false);
     assert.equal(ref.val().storyId, "story");
-    assert.deepEqual(ref.val().review, { storyId: "story", opening: ko, previewAt: fields.updatedAt });
+    assert.deepEqual(ref.val().review, { ...proof, previewVersion: "shared" });
     assert.equal(StoryRequestSchema.parse(ref.val()).status, "FINISHED");
     assert.equal(ref.val().overview, undefined);
   });

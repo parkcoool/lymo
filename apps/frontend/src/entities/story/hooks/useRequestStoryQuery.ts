@@ -84,7 +84,7 @@ export default function useRequestStoryQuery(
               return;
             }
             if (update.status === "IN_PROGRESS") {
-              yield getStoryPreview(update, track.data.lyrics[update.lyricsProvider]?.length);
+              yield getStoryPreview(update, track.data.lyrics[update.lyricsProvider]?.length, data.requestId);
             }
           }
         } finally {

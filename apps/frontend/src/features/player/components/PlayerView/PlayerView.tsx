@@ -23,7 +23,7 @@ import StoryInfo from "@/entities/player/ui/StoryInfo";
 import Favorite from "@/entities/player/ui/StoryInfo/Favorite";
 import { useSettingStore } from "@/entities/setting/models/settingStore";
 import ReadingOptions, { ModeSwitch } from "@/entities/setting/ui/ReadingOptions";
-import type { PlayableStory } from "@/entities/story/utils/storyPresentation";
+import { reportVersion, type PlayableStory } from "@/entities/story/utils/storyPresentation";
 import { suggestSearch } from "@/features/search/searchDraft";
 import { albumPalette } from "@/shared/components/Artwork";
 import Glyph from "@/shared/components/Glyph";
@@ -199,21 +199,19 @@ export default function PlayerView({
     router.dismissTo("/search");
   };
   const header = compact && title ? title : sample ? "무음 예시" : emptyLyrics ? "곡 정보" : !timed ? "읽기 전용" : device ? paused ? "자동 이동 꺼짐" : "가사 연동 중" : "가사 해석";
-  const previewLines = !!story && (!!story.data.lyricTranslations?.some(Boolean) ||
-    !!story.data.sectionNotes?.some(Boolean) || !!story.data.wordNotes?.length);
-  const report = !sample && track && story?.data.userId === "bot" &&
-    (isCompleted || previewLines || !!story.data.overview?.trim())
-    ? (back?: ReportTarget["back"]) => setMenu({
-      back, title: track.data.title, artwork: track.data.albumArt,
-      input: {
-        storyId: story.id, trackId: track.id, language: target,
-        stage: isCompleted ? "saved" : typeof back !== "number" && openingVisible && !listen ? "opening" : "preview",
-        ...(isCompleted && { savedAt: story.data.updatedAt }),
-        ...(typeof back === "number" && { line: back }),
-      },
-    }) : undefined;
-  const reportWhole = isCompleted || previewLines || !listen ? report : undefined;
   const detailIndex = typeof menu === "number" ? menu : undefined;
+  const reportFor = (line?: number) => {
+    if (sample || !track || story?.data.userId !== "bot") return;
+    const version = reportVersion(story.data, isCompleted, openingVisible && !listen, line);
+    if (!version) return;
+    return (back?: ReportTarget["back"]) => setMenu({
+      back, title: track.data.title, artwork: track.data.albumArt,
+      input: { storyId: story.id, trackId: track.id, language: target, ...version,
+        ...(line !== undefined && { line }) },
+    });
+  };
+  const reportWhole = reportFor();
+  const reportLine = detailIndex !== undefined ? reportFor(detailIndex) : undefined;
   return (
     <View style={styles.wrapper}>
       <HeaderConfig backgroundColor={compact ? colors.background : background} title={header} trackId={timed && !emptyLyrics && !track?.id.startsWith("choice-") ? track?.id : undefined}
@@ -316,7 +314,7 @@ export default function PlayerView({
       {menu === "reading" && <ReadingOptions onClose={close} />}
       {menu === "find" && <LineFinder rows={rows} onClose={close} onMove={goTo} />}
       {detailIndex !== undefined && card && rows[detailIndex] && <LineDetails line={detailIndex}
-        onReport={report && (isCompleted || previewLines) ? () => report(detailIndex) : undefined}
+        onReport={reportLine && (() => reportLine(detailIndex))}
         row={rows[detailIndex]} card={card} allowWord={isCompleted} note={sections[rows[detailIndex].sectionIndex]?.note} onClose={close} />}
     </View>
   );

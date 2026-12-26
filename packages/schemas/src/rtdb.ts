@@ -14,6 +14,12 @@ const RequestMetadataSchema = z.object({
 
 export const BaseStoryFieldsSchema = OriginalBaseStoryFieldsSchema.extend({
   userAvatar: OriginalBaseStoryFieldsSchema.shape.userAvatar.optional(),
+  // Only references reach the reader. The server verifies the owner's
+  // matching request before accepting a reference, even after completion.
+  review: z.object({
+    openingVersion: z.string().optional(),
+    previewVersion: z.string().optional(),
+  }).optional(),
   storyId: z.string(),
 });
 
