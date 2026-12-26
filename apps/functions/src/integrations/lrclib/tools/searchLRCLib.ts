@@ -7,6 +7,7 @@ import { ai } from "@/config";
 import { isDemoFunctionsEmulator } from "@/config/firebaseRuntime";
 import { documentKey } from "@/shared/http/callable";
 import { readJsonResponse } from "@/shared/http/readJsonResponse";
+import { recordingLabel as label } from "@/shared/tools/recordingIndex";
 import parseLyrics from "@/shared/utils/parseLyrics";
 import { createTrackScorer } from "@/shared/utils/trackMatch";
 
@@ -87,10 +88,6 @@ async function fetchCandidates(title: string, artist: string) {
     await wait(250);
     return fetchPage(url);
   }
-}
-
-function label(value: string) {
-  return value.normalize("NFKC").trim().toLowerCase().replace(/\s+/g, " ");
 }
 
 function validatedLines(text: string, duration: number) {

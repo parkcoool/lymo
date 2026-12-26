@@ -34,12 +34,14 @@ function fakeStore(t) {
     limit(max) { this.max = max; return this; },
     async get() {
       const docs = Array.from(data.entries()).filter(([path, value]) => path.startsWith(name + "/") &&
-        this.conditions.every(([key, op, v]) => op === "==" && value[key] === v));
+        this.conditions.every(([key, op, v]) => op === "in" ? v.includes(value[key]) :
+          op === "array-contains" ? value[key].includes(v) : op === "==" && value[key] === v));
       return { docs: docs.slice(0, this.max).map(([path, value]) => ({ id: path.split("/")[1], data: () => value })) };
     },
   }));
   t.mock.method(db, "runTransaction", fn => fn({
-    get: ref => ref.get(), set: (ref, value) => data.set(ref.path, value),
+    get: ref => ref.get(), set: (ref, value, opts) => data.set(ref.path,
+      opts?.merge ? { ...data.get(ref.path), ...value } : value),
     create: (ref, value) => {
       assert.ok(!data.has(ref.path));
       data.set(ref.path, value);
@@ -172,4 +174,17 @@ test("concurrent catalog rejections keep the longest requested cooldown", async 
   time = 120_000;
   assert.deepEqual(await searchTracks("four"), []);
   assert.equal(calls, 3);
+});
+
+test("a common legacy title finds the matching artist beyond the first twelve results", async t => {
+  const data = fakeStore(t);
+  const query = { ...input, title: "A common title" };
+  const { fields, lyrics } = chooseDirectTrack([{ ...candidate, name: query.title, artistName: query.artist }], query);
+  const summary = { ...fields, stats: { viewCount: 50, favoriteCount: 3 }, storyCount: 1, createdAt: "2026-01-01" };
+  for (let i = 0; i < 14; i++) data.set("trackSummaries/other-" + i, { ...summary, artists: ["Different " + i] });
+  data.set("trackSummaries/saved", summary);
+  data.set("tracks/saved", { ...summary, lyrics: { lrclib: lyrics } });
+  const never = t.mock.method(globalThis, "fetch", () => assert.fail("No external call"));
+  assert.equal((await resolveTrack(query)).stored.id, "saved");
+  assert.equal(never.mock.callCount(), 0);
 });

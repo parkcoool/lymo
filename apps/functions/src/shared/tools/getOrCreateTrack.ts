@@ -66,7 +66,7 @@ export async function getOrCreateTrack(input: RetrieveTrackInput): Promise<{ id:
     stats: { favoriteCount: 0, viewCount: 0 },
     storyCount: 0,
   });
-  const saved = await createTrackDoc(trackId, candidate);
-  await createRetrieveTrackCacheDoc({ ...input, trackId });
-  return { id: trackId, data: TrackSchema.parse(saved) };
+  const saved = await createTrackDoc(trackId, candidate, input);
+  await createRetrieveTrackCacheDoc({ ...input, trackId: saved.id });
+  return saved;
 }

@@ -6,22 +6,34 @@ import { logger } from "firebase-functions";
 import { createTrackScorer } from "@/shared/utils/trackMatch";
 
 import { getTrackDoc } from "./getTrackDoc";
+import { indexedRecording, nearbySeconds } from "./recordingIndex";
 
 const fields = TrackSummarySchema.pick({ title: true, artists: true, durationInSeconds: true });
 
 // A cache miss may mean the media player rounded the same track differently.
 // Check the full document before reusing a summary. Never issue an unbounded catalog scan.
 export async function existingRecording(input: TrackSearch, titleKey = input.title) {
+  const seconds = nearbySeconds(input.durationInSeconds);
   const matches = await admin.firestore().collection("trackSummaries")
-    .where("title", "==", titleKey).limit(12).get();
+    .where("durationInSeconds", "in", seconds).where("title", "==", titleKey).limit(12).get();
   const score = createTrackScorer(input, 2);
-  const candidates = matches.docs.flatMap(doc => {
+  const rankCandidates = (docs: typeof matches.docs) => docs.flatMap(doc => {
     const parsed = fields.safeParse(doc.data());
     if (!parsed.success || !TrackIdSchema.safeParse(doc.id).success) return [];
     const { title, artists, durationInSeconds } = parsed.data;
     const rank = score(title, artists, durationInSeconds);
     return rank >= 1 ? [{ id: doc.id, rank }] : [];
   });
+  let candidates = rankCandidates(matches.docs);
+  if (!candidates.length || matches.docs.length === 12) {
+    // A popular title can have more than a page of results. Search by artist
+    // and length too, including legacy records whose title differs in casing.
+    const credited = await admin.firestore().collection("trackSummaries")
+      .where("artists", "array-contains", input.artist)
+      .where("durationInSeconds", "in", seconds).limit(12).get();
+    const seen = new Set(candidates.map(row => row.id));
+    candidates = candidates.concat(rankCandidates(credited.docs).filter(row => !seen.has(row.id)));
+  }
   candidates.sort((a, b) => b.rank - a.rank);
   const best = candidates[0];
   if (!best || candidates[1]?.rank === best.rank) return null;
@@ -32,7 +44,7 @@ export async function existingRecording(input: TrackSearch, titleKey = input.tit
 }
 
 export async function resolveTrack(input: TrackSearch) {
-  const stored = await existingRecording(input);
+  const stored = await indexedRecording(input) ?? await existingRecording(input);
   if (stored) return { stored, metadata: null };
 
   // A normal empty result and an outage have different meanings. In particular,

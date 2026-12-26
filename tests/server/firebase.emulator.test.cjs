@@ -380,3 +380,44 @@ test("overlapping insight jobs share a reply, recover failed leases and expire p
   await cleanExpiredServerData.run({});
   assert.equal((await ref.get()).exists, false);
 });
+
+test("different providers racing on a new recording share one private key and public track", { timeout: 40_000 }, async t => {
+  assert.match(process.env.FIRESTORE_EMULATOR_HOST ?? "", /^(?:127\.0\.0\.1|localhost|0\.0\.0\.0):8080$/);
+  const base = "../../apps/functions/lib/apps/functions/src/shared/tools/";
+  const { createTrackDoc } = require(base + "createTrackDoc");
+  const { recordingRef, indexedRecording } = require(base + "recordingIndex");
+  const env = await initializeTestEnvironment({
+    projectId,
+    firestore: { rules: readFileSync("firestore.rules", "utf8") },
+  });
+  const app = initializeApp({ projectId, databaseURL });
+  t.after(async () => { await env.cleanup(); await deleteApp(app); });
+  const db = getFirestore(app);
+  const input = { title: "Home Again", artist: "Test band", durationInSeconds: 88 };
+  const variant = { title: "HOME  AGAIN", artist: "Test Band", durationInSeconds: 89 };
+  const track = {
+    title: input.title, artists: [input.artist], durationInSeconds: 88, album: null, albumArt: "",
+    createdAt: "2026-01-01", publishedAt: null, stats: { viewCount: 0, favoriteCount: 0 }, storyCount: 0,
+    lyrics: { lrclib: [{ start: 0, end: 88, text: "예시" }] },
+  };
+  const other = { ...track, title: variant.title, durationInSeconds: 89 };
+  const [a, b] = await Promise.all([
+    createTrackDoc("test-catalog", track, input),
+    createTrackDoc("lrclib-test", other, variant),
+  ]);
+  assert.deepEqual(a, b);
+  for (const name of ["tracks", "trackSummaries"]) {
+    const docs = await db.getAll(db.doc(name + "/test-catalog"), db.doc(name + "/lrclib-test"));
+    assert.deepEqual(docs.filter(d => d.exists).map(d => d.id), [a.id]);
+  }
+  assert.equal((await indexedRecording(variant)).id, a.id);
+  assert.equal((await indexedRecording(input)).id, a.id);
+  assert.equal(await indexedRecording({ ...input, durationInSeconds: 92 }), null);
+  const ref = recordingRef(input);
+  const client = env.authenticatedContext("signed-in").firestore().doc(ref.path);
+  await assertFails(client.get());
+  await assertFails(client.set({ s88: "replacement" }));
+  await createTrackDoc("test-long", { ...track, durationInSeconds: 115 }, { ...input, durationInSeconds: 115 });
+  assert.equal((await indexedRecording(input)).id, a.id);
+  assert.equal((await indexedRecording({ ...variant, durationInSeconds: 116 })).id, "test-long");
+});
