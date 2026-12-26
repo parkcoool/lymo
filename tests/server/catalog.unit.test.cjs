@@ -180,8 +180,11 @@ test("a second spelling cannot break a tie between conflicting timed results", a
   const one = { ...sample, name: credit.title };
   const two = { ...one, id: 149, syncedLyrics: "[00:04]다른 시간" };
   const fetch = t.mock.method(globalThis, "fetch", async () => Response.json([one, two]));
-  assert.equal(await searchDirectTrack(credit), null);
+  await assert.rejects(searchDirectTrack(credit), { code: "EXTERNAL_TRACK_NOT_FOUND" });
   assert.equal(fetch.mock.callCount(), 1);
+  fetch.mock.mockImplementationOnce(async () => Response.json([]));
+  await assert.rejects(searchDirectTrack(credit), { code: "EXTERNAL_TRACK_NOT_FOUND" });
+  assert.equal(fetch.mock.callCount(), 3);
 });
 
 test("exact title and artist are indexed together in either order", () => {

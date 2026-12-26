@@ -93,15 +93,34 @@ function compareCredits(wanted: Credits, other: Credits) {
   return calculateSimilarity(wanted.ordered, other.ordered);
 }
 
+// Whole names such as "!!!" or "+" are credits, even when punctuation
+// inside an ordinary name ("X.Y.") can safely be ignored. Extract them
+// before the full-label comparison or the partial-credit fallback.
+function symbolCredits(names: string | string[], guest?: string) {
+  const fields = Array.isArray(names) ? names : [names];
+  const parts = [...fields, ...(guest ? [guest] : [])].flatMap(name => {
+    const label = name.normalize("NFKC").trim();
+    if (!/[\p{L}\p{N}]/u.test(label)) return [label];
+    return label.replace(credit, ",$1,").split(/[,;、]|\s+(?:&|×|x|(?:feat(?:uring)?|ft)\.?)\s+/iu);
+  }).map(part => part.replace(/\s+/g, "")).filter(part => part && !/[\p{L}\p{N}]/u.test(part));
+  return [...new Set(parts)].sort().join("\n");
+}
+
+export function matchingSymbolCredits(input: TrackSearch, title: string, artists: string[]) {
+  return symbolCredits(input.artist, titleParts(input.title).guest) === symbolCredits(artists, titleParts(title).guest);
+}
+
 // Scores are for ranking candidates from the same query. A negative score rules a candidate out.
 export function createTrackScorer(query: TrackSearch, tolerance: number, expectedArtists?: string[]) {
   const wanted = titleParts(query.title);
   const original = expectedArtists?.map(normalize);
+  const symbols = symbolCredits(expectedArtists ?? query.artist, wanted.guest);
   return (name: string, artists: string | string[], duration: number) => {
     const difference = Math.abs(duration - query.durationInSeconds);
     if (difference > tolerance) return -1;
     const candidate = titleParts(name);
-    if (!candidate.title || candidate.version !== wanted.version) return -1;
+    if (!candidate.title || candidate.version !== wanted.version ||
+      symbolCredits(artists, candidate.guest) !== symbols) return -1;
     // A long edition label should not outweigh a mismatch in the song's own name.
     const titleScore = Math.min(
       calculateSimilarity(candidate.base, wanted.base),

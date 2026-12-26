@@ -85,6 +85,26 @@ test("direct matching needs complete title, recording, artist, bounded timing an
   assert.equal(chooseDirectTrack([candidate], { ...input, artist: "EXAMPLE" }).id, match.id);
 });
 
+test("a symbol-only guest is checked before automatic matching or reusing a legacy cache row", async t => {
+  const data = fakeStore(t);
+  const { documentKey } = require(base + "shared/http/callable");
+  const { getTrackDoc } = require(base + "shared/tools/getTrackDoc");
+  const solo = { ...input, title: "Light", artist: "One" };
+  for (const label of ["One & !!!", "One, +", "One (feat. !!!)", "One × ♡", "One feat. +"]) {
+    const duet = { ...candidate, name: solo.title, artistName: label };
+    assert.equal(chooseDirectTrack([duet], solo), null, label);
+    assert.ok(chooseDirectTrack([duet], { ...solo, artist: label }), label);
+    assert.equal(chooseDirectTrack([duet], { ...solo, artist: "One & ???" }), null, label);
+  }
+  const duet = { ...candidate, name: solo.title, artistName: "One & !!!" };
+  const { id, fields, lyrics } = chooseDirectTrack([duet], { ...solo, artist: duet.artistName });
+  data.set("tracks/" + id, { ...fields, stats: { viewCount: 0, favoriteCount: 0 }, storyCount: 0,
+    createdAt: "2026-01-01", lyrics: { lrclib: lyrics } });
+  data.set("retrieveTrackCaches/" + documentKey(solo.title, solo.artist, solo.durationInSeconds), { trackId: id });
+  assert.equal((await getTrackDoc({ trackId: id })).id, id);
+  assert.equal(await getTrackDoc(solo), null);
+});
+
 test("a one-second difference reuses a verified recording without contacting providers", async t => {
   const data = fakeStore(t);
   const never = t.mock.method(globalThis, "fetch", () => assert.fail("Unexpected external request"));

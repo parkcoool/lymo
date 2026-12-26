@@ -81,6 +81,18 @@ test("synced lyrics are ranked by title, artist and time, skipping unrelated and
   assert.throws(() => chooseSyncedLyrics(Array(501).fill(lyrics), input), /Unexpected/);
 });
 
+test("equal-ranked conflicting lyrics require manual selection, duplicate releases do not", () => {
+  const other = { ...lyrics, syncedLyrics: "[00:02.00]다른 시각" };
+  for (const pair of [[lyrics, other], [other, lyrics]]) {
+    assert.throws(() => chooseSyncedLyrics(pair, input), { code: "EXTERNAL_TRACK_NOT_FOUND" });
+  }
+  assert.equal(chooseSyncedLyrics([lyrics, { ...lyrics, albumName: "다른 음반" }], input).album, lyrics.albumName);
+  assert.equal(chooseSyncedLyrics([lyrics, { ...other, instrumental: true }], input).album, lyrics.albumName);
+  assert.equal(chooseSyncedLyrics([{ ...lyrics, artistName: "Solo & !!!" }], { ...input, artist: "Solo" }), null);
+  assert.equal(chooseSpotifyTrack([{ ...track, artists: [{ name: "Solo" }, { name: "!!!" }] }],
+    { ...query, artist: "Solo" }), null);
+});
+
 test("language editions stay distinct even with a long common title", () => {
   for (const title of ["Home", "This is the very long name of the demonstration song"]) {
     const edition = { ...track, name: title + " - Japanese Version" };

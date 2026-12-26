@@ -1,9 +1,11 @@
 import { setTimeout as wait } from "node:timers/promises";
 
+import { ERROR_CODES } from "@lymo/schemas/error";
 import type { CatalogItem, TrackSearch } from "@lymo/schemas/functions";
 import { z } from "zod";
 
 import { isDemoFunctionsEmulator } from "@/config/firebaseRuntime";
+import KnownError from "@/shared/errors/KnownError";
 import { documentKey } from "@/shared/http/callable";
 import { readJsonResponse } from "@/shared/http/readJsonResponse";
 import { recordingLabel as label, recordingScorer } from "@/shared/tools/recordingIndex";
@@ -153,10 +155,16 @@ export function chooseDirectTrack(candidates: unknown, input: TrackSearch) {
   return result === "ambiguous" ? null : result;
 }
 
+// Both the old app and 1.1.0 understand a definitive metadata miss.
+// Unlike a service outage this leads directly to choosing a version.
+function requireSelection(): never {
+  throw new KnownError(ERROR_CODES.EXTERNAL_TRACK_NOT_FOUND, "Multiple lyric versions");
+}
+
 export async function searchDirectTrack(input: TrackSearch) {
   if (isDemoFunctionsEmulator) return null;
   const first = directResult(await fetchCandidates(input.title, input.artist), input);
-  if (first === "ambiguous") return null;
+  if (first === "ambiguous") requireSelection();
   if (first) return first;
   // Credit punctuation often differs across catalogs. Only broaden the query,
   // never the final comparison, and never retry a rejected or timed-out search.
@@ -164,7 +172,9 @@ export async function searchDirectTrack(input: TrackSearch) {
   const shortTitle = input.title.replace(/\s*[(\[]\s*(?:feat(?:uring)?|ft)\.?\s+[^()\[\]]+[)\]]/iu, "").trim();
   if (!shortArtist || !shortTitle || (shortArtist === input.artist && shortTitle === input.title)) return null;
   await wait(220);
-  return chooseDirectTrack(await fetchCandidates(shortTitle, shortArtist), input);
+  const second = directResult(await fetchCandidates(shortTitle, shortArtist), input);
+  if (second === "ambiguous") requireSelection();
+  return second;
 }
 
 function manualItem(match: NonNullable<ReturnType<typeof readCandidate>>): CatalogItem | undefined {
@@ -216,17 +226,25 @@ export function chooseSyncedLyrics(candidates: unknown, input: z.infer<typeof Se
     if (!parsed.success) return [];
     const candidate = parsed.data;
     const text = candidate.syncedLyrics;
-    if (!text || text.length > 40_000) return [];
+    if (candidate.instrumental || !text || text.length > 40_000) return [];
 
     const score = scoreTrack(candidate.name, candidate.artistName, candidate.duration);
     return score < 0 ? [] : [{ candidate, text, score }];
   });
   ranked.sort((a, b) => b.score - a.score);
 
-  for (const { candidate, text } of ranked) {
+  let best: NonNullable<z.infer<typeof SearchLRCLibOutputSchema>> | null = null;
+  let top = -1;
+  for (const { candidate, text, score } of ranked) {
+    if (best && score < top) break;
     const lyrics = validatedLines(text, duration);
     if (!lyrics) continue;
-    return {
+    if (best) {
+      if (JSON.stringify(lyrics) !== JSON.stringify(best.lyrics)) requireSelection();
+      continue;
+    }
+    top = score;
+    best = {
       lyrics,
       title: candidate.name,
       artist: candidate.artistName,
@@ -234,5 +252,5 @@ export function chooseSyncedLyrics(candidates: unknown, input: z.infer<typeof Se
       duration: candidate.duration,
     };
   }
-  return null;
+  return best;
 }
