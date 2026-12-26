@@ -191,6 +191,23 @@ test("Firebase rules and callables preserve owner boundaries and server-owned st
     success: true,
     data: null,
   });
+  // Replayed results must still pass authentication, input validation and quota checks.
+  const { documentKey } = require("../../apps/functions/lib/apps/functions/src/shared/http/callable");
+  const quotaKey = documentKey("retrieveTrackNoti", user.localId);
+  const quota = db.doc("callableQuotas/" + quotaKey);
+  assert.equal((await invoke("retrieveTrackNotiV2", notificationInput)).error.status, "UNAUTHENTICATED");
+  assert.equal((await invoke("retrieveTrackNotiV2", {
+    ...notificationInput, language: "invalid",
+  }, user)).error.status, "INVALID_ARGUMENT");
+  const hour = () => Math.floor(Date.now() / 3_600_000);
+  const limitedCall = async (window) => {
+    await quota.set({ window, count: 12 }, { merge: true });
+    return invoke("retrieveTrackNotiV2", notificationInput, user);
+  };
+  const window = hour();
+  const blocked = await limitedCall(window);
+  const check = window === hour() ? blocked : await limitedCall(hour());
+  assert.equal(check.error.status, "RESOURCE_EXHAUSTED");
 
   assert.equal((await invoke("requestStory", { trackId, language: "ko" })).error.status, "UNAUTHENTICATED");
   assert.equal((await invoke("requestStory", { trackId, language: "ko", ownerUid: other.localId }, user)).error.status, "INVALID_ARGUMENT");
@@ -297,4 +314,69 @@ test("Firebase rules and callables preserve owner boundaries and server-owned st
   assert.equal(invalid.error.status, "INVALID_ARGUMENT");
   const sparse = await invoke("createReaction", { ...reactionOp, operationId: "first-in-bucket", timestampInSeconds: 11 }, user);
   assert.deepEqual(sparse.result, { bucketId: "2", bucket: { start: 10, end: 15, counts: { "🔥": 1 } } });
+});
+
+test("overlapping insight jobs share a reply, recover failed leases and expire privately", { timeout: 60_000 }, async t => {
+  assert.match(process.env.FIRESTORE_EMULATOR_HOST ?? "", /^(?:127\.0\.0\.1|localhost|0\.0\.0\.0):8080$/);
+  const { shareInsight, insightRequestKey } = require(
+    "../../apps/functions/lib/apps/functions/src/domains/notification/flows/retrieveTrackNoti/shareInsight"
+  );
+  const { cleanExpiredServerData } = require("../../apps/functions/lib/apps/functions/src/domains/maintenance/scheduled");
+  const env = await initializeTestEnvironment({
+    projectId,
+    firestore: { rules: readFileSync("firestore.rules", "utf8") },
+  });
+  const app = initializeApp({ projectId, databaseURL });
+  t.after(async () => {
+    await env.cleanup();
+    await deleteApp(app);
+  });
+  const db = getFirestore(app);
+  const uid = "notification-owner";
+  const song = { title: "Walk", artist: "Demo", durationInSeconds: 60, language: "ko" };
+  const ref = db.collection("notificationJobs").doc(insightRequestKey(uid, song));
+  const answer = message => ({ success: true, data: { trackId: "fixture", message } });
+  const first = answer("first");
+  const second = answer("second");
+  const call = fn => shareInsight(db, uid, song, fn);
+  const noCall = async () => assert.fail("Repeated model invocation");
+  let generated = 0;
+  const generate = async () => {
+    generated++;
+    await delay(600);
+    return first;
+  };
+  const replies = await Promise.all([call(generate), call(generate), call(generate)]);
+  assert.deepEqual(replies, [first, first, first]);
+  assert.equal(generated, 1);
+  assert.deepEqual(await call(noCall), first);
+  const saved = (await ref.get()).data();
+  assert.deepEqual(Object.keys(saved).sort(), ["attempt", "expiresAt", "result"]);
+  assert.ok(saved.expiresAt.toMillis() <= Date.now() + 10_000);
+  const own = env.authenticatedContext(uid).firestore().doc(ref.path);
+  await assertFails(own.get());
+  await assertFails(own.set({ result: second }));
+  await assertFails(env.authenticatedContext("someone-else").firestore().doc(ref.path).get());
+  assert.deepEqual(await shareInsight(db, "other", song, async () => second), second);
+
+  await ref.update({ expiresAt: new Date(0) });
+  await assert.rejects(call(async () => { throw new Error("transient"); }), /transient/);
+  assert.equal((await ref.get()).exists, false);
+  const failed = { success: false, error: "AI_GENERATION_FAILED" };
+  assert.deepEqual(await call(async () => failed), failed);
+  assert.equal((await ref.get()).exists, false);
+
+  // A stalled worker must not overwrite its successor, even if it finishes later.
+  const old = await call(async () => {
+    await ref.update({ expiresAt: new Date(0) });
+    assert.deepEqual(await call(async () => second), second);
+    return first;
+  });
+  assert.deepEqual(old, first);
+  assert.deepEqual(await call(noCall), second);
+  await cleanExpiredServerData.run({});
+  assert.equal((await ref.get()).exists, true);
+  await ref.update({ expiresAt: new Date(0) });
+  await cleanExpiredServerData.run({});
+  assert.equal((await ref.get()).exists, false);
 });
