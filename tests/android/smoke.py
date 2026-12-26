@@ -201,11 +201,16 @@ def exercise_scroll():
             break
     else:
         raise RuntimeError("Could not scroll away from the playing line")
+    # UIAutomator clips bounds to the display. Reject a partially visible
+    # target if the remaining tappable area is smaller than its design size.
+    density = int(shell("wm", "density").split()[-1])
     right = 0
     for label in ("재생 중인 가사 따라가기", "현재 가사로 이동", "이모지 반응"):
         left, top, end, bottom = map(int, re.findall(r"\d+", controls[label].get("bounds")))
-        if not (right <= left < end <= width and 0 <= top < bottom <= height):
-            raise RuntimeError("Overlapping or clipped playback control: " + label)
+        minimum = int((50 if label == "이모지 반응" else 48) * density / 160)
+        if not (right <= left < end <= width and 0 <= top < bottom <= height
+                and min(end - left, bottom - top) >= minimum):
+            raise RuntimeError("Overlapping or undersized playback control: " + label)
         right = end
     check_focus()
     wait_for("현재 가사로 이동", tap=True)
@@ -224,6 +229,19 @@ def exercise_scroll():
     wait_for("가사에서 찾기")
     check_focus()
     print("PASS  Same player and process after 128 flings and 8 seeks", flush=True)
+
+    # Follow can be suspended by a drag. Re-arm it before verifying two
+    # distinct selected lines, so stale controls alone cannot pass the test.
+    clock(0)
+    for _ in range(2):
+        check_focus()
+        wait_for("재생 중인 가사 따라가기", tap=True)
+    wait_for("My shadow waits by the railing", selected=True)
+    check_focus()
+    clock(31000)
+    wait_for("One window glows across the water", selected=True)
+    check_focus()
+    print("PASS  Selected lines changed after resuming follow and seeking", flush=True)
 
 
 def exercise_opening(queued):

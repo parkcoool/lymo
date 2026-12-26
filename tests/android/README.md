@@ -116,6 +116,7 @@ python3 -B tests/android/reader.py "$device" apps/frontend/android/app/build/out
 python3 tests/android/smoke.py "$device" apps/frontend/android/app/build/outputs/apk/debug/app-debug.apk --scroll
 ```
 
-- 자동 이동 스위치, 현재 줄로 복귀, 반응 버튼의 터치 영역이 화면 안에서 겹치지 않는지 검사한다.
+- 자동 이동 스위치, 현재 줄로 복귀, 반응 버튼의 터치 영역이 화면 안에서 겹치지 않는지 검사한다. 터치 영역이 화면 밀도에 맞게 최소 48dp인지도 확인한다.
 - 무음 곡의 재생 위치를 8번 바꾸면서 128번 스크롤한다. 끝까지 같은 앱과 플레이어가 열려 있어야 한다.
+- 자동 이동을 껐다 켠 뒤 0초와 31초로 이동한다. 각각 첫 번째 줄과 다섯 번째 줄이 실제로 선택되어야 한다.
 - 1.1.0에서 문제를 재현한 설정은 API 33, 900 × 1730 픽셀, 450 dpi, 글자 150%다. 검사기는 화면 크기와 글자 설정을 바꾸지 않는다.
