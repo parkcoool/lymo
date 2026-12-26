@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import re
+import select
 import subprocess
 import sys
 import tempfile
@@ -13,6 +14,7 @@ import xml.etree.ElementTree as ET
 HERE = Path(__file__).resolve().parent
 APP = "com.parkcool.lymoapp"
 FIXTURE = "test.lymo.session"
+OBSERVER = "test.lymo.observer"
 LISTENER = APP + "/expo.modules.medianotificationlistener.MediaNotificationListenerService"
 URL = "lymoapp://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A8081"
 
@@ -149,6 +151,40 @@ def exercise():
     print("PASS  Device session, lyrics, reaction, seek and pause", flush=True)
 
 
+def exercise_opening(queued):
+    # A paused first line still starts auto-follow when it enters the viewport.
+    clock(0)
+    start()
+    wait_for("기기와 연동하기")
+    args = ["node", HERE / "opening.mjs"] + (["--queued"] if queued else [])
+    with subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as fixture:
+        try:
+            if not select.select([fixture.stdout], [], [], 20)[0] or fixture.stdout.readline().strip() != "READY":
+                raise RuntimeError("Opening fixture did not start")
+            wait_for("기기와 연동하기", tap=True)
+            begin = time.monotonic()
+            fixture.stdin.write("GO\n")
+            fixture.stdin.flush()
+            if not select.select([fixture.stdout], [], [], 6)[0]:
+                raise RuntimeError("No local opening")
+            expected = "queued" if queued else "published"
+            if fixture.stdout.readline().strip() != expected:
+                raise RuntimeError("Unexpected opening state")
+            time.sleep(1.5)
+            # uiautomator dump waits for an idle screen and misses animated previews.
+            result = shell("am", "instrument", "-w", OBSERVER + "/.OpeningCheck")
+            elapsed = time.monotonic() - begin
+            if "openingVisible=true" not in result or elapsed >= 9:
+                raise RuntimeError(f"Opening is off screen or late ({expected}, {elapsed:.1f}s): {result}")
+        finally:
+            fixture.stdin.close()
+            if fixture.wait(timeout=50):
+                raise RuntimeError("Opening fixture failed")
+    wait_for("My shadow waits by the railing", selected=True)
+    wait_for("돌려받을 수 있게 잠시 빌려주다")
+    print(f"PASS  {expected} sentence seen by {elapsed:.1f}s and full story restored", flush=True)
+
+
 def insight_prefs():
     xml = shell("run-as", APP, "cat", "shared_prefs/lymo_media_insight.xml")
     return {entry.get("name"): entry.get("value", entry.text) for entry in ET.fromstring(xml)}
@@ -231,8 +267,8 @@ def exercise_notification():
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 3 or sys.argv[3:] not in ([], ["--notification"]):
-        raise SystemExit("Usage: python3 tests/android/smoke.py emulator-PORT path/to/app-debug.apk [--notification]")
+    if len(sys.argv) < 3 or sys.argv[3:] not in ([], ["--notification"], ["--opening"]):
+        raise SystemExit("Usage: python3 tests/android/smoke.py emulator-PORT path/to/app-debug.apk [--notification|--opening]")
     serial = sys.argv[1]
     check_install(Path(sys.argv[2]))
     if "tcp:8081 tcp:8081" not in adb("reverse", "--list"):
@@ -246,6 +282,17 @@ if __name__ == "__main__":
             if not granted:
                 set_listener_access(True)
             exercise()
+            if "--opening" in sys.argv[3:]:
+                if shell("pm", "list", "packages", OBSERVER):
+                    raise SystemExit("Use a clean emulator without the opening observer.")
+                observer = Path(tmp).resolve() / "observer.apk"
+                run("bash", HERE / "build-session.sh", observer, "--observer")
+                adb("install", "--no-incremental", str(observer))
+                try:
+                    exercise_opening(queued=False)
+                    exercise_opening(queued=True)
+                finally:
+                    adb("uninstall", OBSERVER)
             if "--notification" in sys.argv[3:]:
                 exercise_notification()
         finally:
