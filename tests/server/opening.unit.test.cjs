@@ -56,6 +56,7 @@ test("one Vertex call uses the lightweight global route and no tools, history or
   const transport = t.mock.method(globalThis, "fetch", async (url, init) => {
     assert.equal(url, "https://aiplatform.googleapis.com/v1beta1/projects/lymo-opening-transport-test/locations/global/interactions");
     assert.equal(init.headers.authorization, "Bearer fixture");
+    assert.equal(new Headers(init.headers).get("api-revision"), "2026-05-20");
     assert.equal(init.headers["x-goog-user-project"], process.env.GCLOUD_PROJECT);
     assert.equal(init.redirect, "error");
     assert.equal(init.method, "POST");

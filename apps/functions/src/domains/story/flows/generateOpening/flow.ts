@@ -82,6 +82,8 @@ export async function generateOpening(input: OpeningInput, signal: AbortSignal) 
       "content-type": "application/json",
       "authorization": `Bearer ${token.access_token}`,
       "x-goog-user-project": project,
+      // Match the step-based response contract of the pinned Vertex adapter.
+      "Api-Revision": "2026-05-20",
     },
     redirect: "error",
     body: JSON.stringify(openingBody(input)),

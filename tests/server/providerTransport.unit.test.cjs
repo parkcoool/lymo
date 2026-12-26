@@ -58,6 +58,7 @@ function transport(t, verify, reply) {
     assert.equal(headers.get("authorization"), `Bearer ${fakeToken}`);
     assert.equal(headers.has("x-goog-api-key"), false);
     assert.equal(headers.get("x-goog-user-project"), projectId);
+    assert.equal(headers.get("api-revision"), "2026-05-20");
     verify(url, JSON.parse(init.body));
     return Response.json(reply);
   });
@@ -138,4 +139,21 @@ test("OAuth failure stops before contacting the model", async (t) => {
   }));
   assert.equal(auth.mock.callCount(), 1);
   assert.equal(fetchFixture.mock.callCount(), 0);
+});
+
+test("the one-shot opening matches the installed Vertex adapter's request format", async t => {
+  const { openingBody } = require(built + "/domains/story/flows/generateOpening/flow");
+  const body = openingBody({ language: "ko", lyrics: [{ text: "테스트용 한 줄", start: 0, end: 9 }] });
+  t.mock.method(GoogleAuth.prototype, "getAccessToken", async () => fakeToken);
+  const fixture = transport(t, (url, generated) => {
+    assert.equal(url.pathname, interactionPath);
+    assert.deepEqual({ stream: false, ...body }, generated);
+  }, interaction(false));
+  await configuredAi(t).generate({
+    model: modelName("sectionBreaks"),
+    system: body.system_instruction,
+    prompt: body.input[0].content[0].text,
+    config: { maxOutputTokens: 256, thinkingConfig: { thinkingLevel: "MINIMAL" } },
+  });
+  assert.equal(fixture.mock.callCount(), 1);
 });
