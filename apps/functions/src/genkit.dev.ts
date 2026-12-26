@@ -14,6 +14,7 @@ import "./domains/track/flows/generateTrackInsight/flow";
 import "./domains/track/flows/generateTrackOverview/flow";
 import { retrieveTrack } from "./domains/track/flows/retrieveTrack/flow";
 import "./integrations/lrclib";
+import "./integrations/spotify";
 import { getOrCreateTrack } from "./shared/tools/getOrCreateTrack";
 import { getRetrieveTrackCacheDoc } from "./shared/tools/getRetrieveTrackCacheDoc";
 import { getTrackDoc } from "./shared/tools/getTrackDoc";
