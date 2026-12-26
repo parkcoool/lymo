@@ -94,7 +94,7 @@ jobs:
               deploy "$rules"
               ;;
             all)
-              deploy "functions,$rules,firestore:indexes"
+              deploy "$lookup,$summaries,$stories,$social,$maintenance,$rules,firestore:indexes"
               ;;
             *)
               exit 1

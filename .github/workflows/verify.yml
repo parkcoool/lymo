@@ -1,6 +1,11 @@
 name: Verify
 
 on:
+  push:
+    branches: [archive/v1]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
   pull_request:
   workflow_call:
   workflow_dispatch:
@@ -54,7 +59,7 @@ jobs:
       - run: npm run test:emulator
 
   android:
-    name: Android debug APK and native unit tests
+    name: Android debug APK, release bundle and native unit tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -74,5 +79,5 @@ jobs:
       - working-directory: apps/frontend/android
         run: >-
           ./gradlew :media-notification-listener:testDebugUnitTest
-          :media-notification-listener:compileReleaseKotlin :app:assembleDebug
+          :app:assembleDebug :app:bundleRelease
           -PreactNativeArchitectures=x86_64
