@@ -25,6 +25,22 @@ export function isRequestStale(data: { updatedAt?: unknown; startedAt?: unknown 
   return !Number.isFinite(startedAt) || now - startedAt >= STALE_REQUEST_MS;
 }
 
+export async function claimPendingRequest({ ref, attempt, worker }: ActiveRequest, startedAt: number) {
+  const claim = await ref.transaction((record) => {
+    // An uncached transaction receives null first. Return null to retry against the server.
+    if (record === null) return null;
+    if (record.attempt !== attempt || record.status !== "PENDING" || record.worker) return;
+    return {
+      ...record, worker, startedAt, activeUntil: startedAt + STALE_REQUEST_MS,
+      status: record.overview && record.storyId ? "IN_PROGRESS" : "PENDING",
+    };
+  }, undefined, false);
+  if (!claim.committed || !claim.snapshot.exists()) return;
+  // Validate the original pending input, even when the claim simultaneously
+  // made the opening visible to older clients.
+  return { ...claim.snapshot.val(), status: "PENDING" };
+}
+
 export async function updateActiveRequest(
   { ref, attempt, worker }: ActiveRequest,
   update: (record: Record<string, unknown>, timestamp: string) => object | undefined

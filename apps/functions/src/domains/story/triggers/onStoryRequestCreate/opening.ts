@@ -1,0 +1,111 @@
+import { TrackSchema } from "@lymo/schemas/doc";
+import type { Language, LyricsProvider } from "@lymo/schemas/shared";
+import admin from "firebase-admin";
+import type { Reference } from "firebase-admin/database";
+import { FieldValue } from "firebase-admin/firestore";
+import { logger } from "firebase-functions";
+
+import { documentKey } from "@/shared/http/callable";
+
+import { generateOpening, OpeningResponseError } from "../../flows/generateOpening/flow";
+import { getStoryLyrics } from "../../flows/generateStory/flow";
+
+import { storyFields } from "./utils";
+
+interface OpeningRequest {
+  ref: Reference;
+  attempt: string;
+  ownerUid: string;
+  trackId: string;
+  language: Language;
+}
+
+// A timeout or crash after reservation must never result in another charge,
+// even for a different user. Neither selection nor generation needs a write lock.
+async function reserveOpening({ trackId, language }: OpeningRequest, storyId: string, signal: AbortSignal) {
+  const db = admin.firestore();
+  const marker = db.collection("storyOpeningClaims").doc(storyId);
+  const [stored, existing] = await Promise.all([
+    db.collection("tracks").doc(trackId).get(),
+    db.collection("stories").where("trackId", "==", trackId)
+      .where("language", "==", language).limit(1).select().get(),
+  ]);
+  if (!stored.exists || !existing.empty) return;
+  const parsed = TrackSchema.safeParse(stored.data());
+  if (!parsed.success) return;
+  const provider: LyricsProvider = parsed.data.lyrics.lrclib?.length ? "lrclib" : "none";
+  const lyrics = getStoryLyrics(parsed.data, provider);
+  if (!lyrics.some(line => line.text.trim())) return;
+  signal.throwIfAborted();
+  try {
+    // create() atomically fails if the marker exists. Reading it first inside a
+    // transaction would make simultaneous callers contend on shared read locks.
+    await marker.create({ createdAt: FieldValue.serverTimestamp() });
+  } catch (error) {
+    if (error && typeof error === "object" && "code" in error && error.code === 6) return; // ALREADY_EXISTS
+    throw error;
+  }
+  return { track: parsed.data, lyrics, provider };
+}
+
+export async function publishOpening(request: OpeningRequest, fields: ReturnType<typeof storyFields>,
+  storyId: string, overview: string, signal: AbortSignal) {
+  const result = await request.ref.transaction((record) => {
+    if (signal.aborted) return;
+    if (record === null) return null;
+    if (record.attempt !== request.attempt || record.ownerUid !== request.ownerUid ||
+      record.trackId !== request.trackId || record.language !== request.language ||
+      (record.status !== "PENDING" && record.status !== "IN_PROGRESS") ||
+      record.overview || record.overviewFull || record.readyFields?.overview ||
+      (record.storyId && record.storyId !== storyId)) return;
+    // Keep an unclaimed request PENDING so a worker can claim it during a rolling
+    // deploy. Claiming promotes this same preview without waiting for Genkit.
+    return {
+      ...fields, ...record, storyId, overview,
+      sectionNotesStatus: record.sectionNotesStatus ?? "IN_PROGRESS",
+      status: record.worker ? "IN_PROGRESS" : record.status,
+      updatedAt: fields.updatedAt,
+    };
+  }, undefined, false);
+  if (!result.committed || !result.snapshot.exists()) return "superseded";
+  return result.snapshot.val().status === "PENDING" ? "queued" : "published";
+}
+
+async function tryOpening(request: OpeningRequest, signal: AbortSignal, generate: typeof generateOpening) {
+  const { language, trackId } = request;
+  const storyId = documentKey(trackId, language, "bot");
+  const input = await reserveOpening(request, storyId, signal);
+  if (!input) return "skipped";
+  signal.throwIfAborted();
+  const overview = await generate({ language, lyrics: input.lyrics }, signal);
+  if (!overview) return "unavailable";
+  signal.throwIfAborted();
+  return publishOpening(request, storyFields(input.track, trackId, language, input.provider), storyId, overview, signal);
+}
+
+export async function startOpening(request: OpeningRequest, generate = generateOpening, timeoutMs = 3_500) {
+  const start = Date.now();
+  const controller = new AbortController();
+  let timeout: NodeJS.Timeout | undefined;
+  try {
+    const outcome = await Promise.race([
+      tryOpening(request, controller.signal, generate),
+      new Promise<"timeout">(resolve => {
+        timeout = setTimeout(() => {
+          resolve("timeout");
+          controller.abort();
+        }, timeoutMs);
+      }),
+    ]);
+    logger.info("Story opening", { outcome, elapsedMs: Date.now() - start });
+    return outcome;
+  } catch (error) {
+    logger.warn("Story opening", {
+      outcome: "failed", elapsedMs: Date.now() - start,
+      ...(error instanceof OpeningResponseError ? { status: error.status } : {}),
+    });
+    return "failed";
+  } finally {
+    clearTimeout(timeout);
+  }
+}

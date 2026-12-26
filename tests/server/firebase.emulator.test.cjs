@@ -421,3 +421,86 @@ test("different providers racing on a new recording share one private key and pu
   assert.equal((await indexedRecording(input)).id, a.id);
   assert.equal((await indexedRecording({ ...variant, durationInSeconds: 116 })).id, "test-long");
 });
+
+test("three simultaneous visitors reserve a single private opening, even across failures and timeouts",
+  { timeout: 60_000 }, async t => {
+    assert.match(process.env.FIRESTORE_EMULATOR_HOST ?? "", /^(?:127\.0\.0\.1|localhost|0\.0\.0\.0):8080$/);
+    assert.match(process.env.FIREBASE_DATABASE_EMULATOR_HOST ?? "", /^(?:127\.0\.0\.1|localhost|0\.0\.0\.0):9000$/);
+    const base = "../../apps/functions/lib/apps/functions/src/";
+    const path = base + "domains/story/triggers/onStoryRequestCreate/";
+    const { documentKey } = require(base + "shared/http/callable");
+    const { startOpening } = require(path + "opening");
+    const { claimPendingRequest, publishFinished } = require(path + "utils");
+    const { StoryRequestSchema } = require("../../apps/functions/lib/packages/schemas/src/rtdb");
+    const env = await initializeTestEnvironment({
+      projectId,
+      firestore: { rules: readFileSync("firestore.rules", "utf8") },
+    });
+    const app = initializeApp({ projectId, databaseURL });
+    t.after(async () => { await env.cleanup(); await deleteApp(app); });
+    const db = getFirestore(app);
+    const realtime = getDatabase(app);
+    const trackId = "opening-fixture";
+    const track = {
+      title: "창가", artists: ["예시"], durationInSeconds: 10, album: null, albumArt: "",
+      createdAt: "2026-01-01", publishedAt: null, stats: { viewCount: 0, favoriteCount: 0 }, storyCount: 0,
+      lyrics: { lrclib: [{ start: 0, end: 10, text: "가상의 노랫말" }] },
+    };
+    const storyId = documentKey(trackId, "ko", "bot");
+    const marker = db.doc("storyOpeningClaims/" + storyId);
+    await db.doc("tracks/" + trackId).set(track);
+    const req = async (ownerUid, id = trackId, language = "ko") => {
+      const ref = realtime.ref("mockOpenings/" + ownerUid);
+      const data = { ownerUid, attempt: "attempt-" + ownerUid, trackId: id, language };
+      await ref.set({ ...data, status: "PENDING", updatedAt: new Date().toISOString() });
+      return { ...data, ref };
+    };
+    const records = await Promise.all(["a", "b", "c"].map(id => req(id)));
+    let calls = 0;
+    const sentence = "유리창 너머로 사라진 계절을 그리워해요.";
+    const generate = async () => { calls++; await delay(20); return sentence; };
+    const outcomes = await Promise.all(records.map(record => startOpening(record, generate, 15_000)));
+    assert.deepEqual(outcomes.slice().sort(), ["queued", "skipped", "skipped"]);
+    assert.equal(calls, 1);
+    const winner = records[outcomes.indexOf("queued")];
+    const worker = { ...winner, worker: "unique" };
+    await claimPendingRequest(worker, Date.now());
+    const showing = StoryRequestSchema.parse((await winner.ref.get()).val());
+    assert.equal(showing.status, "IN_PROGRESS");
+    assert.equal(showing.overview, sentence);
+    assert.equal(showing.storyId, storyId);
+    assert.equal(showing.readyFields, undefined);
+    assert.equal((await db.doc("stories/" + storyId).get()).exists, false);
+    assert.deepEqual(Object.keys((await marker.get()).data()), ["createdAt"]);
+    const client = env.authenticatedContext(winner.ownerUid).firestore().doc(marker.path);
+    await assertFails(client.get());
+    await assertFails(client.delete());
+    await publishFinished(worker, { storyId });
+    assert.equal((await winner.ref.get()).val().overview, undefined);
+    assert.equal(await startOpening(await req("retry"), generate), "skipped");
+    assert.equal(calls, 1);
+
+    // A shared historical story may have a random document ID.
+    await db.doc("stories/legacy-opening").set({ trackId, language: "en", userId: "bot" });
+    assert.equal(await startOpening(await req("legacy", trackId, "en"), generate), "skipped");
+    assert.equal(await startOpening(await req("missing", "never-stored"), generate), "skipped");
+    assert.equal(calls, 1);
+
+    await db.doc("tracks/slow-opening").set(track);
+    const slow = await req("slow", "slow-opening");
+    const blocked = async (_, signal) => {
+      calls++;
+      await new Promise(resolve => signal.addEventListener("abort", resolve, { once: true }));
+      return sentence;
+    };
+    assert.equal(await startOpening(slow, blocked, 1000), "timeout");
+    assert.equal(await startOpening(slow, generate), "skipped");
+    assert.equal((await slow.ref.get()).val().overview, undefined);
+    assert.equal(calls, 2);
+    await db.doc("tracks/failed-opening").set(track);
+    const failed = await req("failed", "failed-opening");
+    assert.equal(await startOpening(failed, async () => { calls++; throw new Error("fixture"); }), "failed");
+    assert.equal(await startOpening(failed, generate), "skipped");
+    assert.equal(calls, 3);
+    assert.equal((await failed.ref.get()).val().status, "PENDING");
+  });

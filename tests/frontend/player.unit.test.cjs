@@ -762,3 +762,21 @@ test("offline favorite recovery preserves confirmed stats and rechecks both valu
   assert.equal(client.getQueryState(queryKey).isInvalidated, false);
   client.clear();
 });
+
+test("the installed player reads an opening without marking other work or views complete", () => {
+  const { getStoryPresentation, getStoryPreview, mergeStoryProgress } =
+    loadExports("entities/story/utils/storyPresentation.ts");
+  const input = { storyId: "story", status: "IN_PROGRESS", overview: "한 문장으로 읽는 노래의 감정이에요." };
+  const first = getStoryPreview(input, 3);
+  const screen = getStoryPresentation(null, first, true);
+  assert.equal(screen.hasReadableResult, true);
+  assert.equal(screen.overviewReady, true);
+  assert.equal(screen.isStored, false);
+  assert.equal(screen.translationsReady, false);
+  assert.equal(screen.story.data.overview, input.overview);
+  const next = mergeStoryProgress(first, getStoryPreview({ ...input, overview: undefined, sectionBreaks: [1] }));
+  assert.equal(getStoryPresentation(null, next, true).story.data.overview, input.overview);
+  const full = mergeStoryProgress(next,
+    getStoryPreview({ ...input, overviewFull: "상세 개요", readyFields: { overview: true } }));
+  assert.equal(getStoryPresentation(null, full, true).story.data.overview, "상세 개요");
+});

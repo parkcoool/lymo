@@ -13,10 +13,12 @@ import { spotifyClientSecret } from "@/config/secrets";
 import KnownError from "@/shared/errors/KnownError";
 import { authenticatedInput, documentKey, enforceAppCheck, takeQuota } from "@/shared/http/callable";
 
+import { startOpening } from "./opening";
 import {
   FinishedStory,
   STORY_WORKER_TIMEOUT_SECONDS,
   STALE_REQUEST_MS,
+  claimPendingRequest,
   isRequestStale,
   publishFailed,
   publishFinished,
@@ -63,7 +65,7 @@ export const requestStory = onCall({ enforceAppCheck }, async (request) => {
   if (canStart(existing)) {
     await takeQuota("requestStory", uid, 12, 60 * 60 * 1000, 240);
     const attempt = randomUUID();
-    await ref.transaction((current) => {
+    const started = await ref.transaction((current) => {
       if (!canStart(current)) return;
       return {
         ...search,
@@ -76,6 +78,13 @@ export const requestStory = onCall({ enforceAppCheck }, async (request) => {
         attempt,
       };
     }, undefined, false);
+
+    // Writing /attempt already started the independent full generation. Only the
+    // first authenticated, quota-checked request for a track may try an opening.
+    if (started.committed && !existing && !retry && !sectionNotesAttempt && "trackId" in input &&
+      process.env.FUNCTIONS_EMULATOR !== "true") {
+      await startOpening({ ref, attempt, ownerUid: uid, trackId: input.trackId, language });
+    }
   }
 
   return { requestId };
@@ -99,17 +108,11 @@ export const processStoryRequest = onValueWritten(
     const worker = randomUUID();
     const startedAt = Date.now();
     const deadline = startedAt + (STORY_WORKER_TIMEOUT_SECONDS - 20) * 1000;
-    const claim = await ref.transaction((record) => {
-      // An uncached RTDB transaction can first supply null. The server then
-      // retries against the existing record if the path is populated.
-      if (record === null) return null;
-      if (record?.attempt !== attempt || record?.status !== "PENDING" || record.worker) return;
-      return { ...record, worker, startedAt, activeUntil: startedAt + STALE_REQUEST_MS };
-    }, undefined, false);
-    if (!claim.committed || !claim.snapshot.exists()) return;
-
     const request = { ref, attempt, worker };
-    const parsed = StoryRequestSchema.safeParse(claim.snapshot.val());
+    const claimed = await claimPendingRequest(request, startedAt);
+    if (!claimed) return;
+    if (claimed.overview) logger.info("Story opening activated", { elapsedMs: Date.now() - startedAt });
+    const parsed = StoryRequestSchema.safeParse(claimed);
     if (!parsed.success || parsed.data.status !== "PENDING") {
       await publishFailed(request, ERROR_CODES.INVALID_INPUT);
       return;
@@ -130,8 +133,10 @@ export const processStoryRequest = onValueWritten(
     try {
       // All 11 functions share one entry point. Only a claimed job needs the AI stack.
       const { getOrCreateTrack } = await import("@/shared/tools/getOrCreateTrack.js");
-      const { ensureDefaultStory } = await import("./helpers.js");
-      const track = await getOrCreateTrack(target);
+      const [track, { ensureDefaultStory }] = await Promise.all([
+        getOrCreateTrack(target),
+        import("./helpers.js"),
+      ]);
       story = await ensureDefaultStory({
         track: track.data,
         trackId: track.id,

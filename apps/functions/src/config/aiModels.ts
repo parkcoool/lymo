@@ -1,5 +1,7 @@
 const FLASH = "gemini-3.8-flash";
 const FLASH_LITE = "gemini-3.5-flash-lite";
+// The transient opening never changes a saved story or its checkpoint key.
+export const openingModel = FLASH_LITE;
 const route = { provider: "vertexai", providerRoute: "vertex-global-adc" } as const;
 
 export const aiModels = {
