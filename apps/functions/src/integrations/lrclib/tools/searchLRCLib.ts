@@ -1,9 +1,8 @@
 import { setTimeout as wait } from "node:timers/promises";
 
 import type { TrackSearch } from "@lymo/schemas/functions";
-import { z } from "genkit";
+import { z } from "zod";
 
-import { ai } from "@/config";
 import { isDemoFunctionsEmulator } from "@/config/firebaseRuntime";
 import { documentKey } from "@/shared/http/callable";
 import { readJsonResponse } from "@/shared/http/readJsonResponse";
@@ -43,21 +42,10 @@ const CandidateSchema = z.object({
 });
 const MAX_RESPONSE_BYTES = 1_000_000;
 
-export const searchLRCLib = ai.defineTool(
-  {
-    name: "searchLRCLib",
-    inputSchema: SearchLRCLibInputSchema,
-    outputSchema: SearchLRCLibOutputSchema,
-    description:
-      "Fetch the lyrics, title, artist and album of a song given its title, artist and duration in seconds from LRCLib",
-  },
-  async ({ title, artist, artists, duration }) => {
-    if (isDemoFunctionsEmulator) return null;
-
-    const candidates = await fetchCandidates(title, artist);
-    return chooseSyncedLyrics(candidates, { title, artist, artists, duration });
-  }
-);
+export async function searchLRCLib(input: z.infer<typeof SearchLRCLibInputSchema>) {
+  if (isDemoFunctionsEmulator) return null;
+  return chooseSyncedLyrics(await fetchCandidates(input.title, input.artist), input);
+}
 
 class TemporaryFailure extends Error {}
 

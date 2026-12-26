@@ -1,5 +1,5 @@
 import { TrackIdSchema } from "@lymo/schemas/functions";
-import { z } from "genkit";
+import { z } from "zod";
 
 import { spotifyClientSecret } from "@/config/secrets";
 import { readJsonResponse } from "@/shared/http/readJsonResponse";

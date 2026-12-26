@@ -46,7 +46,7 @@ test("ID, cache hit and missing ID are served without any model or provider code
   }
 });
 
-test("a metadata miss loads the search tool and returns a known error in demo mode", async (t) => {
+test("a metadata miss loads only the catalog client and returns a known error in demo mode", async (t) => {
   t.mock.method(db, "collection", () => ({
     doc: () => ({ get: async () => ({ data: () => undefined }) }),
     where() { return this; },
@@ -58,4 +58,5 @@ test("a metadata miss loads the search tool and returns a known error in demo mo
   assert.equal(result.error, ERROR_CODES.EXTERNAL_TRACK_NOT_FOUND);
   assert.equal(network.mock.callCount(), 0);
   assert.ok(require.cache[require.resolve(base + "integrations/spotify")]);
+  assert.equal(require.cache[require.resolve("genkit")], undefined);
 });

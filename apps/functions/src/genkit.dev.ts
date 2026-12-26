@@ -13,11 +13,20 @@ import "./domains/story/tools/getStoryDoc";
 import "./domains/track/flows/generateTrackInsight/flow";
 import "./domains/track/flows/generateTrackOverview/flow";
 import { retrieveTrack } from "./domains/track/flows/retrieveTrack/flow";
-import "./integrations/lrclib";
-import "./integrations/spotify";
+import { searchLRCLib, SearchLRCLibInputSchema, SearchLRCLibOutputSchema } from "./integrations/lrclib/tools/searchLRCLib";
+import { searchSpotify, SearchSpotifyInputSchema, SearchSpotifyOutputSchema } from "./integrations/spotify/tools/searchSpotify";
 import { getOrCreateTrack } from "./shared/tools/getOrCreateTrack";
 import { getRetrieveTrackCacheDoc } from "./shared/tools/getRetrieveTrackCacheDoc";
 import { getTrackDoc } from "./shared/tools/getTrackDoc";
+
+ai.defineTool({
+  name: "searchSpotify", description: "Fetch track metadata from Spotify",
+  inputSchema: SearchSpotifyInputSchema, outputSchema: SearchSpotifyOutputSchema,
+}, searchSpotify);
+ai.defineTool({
+  name: "searchLRCLib", description: "Match synchronized lyrics for a recording",
+  inputSchema: SearchLRCLibInputSchema, outputSchema: SearchLRCLibOutputSchema,
+}, searchLRCLib);
 
 const track = z.object({ id: z.string(), data: TrackSchema });
 ai.defineFlow({

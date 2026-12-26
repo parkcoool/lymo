@@ -10,7 +10,6 @@ require(base + "config/firebase");
 const { chooseDirectTrack } = require(base + "integrations/lrclib/tools/searchLRCLib");
 const { retrieveTrack } = require(base + "domains/track/flows/retrieveTrack/flow");
 const { resolveTrack } = require(base + "shared/tools/resolveTrack");
-const { retrieveTrackNoti } = require(base + "domains/notification/flows/retrieveTrackNoti/flow");
 const db = require("firebase-admin").firestore();
 const input = { title: "밤 산책 (feat. 아침)", artist: "Example", durationInSeconds: 205 };
 const candidate = {
@@ -98,9 +97,11 @@ test("denied catalog search falls back once, saves the returned data and serves 
   assert.equal(reply.data.data.albumArt, "");
   assert.equal(reply.data.data.publishedAt, null);
   assert.equal(reply.data.data.lyrics.lrclib.length, 2);
+  assert.equal(Boolean(require.cache[require.resolve("genkit")]), false, "no AI startup during track discovery");
   assert.deepEqual(await retrieveTrack(input), reply);
   assert.deepEqual(calls, ["accounts.spotify.com", "api.spotify.com", "lrclib.net"]);
 
+  const { retrieveTrackNoti } = require(base + "domains/notification/flows/retrieveTrackNoti/flow");
   const other = { ...input, title: "Another song" };
   assert.deepEqual(await retrieveTrackNoti({ ...other, language: "ko" }), { success: true, data: null });
   assert.equal(api.mock.callCount(), 3, "no new background search during cooldown");

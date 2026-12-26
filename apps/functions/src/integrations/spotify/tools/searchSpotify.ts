@@ -1,7 +1,6 @@
 import { TrackIdSchema } from "@lymo/schemas/functions";
-import { z } from "genkit";
+import { z } from "zod";
 
-import { ai } from "@/config";
 import { isDemoFunctionsEmulator } from "@/config/firebaseRuntime";
 import { searchTracks, SpotifyCandidate } from "@/integrations/spotify/client";
 import { createTrackScorer } from "@/shared/utils/trackMatch";
@@ -24,31 +23,23 @@ export const SearchSpotifyOutputSchema = z
   })
   .nullable();
 
-export const searchSpotify = ai.defineTool(
-  {
-    name: "searchSpotify",
-    inputSchema: SearchSpotifyInputSchema,
-    outputSchema: SearchSpotifyOutputSchema,
-    description: "Fetch track metadata from Spotify",
-  },
-  async (input) => {
-    if (isDemoFunctionsEmulator) return null;
+export async function searchSpotify(input: z.infer<typeof SearchSpotifyInputSchema>) {
+  if (isDemoFunctionsEmulator) return null;
 
-    const tracks = await searchTracks(`${input.title} ${input.artist}`);
-    const match = chooseSpotifyTrack(tracks, input);
-    if (!match) return null;
+  const tracks = await searchTracks(`${input.title} ${input.artist}`);
+  const match = chooseSpotifyTrack(tracks, input);
+  if (!match) return null;
 
-    return {
-      id: spotifyTrackId(match),
-      title: match.name,
-      artists: match.artists.map((artist) => artist.name),
-      album: match.album.name || null,
-      albumArt: match.album.images[0]?.url ?? "",
-      publishedAt: match.album.release_date ?? null,
-      durationInSeconds: Math.floor(match.duration_ms / 1000),
-    };
-  }
-);
+  return {
+    id: spotifyTrackId(match),
+    title: match.name,
+    artists: match.artists.map((artist) => artist.name),
+    album: match.album.name || null,
+    albumArt: match.album.images[0]?.url ?? "",
+    publishedAt: match.album.release_date ?? null,
+    durationInSeconds: Math.floor(match.duration_ms / 1000),
+  };
+}
 
 export function spotifyTrackId(track: SpotifyCandidate) {
   const isrc = TrackIdSchema.safeParse(track.external_ids?.isrc);
