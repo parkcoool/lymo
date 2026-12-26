@@ -7,6 +7,24 @@ const LEGACY_SPOTIFY_CLIENT_ID = "f81a68e0a9054564b75668f7dcb3cb39";
 const TokenSchema = z.object({ access_token: z.string(), expires_in: z.number().positive() });
 let cachedToken: { value: string; refreshAt: number } | undefined;
 let refresh: Promise<string> | undefined;
+let blockedUntil = 0;
+
+export class SpotifyUnavailable extends Error {
+  constructor(readonly status: number) {
+    super("Spotify catalog unavailable");
+  }
+}
+
+async function checkStatus(response: Response) {
+  if (response.ok) return;
+  if (response.status === 403 || response.status === 429) {
+    const seconds = Number(response.headers.get("retry-after"));
+    const delay = Number.isFinite(seconds) && seconds > 0 ? seconds : 300;
+    blockedUntil = Date.now() + delay * 1_000;
+  }
+  await response.body?.cancel();
+  throw new SpotifyUnavailable(response.status);
+}
 
 async function refreshToken() {
   const clientId = process.env.SPOTIFY_CLIENT_ID?.trim() || LEGACY_SPOTIFY_CLIENT_ID;
@@ -17,7 +35,7 @@ async function refreshToken() {
     body: new URLSearchParams({ grant_type: "client_credentials" }),
     signal: AbortSignal.timeout(5_000),
   });
-  if (!response.ok) throw new Error(`Spotify token request failed: ${response.status}`);
+  await checkStatus(response);
 
   const { access_token, expires_in } = TokenSchema.parse(await readJsonResponse(response, 16_384));
   cachedToken = { value: access_token, refreshAt: Date.now() + Math.max(0, expires_in - 30) * 1000 };
@@ -46,6 +64,7 @@ const SpotifyCandidateSchema = z.object({
 export type SpotifyCandidate = z.infer<typeof SpotifyCandidateSchema>;
 
 export async function searchTracks(query: string) {
+  if (Date.now() < blockedUntil) throw new SpotifyUnavailable(0);
   const url = new URL("https://api.spotify.com/v1/search");
   url.search = new URLSearchParams({ q: query, type: "track", limit: "10" }).toString();
 
@@ -62,7 +81,7 @@ export async function searchTracks(query: string) {
     await response.body?.cancel();
     response = await search(await getAccessToken());
   }
-  if (!response.ok) throw new Error(`Spotify search failed: ${response.status}`);
+  await checkStatus(response);
 
   const payload = await readJsonResponse(response, 256_000);
   if (typeof payload !== "object" || payload === null || !("tracks" in payload)) {

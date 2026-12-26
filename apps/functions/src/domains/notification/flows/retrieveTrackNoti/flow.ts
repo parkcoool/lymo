@@ -8,10 +8,10 @@ import { logger } from "firebase-functions";
 import { ai } from "@/config";
 import { generateTrackInsightFlow } from "@/domains/track/flows/generateTrackInsight/flow";
 import { insightScore, SCORE_THRESHOLD } from "@/domains/track/flows/generateTrackInsight/scoring";
-import { searchSpotify } from "@/integrations/spotify";
 import KnownError from "@/shared/errors/KnownError";
 import { createRetrieveTrackCacheDoc } from "@/shared/tools/createRetrieveTrackCacheDoc";
 import { getTrackDoc } from "@/shared/tools/getTrackDoc";
+import { resolveTrack } from "@/shared/tools/resolveTrack";
 
 import { canCacheInsight, insightScoreKey, readInsightScores } from "./scoreCache";
 
@@ -27,10 +27,8 @@ export const retrieveTrackNoti = ai.defineFlow(
     try {
       let track = await getTrackDoc(trackInfo);
       if (!track) {
-        const spotify = await searchSpotify(trackInfo);
-        if (!spotify) return noNotification;
-
-        track = await getTrackDoc({ trackId: spotify.id });
+        // Background lookups can reuse stored tracks but never create new ones.
+        track = (await resolveTrack(trackInfo)).stored;
         if (!track) return noNotification;
         await createRetrieveTrackCacheDoc({ ...trackInfo, trackId: track.id });
       }

@@ -1,7 +1,9 @@
+import type { TrackSearch } from "@lymo/schemas/functions";
 import { z } from "genkit";
 
 import { ai } from "@/config";
 import { isDemoFunctionsEmulator } from "@/config/firebaseRuntime";
+import { documentKey } from "@/shared/http/callable";
 import { readJsonResponse } from "@/shared/http/readJsonResponse";
 import parseLyrics from "@/shared/utils/parseLyrics";
 import { createTrackScorer } from "@/shared/utils/trackMatch";
@@ -49,15 +51,81 @@ export const searchLRCLib = ai.defineTool(
   async ({ title, artist, artists, duration }) => {
     if (isDemoFunctionsEmulator) return null;
 
-    const url = new URL("https://lrclib.net/api/search");
-    url.search = new URLSearchParams({ track_name: title, artist_name: artist }).toString();
-    const response = await fetch(url, { signal: AbortSignal.timeout(2500), redirect: "error" });
-    if (!response.ok) throw new Error(`LRCLib search failed: ${response.status}`);
-
-    const candidates = await readJsonResponse(response, MAX_RESPONSE_BYTES);
+    const candidates = await fetchCandidates(title, artist);
     return chooseSyncedLyrics(candidates, { title, artist, artists, duration });
   }
 );
+
+async function fetchCandidates(title: string, artist: string) {
+  const url = new URL("https://lrclib.net/api/search");
+  url.search = new URLSearchParams({ track_name: title, artist_name: artist }).toString();
+  const response = await fetch(url, {
+    headers: { "User-Agent": "Lymo (com.parkcool.lymoapp)" },
+    signal: AbortSignal.timeout(5_000),
+    redirect: "error",
+  });
+  if (!response.ok) {
+    await response.body?.cancel();
+    throw new Error(`LRCLib search failed: ${response.status}`);
+  }
+  return readJsonResponse(response, MAX_RESPONSE_BYTES);
+}
+
+function label(value: string) {
+  return value.normalize("NFKC").trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+function validatedLines(text: string, duration: number) {
+  const lyrics = parseLyrics(text, duration);
+  if (lyrics.length === 0 || lyrics.length > 300) return null;
+  if (lyrics.reduce((total, line) => total + line.text.length, 0) > 18_000) return null;
+  return lyrics;
+}
+
+// With no independent catalog match, keep all credits and version labels intact.
+// Neither a fuzzy title match nor the untrusted phone input can populate a public track.
+export function chooseDirectTrack(candidates: unknown, input: TrackSearch) {
+  if (!Array.isArray(candidates) || candidates.length > 500) throw new Error("Unexpected LRCLib search response");
+  const title = label(input.title);
+  const artist = label(input.artist);
+  const exact = candidates.flatMap(item => {
+    const parsed = CandidateSchema.safeParse(item);
+    if (!parsed.success) return [];
+    const c = parsed.data;
+    if (label(c.name) !== title || label(c.artistName) !== artist ||
+        c.name.length > 200 || c.artistName.length > 200 || c.albumName.length > 500 ||
+        c.duration < 1 || c.duration > 3600 || Math.abs(c.duration - input.durationInSeconds) > 2) return [];
+    if (!c.syncedLyrics || c.syncedLyrics.length > 40_000) return [];
+    const album = c.albumName.trim();
+    return [{ ...c, text: c.syncedLyrics, album: album && label(album) !== "null" ? album : null }];
+  });
+  const difference = (seconds: number) => Math.abs(input.durationInSeconds - seconds);
+  exact.sort((a, b) => difference(a.duration) - difference(b.duration) ||
+    Number(!!b.album) - Number(!!a.album) || a.duration - b.duration);
+  for (const result of exact) {
+    const duration = Math.round(result.duration);
+    const lyrics = validatedLines(result.text, duration);
+    if (!lyrics) continue;
+    return {
+      id: "lrclib-" + documentKey(title, artist, duration),
+      fields: {
+        title: result.name,
+        artists: [result.artistName],
+        album: result.album,
+        albumArt: "",
+        publishedAt: null,
+        durationInSeconds: duration,
+      },
+      lyrics,
+    };
+  }
+  return null;
+}
+
+export async function searchDirectTrack(input: TrackSearch) {
+  if (isDemoFunctionsEmulator) return null;
+  return chooseDirectTrack(await fetchCandidates(input.title, input.artist), input);
+}
 
 export function chooseSyncedLyrics(candidates: unknown, input: z.infer<typeof SearchLRCLibInputSchema>) {
   if (!Array.isArray(candidates) || candidates.length > 500) {
@@ -79,9 +147,8 @@ export function chooseSyncedLyrics(candidates: unknown, input: z.infer<typeof Se
   ranked.sort((a, b) => b.score - a.score);
 
   for (const { candidate, text } of ranked) {
-    const lyrics = parseLyrics(text, duration);
-    if (lyrics.length === 0 || lyrics.length > 300) continue;
-    if (lyrics.reduce((total, line) => total + line.text.length, 0) > 18_000) continue;
+    const lyrics = validatedLines(text, duration);
+    if (!lyrics) continue;
     return {
       lyrics,
       title: candidate.name,
