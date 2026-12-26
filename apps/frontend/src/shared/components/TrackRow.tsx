@@ -13,6 +13,7 @@ interface Props {
   rank?: number;
   artists: string[];
   albumArt?: string;
+  albumLabel?: string | null;
   detail?: string;
   suffix?: ReactNode;
   disabled?: boolean;
@@ -20,18 +21,18 @@ interface Props {
   onPress: () => void;
 }
 
-const TrackRow = memo(function TrackRow({ title, artists, albumArt, detail, suffix, disabled, busy, onPress, sample, rank }: Props) {
+const TrackRow = memo(function TrackRow({ title, artists, albumLabel: album, albumArt, detail, suffix, disabled, busy, onPress, sample, rank }: Props) {
   return (
     <View style={styles.row}>
-      <Pressable accessibilityRole="button" accessibilityLabel={[rank != null && rank + "위", title, ...artists, detail].filter(Boolean).join(", ")}
+      <Pressable accessibilityRole="button" accessibilityLabel={[rank != null && rank + "위", title, ...artists, album, detail].filter(Boolean).join(", ")}
         accessibilityState={{ disabled, busy }} disabled={disabled} style={({ pressed }) => [styles.body, pressed && styles.pressed]}
         onPress={onPress}>
         {rank != null && <Text style={styles.rank}>{rank}</Text>}
         <Artwork title={title} uri={albumArt} size={54} radius={8} sample={sample} />
         <View style={styles.meta}>
           <Text style={styles.title} numberOfLines={2}>{title}</Text>
-          <Text style={styles.subtitle} numberOfLines={1}>{artists.join(", ")}</Text>
-          {detail ? <Text style={styles.detail} numberOfLines={2}>{detail}</Text> : null}
+          <Text style={styles.subtitle} numberOfLines={1}>{artists.join(", ")}{album && album !== title ? " · " + album : ""}</Text>
+          {detail ? <Text textBreakStrategy="balanced" style={styles.detail} numberOfLines={2}>{detail}</Text> : null}
         </View>
         {busy ? <ActivityIndicator color={colors.accent} /> :
           !suffix ? <Glyph name="next" size={18} color="#827F86" /> : null}

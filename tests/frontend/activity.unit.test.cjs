@@ -112,3 +112,26 @@ test("a successful retry counts once and deliberately hidden translations do not
   reading.close();
   assert.deepEqual(events, ["open", "unknown", "identified", "finished"]);
 });
+
+test("a reading sheet receives the timer when Android blurs the underlying screen", () => {
+  const events = [];
+  let time = 0;
+  const reading = createReading(event => events.push(event), () => time);
+  reading.active(true);
+  reading.pending();
+  time = 200;
+  reading.active(true, "sheet");
+  reading.active(false);
+  time = 800;
+  reading.active(false, "sheet");
+  time = 9000;
+  reading.present(false);
+  reading.active(true, "sheet");
+  time = 9500;
+  reading.present(false);
+  reading.active(false, "sheet");
+  reading.active(true);
+  reading.present(true);
+  reading.close();
+  assert.deepEqual(events, ["open", { type: "ready", generating: true, ms: 1300 }, "finished"]);
+});

@@ -34,7 +34,6 @@ function describe(item: CatalogItem) {
   if (item.lineCount) parts.push(`${item.lineCount}줄`);
   if (typeof item.firstLineAt === "number") parts.push(`첫 줄 ${clock(item.firstLineAt)}`);
   if (item.source === "saved") parts.push("Lymo");
-  if (item.album) parts.push(item.album);
   return parts.join(" · ");
 }
 
@@ -233,7 +232,7 @@ export default function SearchPage() {
           </View>
         ) : null}
         renderItem={({ item }) => (
-          <TrackRow {...item} busy={opening === itemKey(item)} disabled={!!opening} detail={describe(item)}
+          <TrackRow {...item} albumLabel={item.album} busy={opening === itemKey(item)} disabled={!!opening} detail={describe(item)}
             onPress={() => void choose(item)} />
         )}
         ListFooterComponent={term && results.data?.items.some(item => !item.timed) ?

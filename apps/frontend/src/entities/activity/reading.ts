@@ -24,6 +24,7 @@ export function hasReadableInterpretation(
 // One instance per reader entry, including device track changes. Never pass a
 // track name, query text, playback position, user id or lyric to the counter.
 export function createReading(send: (message: Activity) => void, now: () => number) {
+  const surfaces = new Set<"screen" | "sheet">();
   let since: number | undefined;
   let elapsed = 0;
   let opened = false;
@@ -33,14 +34,16 @@ export function createReading(send: (message: Activity) => void, now: () => numb
   let closed = false;
   let identified = false;
   return {
-    active(value: boolean) {
+    active(value: boolean, surface: "screen" | "sheet" = "screen") {
       if (closed) return;
-      if (value && since === undefined) {
+      if (value) surfaces.add(surface);
+      else surfaces.delete(surface);
+      if (surfaces.size && since === undefined) {
         since = now();
         if (!opened) send("open");
         opened = true;
       }
-      if (!value && since !== undefined) {
+      if (!surfaces.size && since !== undefined) {
         elapsed += now() - since;
         since = undefined;
       }

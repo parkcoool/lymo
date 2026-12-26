@@ -43,6 +43,22 @@ export function useRevealTranslation() {
   return () => reading?.present(false);
 }
 
+// A native Android modal takes focus from the activity below. Keep the same
+// stopwatch running for our reading sheets while this route is in foreground.
+export function useReadingSheet(readable: boolean) {
+  const reading = useContext(Reader);
+  const active = usePlayerQueriesEnabled();
+  useLayoutEffect(() => {
+    reading?.active(active, "sheet");
+    return () => reading?.active(false, "sheet");
+  }, [active, reading]);
+  useEffect(() => {
+    if (!reading || !readable || !active) return;
+    const frame = requestAnimationFrame(() => reading.present(false));
+    return () => cancelAnimationFrame(frame);
+  }, [active, readable, reading]);
+}
+
 export function useReadingResult(pending: boolean, readable: boolean, completed: boolean, covered: boolean) {
   const reading = useContext(Reader);
   const focused = useWindowFocus();
