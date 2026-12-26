@@ -41,7 +41,7 @@ export default function useRequestStoryQuery(
         const input: RequestStoryInput = retryRequest?.mode === "sectionNotes"
           ? { trackId, language, retrySectionNotes: true, sectionNotesAttempt: retryRequest.attempt }
           : { trackId, language, ...(retryRequest?.mode === "all" ? { retry: true } : {}) };
-        const { data } = await runWhenForeground(signal, () => requestStory(input, signal));
+        const { data } = await runWhenForeground(signal, () => requestStory(input, signal, userId));
         if (signal.aborted) return;
 
         const channel = createStreamChannel<StoryRequest>();

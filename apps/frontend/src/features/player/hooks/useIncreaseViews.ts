@@ -3,29 +3,33 @@ import { useMutation } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 
 import { retryTransient } from "@/core/callableRecovery";
-import { callable } from "@/core/functions";
+import { userMutation } from "@/core/functions";
+import { useUserStore } from "@/entities/auth/model/userStore";
 import updateCachedStoryStats from "@/entities/story/utils/updateCachedStoryStats";
 
-const recordStoryView = callable<RecordStoryViewInput, RecordStoryViewOutput>("recordStoryView");
+const recordStoryView = userMutation<RecordStoryViewInput, RecordStoryViewOutput>("recordStoryView");
 
 export default function useIncreaseViews(storyId?: string) {
+  const uid = useUserStore().user?.uid;
   const recorded = useRef(new Set<string>());
   const inFlight = useRef(new Set<string>());
   const { mutate } = useMutation({
-    mutationFn: async (id: string) => (await recordStoryView({ storyId: id })).data,
+    mutationFn: recordStoryView,
     retry: retryTransient,
-    onSuccess: ({ viewCount }, id, _context, { client }) => {
-      recorded.current.add(id);
-      updateCachedStoryStats(client, id, { viewCount });
+    onSuccess: ({ viewCount }, { uid, input: { storyId } }, _context, { client }) => {
+      recorded.current.add(`${uid}:${storyId}`);
+      updateCachedStoryStats(client, storyId, { viewCount });
     },
-    onSettled: (_data, _error, id) => {
-      inFlight.current.delete(id);
+    onSettled: (_data, _error, { uid, input: { storyId } }) => {
+      inFlight.current.delete(`${uid}:${storyId}`);
     },
   });
 
   useEffect(() => {
-    if (!storyId || recorded.current.has(storyId) || inFlight.current.has(storyId)) return;
-    inFlight.current.add(storyId);
-    mutate(storyId);
-  }, [storyId, mutate]);
+    if (!storyId || !uid) return;
+    const key = `${uid}:${storyId}`;
+    if (recorded.current.has(key) || inFlight.current.has(key)) return;
+    inFlight.current.add(key);
+    mutate({ uid, input: { storyId } });
+  }, [storyId, uid, mutate]);
 }

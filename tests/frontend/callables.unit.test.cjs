@@ -73,3 +73,16 @@ test("only temporary failures receive one transport retry", () => {
     assert.equal(retryTransient(0, { code }), false);
   }
 });
+
+test("a network retry after an account change never writes as the next user", async () => {
+  let uid = "original";
+  let sent = 0;
+  const invoke = createCallableRecovery(() => uid, async () => {});
+  const send = () => invoke(async () => { sent++; throw { code: "functions/unavailable" }; }, undefined, "original");
+  await assert.rejects(send(), (error) => retryTransient(0, error));
+  uid = "other";
+  await assert.rejects(send(), /로그인/);
+  uid = undefined;
+  await assert.rejects(send(), /로그인/);
+  assert.equal(sent, 1);
+});

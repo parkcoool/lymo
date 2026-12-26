@@ -21,5 +21,13 @@ const invoke = createCallableRecovery(
 
 export function callable<Input, Output>(name: string) {
   const call = httpsCallable<Input, Output>(functions, name);
-  return (input: Input, signal?: AbortSignal) => invoke(() => call(input), signal);
+  return (input: Input, signal?: AbortSignal, ownerUid?: string) => invoke(() => call(input), signal, ownerUid);
+}
+
+// React Query may run a mutation again after a network interruption. Keep the
+// original account in the local variables only, never in the callable payload.
+export function userMutation<Input, Output>(name: string) {
+  const send = callable<Input, Output>(name);
+  return async ({ uid, input }: { uid: string; input: Input }) =>
+    (await send(input, undefined, uid)).data;
 }

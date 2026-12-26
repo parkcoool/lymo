@@ -3,15 +3,23 @@ import { useMutation } from "@tanstack/react-query";
 import { Alert } from "react-native";
 
 import { retryTransient } from "@/core/callableRecovery";
-import { callable } from "@/core/functions";
+import { userMutation } from "@/core/functions";
+import { useUserStore } from "@/entities/auth/model/userStore";
 
-const createReaction = callable<CreateReactionInput, CreateReactionOutput>("createReaction");
+const createReaction = userMutation<CreateReactionInput, CreateReactionOutput>("createReaction");
 
 export default function useCreateEmojiReactionMutation(onAccepted: (result: CreateReactionOutput) => void) {
-  return useMutation({
-    mutationFn: async (input: CreateReactionInput) => (await createReaction(input)).data,
+  const uid = useUserStore().user?.uid;
+  const { mutate, isPending } = useMutation({
+    mutationFn: createReaction,
     retry: retryTransient,
     onSuccess: onAccepted,
     onError: () => Alert.alert("이모지 반응을 보내지 못했어요.", "잠시 후 다시 시도해주세요."),
   });
+  return {
+    isPending,
+    mutate: (input: CreateReactionInput) => {
+      if (uid) mutate({ uid, input });
+    },
+  };
 }

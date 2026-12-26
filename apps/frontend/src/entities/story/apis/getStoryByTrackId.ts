@@ -1,4 +1,3 @@
-import { StorySchema } from "@lymo/schemas/doc";
 import { Language } from "@lymo/schemas/shared";
 import {
   collection,
@@ -9,6 +8,8 @@ import {
 } from "@react-native-firebase/firestore";
 
 import firestore from "@/core/firestore";
+
+import { readStory } from "./readPlayerDocument";
 
 interface GetStoryByTrackIdParams {
   trackId: string;
@@ -26,5 +27,5 @@ export default async function getStoryByTrackId({ trackId, language }: GetStoryB
 
   const [storyDoc] = (await getDocs(q)).docs;
   if (!storyDoc) return null;
-  return { id: storyDoc.id, data: StorySchema.parse(storyDoc.data()) };
+  return { id: storyDoc.id, data: readStory(storyDoc.data()) };
 }

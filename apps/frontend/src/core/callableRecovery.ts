@@ -31,8 +31,11 @@ export function createCallableRecovery(
     return succeeded;
   }
 
-  return async function invoke<T>(call: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+  return async function invoke<T>(call: () => Promise<T>, signal?: AbortSignal, ownerUid?: string): Promise<T> {
     const uid = currentUid();
+    if (ownerUid !== undefined && (!ownerUid || uid !== ownerUid)) {
+      throw new Error("로그인 상태가 바뀌었어요. 다시 시도해주세요.");
+    }
     const previousRefresh = lastRefresh;
     try {
       return await call();

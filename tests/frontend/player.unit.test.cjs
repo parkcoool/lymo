@@ -644,3 +644,11 @@ test("home skips damaged summaries but distinguishes a failed list from an empty
   assert.equal(readCards([]).length, 0);
   assert.throws(() => readCards([broken]), /곡 목록/);
 });
+
+test("player validation errors stay short and never include document contents", () => {
+  const { readStory, readTrack } = loadExports("entities/story/apis/readPlayerDocument.ts", {
+    require: () => require("../../apps/functions/lib/packages/schemas/src/doc.js"),
+  });
+  assert.throws(() => readTrack({ title: "private" }), { message: "저장된 곡을 불러오지 못했어요." });
+  assert.throws(() => readStory({ stats: {} }), { message: "저장된 해석을 불러오지 못했어요." });
+});

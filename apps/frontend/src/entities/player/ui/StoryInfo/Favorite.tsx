@@ -4,7 +4,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Alert, Text, TouchableOpacity } from "react-native";
 
 import { retryTransient } from "@/core/callableRecovery";
-import { callable } from "@/core/functions";
+import { userMutation } from "@/core/functions";
 import { useUserStore } from "@/entities/auth/model/userStore";
 import updateCachedStoryStats from "@/entities/story/utils/updateCachedStoryStats";
 
@@ -12,7 +12,7 @@ import getFavorite from "../../apis/getFavorite";
 
 import { styles } from "./styles";
 
-const setFavorite = callable<SetFavoriteInput, SetFavoriteOutput>("setFavorite");
+const setFavorite = userMutation<SetFavoriteInput, SetFavoriteOutput>("setFavorite");
 
 interface FavoriteProps {
   storyId: string;
@@ -24,34 +24,44 @@ export default function Favorite({ storyId, favoriteCount }: FavoriteProps) {
   const queryKey = ["favorite", storyId, user?.uid];
   const { data: favorite, error, refetch } = useQuery({
     queryKey,
-    queryFn: () => getFavorite({ storyId }),
+    queryFn: () => getFavorite({ storyId, userId: user?.uid }),
     enabled: !!user,
   });
   const { mutate, isPending, variables } = useMutation({
-    mutationFn: async (favorite: boolean) => (await setFavorite({ storyId, favorite })).data,
+    mutationFn: setFavorite,
     retry: retryTransient,
-    onSuccess: async (result, _input, _context, { client }) => {
+    onSuccess: async (result, { uid, input: { storyId } }, _context, { client }) => {
+      const queryKey = ["favorite", storyId, uid];
       await client.cancelQueries({ queryKey, exact: true });
       client.setQueryData(queryKey, result.favorite);
       updateCachedStoryStats(client, storyId, { favoriteCount: result.favoriteCount });
       void client.invalidateQueries({ queryKey: ["popular-tracks"] });
     },
-    onError: (_error, _input, _context, { client }) => {
-      void client.invalidateQueries({ queryKey, exact: true });
+    onError: (_error, { uid, input: { storyId } }, _context, { client }) => {
+      void client.invalidateQueries({ queryKey: ["favorite", storyId, uid], exact: true });
+      // A write can commit even if its response is lost. Refresh the total too.
+      void client.invalidateQueries({
+        queryKey: ["story"],
+        predicate: ({ state }) => (state.data as { id?: string } | null)?.id === storyId,
+      });
       Alert.alert("좋아요를 저장하지 못했어요.", "잠시 후 다시 시도해주세요.");
     },
   });
 
-  const selected = isPending ? variables : favorite;
+  const pendingHere = isPending && variables.uid === user?.uid && variables.input.storyId === storyId;
+  const selected = pendingHere ? variables.input.favorite : favorite;
   const count = selected === favorite ? favoriteCount : Math.max(0, favoriteCount + (selected ? 1 : -1));
-  const disabled = isPending || !user || (favorite === undefined && !error);
+  const disabled = pendingHere || !user || (favorite === undefined && !error);
   return (
     <TouchableOpacity
       accessibilityRole="button"
       accessibilityLabel={error ? "좋아요 상태 다시 불러오기" : selected ? "좋아요 취소" : "좋아요"}
-      accessibilityState={{ disabled, busy: isPending, selected }}
+      accessibilityState={{ disabled, busy: pendingHere, selected }}
       style={styles.statContent}
-      onPress={() => error ? void refetch() : mutate(!favorite)}
+      onPress={() => {
+        if (error) void refetch();
+        else if (user) mutate({ uid: user.uid, input: { storyId, favorite: !favorite } });
+      }}
       disabled={disabled}
     >
       <MaterialIcons
