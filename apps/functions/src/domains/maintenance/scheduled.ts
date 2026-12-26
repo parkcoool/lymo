@@ -129,7 +129,8 @@ export const maintainStoryRequests = onSchedule("every 5 minutes", async () => {
               : {}),
           }
           : { status: "FAILED", errorCode: ERROR_CODES.AI_GENERATION_FAILED };
-        return { ownerUid: current.ownerUid, updatedAt: new Date(now).toISOString(), ...terminal };
+        return { ownerUid: current.ownerUid, updatedAt: new Date(now).toISOString(),
+          ...(current.review && { review: current.review }), ...terminal };
       }, undefined, false);
       if (result.committed && result.snapshot.exists()) {
         const code = receipt?.storyId ? "finished" : ERROR_CODES.AI_GENERATION_FAILED;

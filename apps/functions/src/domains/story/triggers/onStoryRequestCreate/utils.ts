@@ -108,9 +108,13 @@ export async function publishPreview(
     if (record.status === "IN_PROGRESS" &&
       typeof record.progressRevision === "number" && record.progressRevision >= revision) return;
 
+    const visible = !!(progress.overviewFull || progress.overview ||
+      Object.values(progress.lyricTranslations ?? {}).some(Boolean) ||
+      Object.values(progress.sectionNotesFull ?? progress.sectionNotes ?? {}).some(Boolean) || progress.wordNotes?.length);
     return {
       ...record,
       ...base,
+      ...(visible && { review: { ...(record.review as object | undefined), storyId, previewAt: base.updatedAt } }),
       ...progress,
       sectionNotesErrorCode: progress.sectionNotesErrorCode ?? null,
       updatedAt,
@@ -122,8 +126,9 @@ export async function publishPreview(
 }
 
 export async function publishFinished(request: ActiveRequest, story: FinishedStory) {
-  return updateActiveRequest(request, ({ ownerUid }, updatedAt) => ({
+  return updateActiveRequest(request, ({ ownerUid, review }, updatedAt) => ({
     ownerUid,
+    ...(review && typeof review === "object" ? { review } : {}),
     updatedAt,
     status: "FINISHED",
     ...story,
@@ -131,8 +136,9 @@ export async function publishFinished(request: ActiveRequest, story: FinishedSto
 }
 
 export async function publishFailed(request: ActiveRequest, errorCode: ErrorCode) {
-  return updateActiveRequest(request, ({ ownerUid }, updatedAt) => ({
+  return updateActiveRequest(request, ({ ownerUid, review }, updatedAt) => ({
     ownerUid,
+    ...(review && typeof review === "object" ? { review } : {}),
     updatedAt,
     status: "FAILED",
     errorCode,

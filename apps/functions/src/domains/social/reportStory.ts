@@ -8,16 +8,32 @@ import { authenticatedInput, documentKey, enforceAppCheck, takeQuota } from "@/s
 const HOUR = 3_600_000;
 const RETAIN_MS = 30 * 24 * HOUR;
 
-// The review queue contains one issue per interpretation, position and reason.
-// Account identity is used by the separate quota check only. Repeated taps
-// and network retries never increase a counter or extend retention.
+function unavailable() {
+  return new HttpsError("not-found", "신고할 해석을 찾지 못했어요.");
+}
+
+// A reservation is not evidence of a published preview. This private receipt
+// is written atomically with the AI output, and expires with the request.
+async function visiblePreview(uid: string, trackId: string, language: string, storyId: string) {
+  const key = documentKey(uid, language, trackId);
+  const active = (await admin.database().ref("storyRequestsV2/" + key).get()).val();
+  if (active?.ownerUid !== uid || active.review?.storyId !== storyId) throw unavailable();
+  return active.review as { previewAt?: string; opening?: string };
+}
+
+// One issue per output, position and reason. Never store reporter identity,
+// free text or lyrics in the queue. Retries do not extend retention.
 export const reportStory = onCall({ enforceAppCheck }, async (request): Promise<ReportStoryOutput> => {
   const { uid, input } = authenticatedInput(request, ReportStoryInputSchema);
   await takeQuota("reportStory", uid, 20, HOUR, 500);
-  const { storyId, trackId, language, line, reason } = input;
+  const { storyId, trackId, language, line, reason, stage, savedAt } = input;
+  const review = stage === "saved" ? undefined : await visiblePreview(uid, trackId, language, storyId);
+  const opening = stage === "opening" ? review?.opening : undefined;
+  if (stage === "opening" && !opening) throw unavailable();
+  const version = stage === "saved" ? savedAt : opening ? documentKey(opening) : review?.previewAt;
+  if (typeof version !== "string") throw unavailable();
   const db = admin.firestore();
-  const key = documentKey(storyId, line ?? -1, reason);
-  const ref = db.collection("storyReports").doc(key);
+  const ref = db.collection("storyReports").doc(documentKey(storyId, stage, version, line ?? -1, reason));
 
   await db.runTransaction(async tx => {
     const [stored, trackDoc, previous] = await tx.getAll(
@@ -25,19 +41,9 @@ export const reportStory = onCall({ enforceAppCheck }, async (request): Promise<
     );
     const story = stored.data() as Story | undefined;
     const track = trackDoc.data() as Track | undefined;
-    const missing = () => new HttpsError("not-found", "신고할 해석을 찾지 못했어요.");
-    if (!track) throw missing();
-    if (story) {
-      if (story.trackId !== trackId || story.language !== language || story.userId !== "bot") throw missing();
-    } else {
-      // Visible previews can predate the canonical story document. Only
-      // allow IDs reserved by our generator for this track and language.
-      if (storyId !== documentKey(trackId, language, "bot")) throw missing();
-      const [job, opening] = await tx.getAll(
-        db.collection("storyGenerationJobs").doc(storyId), db.collection("storyOpeningClaims").doc(storyId)
-      );
-      if (!job.exists && !opening.exists) throw missing();
-    }
+    if (!track) throw unavailable();
+    if (story && (story.trackId !== trackId || story.language !== language || story.userId !== "bot")) throw unavailable();
+    if (stage === "saved" && (!story || story.updatedAt !== version)) throw unavailable();
     if (line !== undefined) {
       const lyrics = track.lyrics;
       const rows = story ? lyrics?.[story.lyricsProvider] : lyrics?.lrclib?.length ? lyrics.lrclib : lyrics?.none;
@@ -45,8 +51,8 @@ export const reportStory = onCall({ enforceAppCheck }, async (request): Promise<
     }
     const now = Date.now();
     if (previous.exists && previous.data()?.expiresAt?.toMillis() > now) return;
-    tx.set(ref, { storyId, trackId, language, reason, ...(line !== undefined && { line }),
-      createdAt: new Date(now), expiresAt: new Date(now + RETAIN_MS) });
+    tx.set(ref, { storyId, trackId, language, reason, stage, version, ...(opening && { opening }),
+      ...(line !== undefined && { line }), createdAt: new Date(now), expiresAt: new Date(now + RETAIN_MS) });
   });
   return { accepted: true };
 });

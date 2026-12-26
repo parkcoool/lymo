@@ -62,6 +62,9 @@ export async function publishOpening(request: OpeningRequest, fields: ReturnType
     // deploy. Claiming promotes this same preview without waiting for Genkit.
     return {
       ...fields, ...record, storyId, overview,
+      // The full overview replaces this sentence after a few seconds.
+      // Keep its origin with the private request for delayed reporting.
+      review: { ...record.review, storyId, opening: overview },
       sectionNotesStatus: record.sectionNotesStatus ?? "IN_PROGRESS",
       status: record.worker ? "IN_PROGRESS" : record.status,
       updatedAt: fields.updatedAt,

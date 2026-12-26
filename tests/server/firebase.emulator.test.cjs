@@ -373,7 +373,8 @@ test("AI flags are private, bounded, idempotent and available during generation"
   const storyId = "flag-story";
   const track = db.doc("tracks/" + trackId);
   const story = db.doc("stories/" + storyId);
-  const input = { trackId, storyId, language: "ko", line: 0, reason: "translation" };
+  const savedAt = new Date().toISOString();
+  const input = { trackId, storyId, language: "ko", line: 0, reason: "translation", stage: "saved", savedAt };
   const call = (data, owner = user) => invoke("reportStory", data, owner);
   const flags = db.collection("storyReports");
   assert.equal((await call(input, null)).error.status, "UNAUTHENTICATED");
@@ -385,7 +386,7 @@ test("AI flags are private, bounded, idempotent and available during generation"
   await track.set({ title: "Local", artists: [], album: null, albumArt: "", durationInSeconds: 10, publishedAt: null,
     createdAt: new Date().toISOString(), storyCount: 1, stats: { favoriteCount: 0, viewCount: 0 },
     lyrics: { lrclib: [{ start: 0, end: 10, text: "private text" }] } });
-  const fields = { trackId, language: "ko", lyricsProvider: "lrclib", userId: "author" };
+  const fields = { trackId, language: "ko", lyricsProvider: "lrclib", userId: "author", updatedAt: savedAt };
   await story.set(fields);
   assert.equal((await call(input)).error.status, "NOT_FOUND");
   await story.update({ userId: "bot" });
@@ -397,7 +398,8 @@ test("AI flags are private, bounded, idempotent and available during generation"
   assert.equal(match.size, 1);
   const doc = match.docs[0];
   const { createdAt, expiresAt, ...publicFields } = doc.data();
-  assert.deepEqual(publicFields, input);
+  const { savedAt: version, ...expected } = input;
+  assert.deepEqual(publicFields, { ...expected, version });
   assert.equal(expiresAt.toMillis() - createdAt.toMillis(), 30 * 86400_000);
   assert.deepEqual((await call(input)).result, { accepted: true });
   assert.deepEqual((await doc.ref.get()).data(), doc.data());
@@ -408,20 +410,31 @@ test("AI flags are private, bounded, idempotent and available during generation"
     await assertFails(direct.delete());
   }
   const previewId = documentKey(trackId, "ko", "bot");
-  const preview = { storyId: previewId, trackId, language: "ko", reason: "unsafe" };
-  assert.equal((await call(preview)).error.status, "NOT_FOUND");
+  const preview = { storyId: previewId, trackId, language: "ko", reason: "unsafe", stage: "opening" };
   const claim = db.doc("storyOpeningClaims/" + previewId);
-  await claim.set({ createdAt: new Date() });
-  assert.deepEqual((await call(preview)).result, { accepted: true });
-  await claim.delete();
   const job = db.doc("storyGenerationJobs/" + previewId);
+  await claim.set({ createdAt: new Date() });
   await job.set({ expiresAt: new Date(Date.now() + 86400000) });
-  assert.deepEqual((await call({ ...preview, reason: "context" })).result, { accepted: true });
+  assert.equal((await call(preview)).error.status, "NOT_FOUND");
+  const owned = getDatabase(app).ref("storyRequestsV2/" + documentKey(user.localId, "ko", trackId));
+  await owned.set({ ownerUid: user.localId, updatedAt: savedAt, status: "FINISHED", storyId: previewId,
+    review: { storyId: previewId, opening: "먼저 도착한 해석", previewAt: savedAt } });
+  assert.equal((await call(preview, other)).error.status, "NOT_FOUND");
+  await db.doc("stories/" + previewId).set({ ...fields, userId: "bot" });
+  assert.deepEqual((await call(preview)).result, { accepted: true });
+  assert.deepEqual((await call({ ...preview, stage: "preview" })).result, { accepted: true });
+  assert.deepEqual((await call({ ...preview, stage: "saved", savedAt })).result, { accepted: true });
+  const records = (await flags.where("storyId", "==", previewId).get()).docs.map(d => d.data());
+  assert.equal(records.filter(r => r.opening === "먼저 도착한 해석").length, 1);
+  assert.equal(records.some(r => "ownerUid" in r || "userId" in r), false);
+  await db.doc("stories/" + previewId).delete();
+  await owned.remove();
+  await claim.delete();
   await job.delete();
   await doc.ref.update({ expiresAt: new Date(0) });
   await cleanExpiredServerData.run({});
   assert.equal((await doc.ref.get()).exists, false);
-  assert.equal((await flags.where("storyId", "==", previewId).get()).size, 2);
+  assert.equal((await flags.where("storyId", "==", previewId).get()).size, 3);
   assert.equal((await story.get()).data().userId, "bot");
   await Promise.all([story.delete(), track.delete()]);
 });

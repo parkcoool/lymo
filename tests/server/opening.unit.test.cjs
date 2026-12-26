@@ -127,12 +127,14 @@ for (const first of ["opening", "worker"]) {
     await publishPreview(request, "story", fields, { sectionBreaks: [1], readyFields: { sectionBreaks: true } }, 1);
     assert.equal(ref.val().overview, ko);
     assert.equal(ref.val().progressRevision, 1);
+    assert.deepEqual(ref.val().review, { storyId: "story", opening: ko });
     await publishPreview(request, "story", fields, { overviewFull: "상세 해석", readyFields: { overview: true } }, 2);
     assert.equal(ref.val().overviewFull, "상세 해석");
     assert.equal(await publish(ref), "superseded");
     assert.equal(await publishFinished(request, { storyId: "story" }), true);
     assert.equal(await publishFinished(request, { storyId: "stale" }), false);
     assert.equal(ref.val().storyId, "story");
+    assert.deepEqual(ref.val().review, { storyId: "story", opening: ko, previewAt: fields.updatedAt });
     assert.equal(StoryRequestSchema.parse(ref.val()).status, "FINISHED");
     assert.equal(ref.val().overview, undefined);
   });
