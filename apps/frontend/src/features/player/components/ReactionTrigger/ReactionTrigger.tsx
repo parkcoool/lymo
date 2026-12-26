@@ -1,7 +1,6 @@
 import { type ReactionEmoji, ReactionEmojiSchema } from "@lymo/schemas/shared";
 import { useCallback, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, useWindowDimensions, Vibration, View } from "react-native";
-import Animated, { FadeInDown, FadeOut } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import Glyph from "@/shared/components/Glyph";
@@ -16,8 +15,6 @@ interface ReactionTriggerProps {
   isPending: boolean;
 }
 
-const arrive = FadeInDown.duration(170);
-const leave = FadeOut.duration(120);
 const gap = 7;
 
 export default function ReactionTrigger({ onReact, bucketIndex, isPending }: ReactionTriggerProps) {
@@ -44,7 +41,7 @@ export default function ReactionTrigger({ onReact, bucketIndex, isPending }: Rea
 
   return (
     <>
-      <Animated.View style={[styles.trigger, { bottom: bottom + 16 }]} entering={arrive} exiting={leave}>
+      <View style={[styles.trigger, { bottom: bottom + 16 }]}>
         <Pressable
           accessibilityRole="button" accessibilityLabel="이모지 반응"
           accessibilityState={{ expanded: isOpen, disabled: isPending, busy: isPending }}
@@ -55,7 +52,7 @@ export default function ReactionTrigger({ onReact, bucketIndex, isPending }: Rea
           {isPending ? <ActivityIndicator size="small" color={colors.accent} />
             : <Glyph name="smile" size={25} color={colors.accent} />}
         </Pressable>
-      </Animated.View>
+      </View>
       {isOpen && <Sheet title="이 순간의 기분은?" onClose={close}>
         <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
           <View style={styles.meta}>

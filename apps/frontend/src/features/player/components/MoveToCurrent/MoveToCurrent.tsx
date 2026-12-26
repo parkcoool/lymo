@@ -1,7 +1,8 @@
-import MaterialIcons from "@expo/vector-icons/MaterialIcons";
-import { TouchableOpacity, Text, View } from "react-native";
-import Animated, { SlideInDown, SlideOutDown } from "react-native-reanimated";
+import { Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import Glyph from "@/shared/components/Glyph";
+import { colors } from "@/shared/constants/colors";
 
 import { styles } from "./styles";
 
@@ -10,29 +11,22 @@ interface MoveToCurrentProps {
   onPress: () => void;
 }
 
-const slideInDown = SlideInDown.springify();
-const slideOutDown = SlideOutDown.springify();
-
 export default function MoveToCurrent({ currentIsAbove, onPress }: MoveToCurrentProps) {
   const { bottom } = useSafeAreaInsets();
 
   return (
-    <View style={[styles.wrapper, { bottom: bottom + 20 }]}>
-      <Animated.View entering={slideInDown} exiting={slideOutDown}>
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel="현재 가사로 이동"
-          style={styles.button}
-          onPress={onPress}
-        >
-          <MaterialIcons
-            style={styles.icon}
-            size={20}
-            name={currentIsAbove ? "arrow-upward" : "arrow-downward"}
-          />
-          <Text style={styles.text}>현재 가사로 이동</Text>
-        </TouchableOpacity>
-      </Animated.View>
+    <View pointerEvents="box-none" style={[styles.wrapper, { bottom: bottom + 17 }]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="현재 가사로 이동"
+        style={({ pressed }) => [styles.button, pressed && styles.pressed]}
+        onPress={onPress}
+      >
+        <View style={{ transform: [{ rotate: currentIsAbove ? "-90deg" : "90deg" }] }}>
+          <Glyph size={19} name="arrow" color={colors.black} />
+        </View>
+        <Text maxFontSizeMultiplier={1.6} style={styles.text}>현재 가사</Text>
+      </Pressable>
     </View>
   );
 }

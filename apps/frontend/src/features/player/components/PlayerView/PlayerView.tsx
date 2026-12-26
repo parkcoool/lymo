@@ -6,7 +6,6 @@ import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { ScrollView } from "react-native-gesture-handler";
-import { LayoutAnimationConfig } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { hasReadableInterpretation } from "@/entities/activity/reading";
@@ -229,6 +228,9 @@ export default function PlayerView({
         ...(line !== undefined && { line }) },
     });
   };
+  const showReturn = tracking.showMoveToCurrent && menu === undefined && !sample;
+  const fade = showReturn ? 44 : 22;
+  const shadeHeight = sample ? 20 : bottom + fade + (showReturn ? 58 : 0);
   const reportWhole = reportFor();
   const reportLine = detailIndex !== undefined ? reportFor(detailIndex) : undefined;
   return (
@@ -246,7 +248,7 @@ export default function PlayerView({
           maintainVisibleContentPosition={{ disabled: !compact }}
           renderScrollComponent={ScrollView}
           style={styles.content}
-          contentContainerStyle={{ paddingBottom: sample ? 0 : bottom }}
+          contentContainerStyle={{ paddingBottom: sample ? 0 : bottom + (device ? 74 : 0) }}
           data={listRows}
           keyExtractor={item => item ? item.kind + item.line : "inset"}
           drawDistance={530}
@@ -314,17 +316,15 @@ export default function PlayerView({
         />
         {compact && <LinearGradient pointerEvents="none" colors={[colors.background, "#0E0E1000"]} style={styles.topShade} />}
         <LinearGradient pointerEvents="none" colors={["#0E0E1000", colors.background, colors.background]}
-          locations={[0, sample ? 1 : 22 / (bottom + 22), 1]}
-          style={[styles.footShade, !sample && { height: bottom + 22 }]} />
-        <LayoutAnimationConfig skipEntering>
-          {tracking.showMoveToCurrent && menu === undefined && !sample &&
-            <MoveToCurrent currentIsAbove={tracking.currentIsAbove}
-              onPress={() => paused ? goTo(activeIndex) : tracking.handleMoveToCurrent()} />}
-          {story && frame && isCompleted && !sample && (
-            <PlaybackReactions key={`${story.id}:${frame.sessionKey}:${frame.seekVersion}`}
-              hidden={menu !== undefined} storyId={story.id} bucketIndex={frame.bucketIndex} getReactionTime={getReactionTime} />
-          )}
-        </LayoutAnimationConfig>
+          locations={[0, sample ? 1 : fade / shadeHeight, 1]}
+          style={[styles.footShade, { height: shadeHeight }]} />
+        {showReturn &&
+          <MoveToCurrent currentIsAbove={tracking.currentIsAbove}
+            onPress={() => paused ? goTo(activeIndex) : tracking.handleMoveToCurrent()} />}
+        {story && frame && isCompleted && !sample && (
+          <PlaybackReactions key={`${story.id}:${frame.sessionKey}:${frame.seekVersion}`}
+            hidden={menu !== undefined} storyId={story.id} bucketIndex={frame.bucketIndex} getReactionTime={getReactionTime} />
+        )}
       </View>
       {sample && <SampleControls sample={example} onResume={() => {
         anchor.current = undefined;

@@ -6,7 +6,7 @@ import { face } from "@/shared/constants/type";
 export const styles = StyleSheet.create({
   wrapper: { flex: 1, backgroundColor: colors.background },
   topShade: { position: "absolute", left: 0, right: 0, top: 0, height: 11 },
-  footShade: { position: "absolute", left: 0, right: 0, bottom: 0, height: 20 },
+  footShade: { position: "absolute", left: 0, right: 0, bottom: 0 },
   viewport: { flex: 1, position: "relative" },
   topContent: { paddingBottom: 4 },
   content: { flex: 1 },
