@@ -219,3 +219,23 @@ test("exact title and artist are indexed together in either order", () => {
   assert.ok(terms.includes("=비오는오후작은우산"));
   assert.ok(terms.includes("=작은우산비오는오후"));
 });
+
+test("exact catalog keys and final filtering agree on title and guest pairs in both orders", () => {
+  for (const [title, artist, bare, guest] of [
+    ["Something (feat. !!!)", "Lead", "Something", "!!!"],
+    ["+ (feat. !!!)", "Lead", "+", "!!!"],
+    ["? Love", "Lead feat. !!!", "? Love", "!!!"],
+    ["? Love [Ft. !!!]", "Lead", "? Love", "!!!"],
+    ["Something feat. !!!", "Lead", "Something", "!!!"],
+    ["Something (feat. 달) - Live", "Lead", "Something - Live", "달"],
+  ]) {
+    const index = catalogTerms(title, [artist]);
+    for (const text of [bare + " " + guest, guest + " " + bare]) {
+      const query = catalogQuery(text);
+      assert.ok(query.exacts.some(key => index.includes(key)), text);
+      assert.equal(query.matches(title, [artist]), true, text);
+      assert.equal(query.matches("Different", ["Other"]), false, text);
+    }
+  }
+  assert.equal(catalogQuery("!!! ? Love").matches("Love", ["Lead feat. !!!"]), false);
+});

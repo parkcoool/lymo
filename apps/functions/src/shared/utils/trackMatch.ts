@@ -113,8 +113,19 @@ function symbolCredits(names: string | string[], guest?: string) {
   return symbolsInCredits(names, guest).join("\n");
 }
 
-export function symbolicArtistNames(title: string, artists: string[]) {
-  return symbolsInCredits(artists, titleParts(title).guest);
+// Search is deliberately more permissive than automatic session matching:
+// the printed title and a credit-free spelling are both searchable.
+export function catalogCredits(title: string, artists: string[]) {
+  const raw = title.normalize("NFKC").trim();
+  const printed = raw.match(credit) ?? raw.match(/\s+(?:feat(?:uring)?|ft)\.?\s+(.+)$/iu);
+  const bare = printed && raw.replace(printed[0], " ").replace(/\s+/gu, " ").trim();
+  const guest = printed?.[1]?.trim();
+  const names = new Set(symbolsInCredits(artists, guest));
+  if (guest) names.add(guest);
+  return {
+    titles: bare && bare !== raw ? [title, bare] : [title],
+    guests: [...names].slice(0, 8),
+  };
 }
 
 export function matchingSymbolCredits(input: TrackSearch, title: string, artists: string[]) {

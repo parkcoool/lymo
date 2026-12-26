@@ -1,4 +1,4 @@
-import { symbolicArtistNames } from "../utils/trackMatch";
+import { catalogCredits } from "../utils/trackMatch";
 
 // Only public track labels are indexed. Normalize width, case and emoji
 // presentation before separating words from punctuation.
@@ -81,7 +81,8 @@ export function catalogQuery(query: string) {
     }
   }
   const matches = (title: string, artists: string[]) => {
-    const names = [title, ...artists, ...symbolicArtistNames(title, artists)];
+    const { titles, guests } = catalogCredits(title, artists);
+    const names = [...titles, ...artists, ...guests];
     if (literal) {
       const indexed = catalogTerms(title, artists);
       return exacts.some(key => indexed.includes(key)) ||
@@ -96,8 +97,9 @@ export function catalogQuery(query: string) {
         // Two adjacent symbol labels may look like one. Only join them
         // when the query actually has a space at the field boundary.
         const clean = (label: string) => normalize(label).trim().replace(/\s+/gu, " ");
-        return variants.some(v => [...artists, artists.join(" ")].some(artist =>
-          clean(v.label) === clean(title + " " + artist) || clean(v.label) === clean(artist + " " + title)));
+        const credits = [...artists, artists.join(" "), ...guests];
+        return variants.some(v => titles.some(name => credits.some(artist =>
+          clean(v.label) === clean(name + " " + artist) || clean(v.label) === clean(artist + " " + name))));
       }
     }
     const text = catalogWords(names.join(" ")).join("");
@@ -137,12 +139,16 @@ export function catalogTerms(title: string, artists: string[]) {
   for (const label of labels) add(label);
   // Providers often collapse multiple credits into a single label. Reserve
   // exact entries for symbol-only artists before spending the prefix budget.
-  const guests = symbolicArtistNames(labels[0], labels.slice(1)).slice(0, 8);
+  const { titles, guests } = catalogCredits(labels[0], labels.slice(1));
   for (const guest of guests) add(guest);
-  for (const artist of [labels.slice(1).join(" ").slice(0, 240), ...labels.slice(1), ...guests]) {
-    if (!artist) continue;
-    add(labels[0] + " " + artist, [labels[0], artist]);
-    add(artist + " " + labels[0], [artist, labels[0]]);
+  const credits = new Set([...guests, labels.slice(1).join(" ").slice(0, 240), ...labels.slice(1)]);
+  for (const name of titles) {
+    add(name);
+    for (const artist of credits) {
+      if (!artist) continue;
+      add(name + " " + artist, [name, artist]);
+      add(artist + " " + name, [artist, name]);
+    }
   }
   const words = labels.flatMap(label => {
     const parts = catalogWords(label);
