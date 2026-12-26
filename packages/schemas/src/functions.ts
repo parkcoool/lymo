@@ -26,11 +26,12 @@ const CommonOutputSchema = <T extends z.ZodTypeAny>(schema: T) =>
 // ==============================
 const TrackIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
 const StoryIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
-const TrackSearchSchema = z.object({
+export const TrackSearchSchema = z.object({
   title: z.string().trim().min(1).max(200),
   artist: z.string().trim().min(1).max(200),
   durationInSeconds: z.number().finite().positive().max(60 * 60),
 });
+export type TrackSearch = z.infer<typeof TrackSearchSchema>;
 export const RetrieveTrackInputSchema = z.union([
   z.object({ trackId: TrackIdSchema }).strict(),
   TrackSearchSchema.strict(),

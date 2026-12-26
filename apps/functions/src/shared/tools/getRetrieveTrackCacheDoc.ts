@@ -1,44 +1,20 @@
-import { StoredRetrieveTrackCache } from "@lymo/schemas/doc";
+import type { TrackSearch } from "@lymo/schemas/functions";
 import admin from "firebase-admin";
-import { CollectionReference } from "firebase-admin/firestore";
-import { z } from "genkit";
 
-import { ai } from "@/config";
 import { documentKey } from "@/shared/http/callable";
 
-const InputSchema = z.object({
-  title: z.string(),
-  artist: z.string(),
-  durationInSeconds: z.number(),
-});
+export async function getRetrieveTrackCacheDoc(input: TrackSearch): Promise<string | null> {
+  const cache = admin.firestore().collection("retrieveTrackCaches");
+  const key = documentKey(input.title, input.artist, input.durationInSeconds);
+  const direct = (await cache.doc(key).get()).data();
+  if (direct && typeof direct.trackId === "string") return direct.trackId;
 
-export const OutputSchema = z.string().nullable();
-
-export const getRetrieveTrackCacheDoc = ai.defineTool(
-  {
-    name: "getRetrieveTrackCacheDoc",
-    inputSchema: InputSchema,
-    outputSchema: OutputSchema,
-    description:
-      "Retrieve a retrieve track cache document from DB using title, artist, and durationInSeconds",
-  },
-  async (input) => {
-    const retrieveTrackCacheCollectionRef = admin
-      .firestore()
-      .collection("retrieveTrackCaches") as CollectionReference<StoredRetrieveTrackCache>;
-    const key = documentKey(input.title, input.artist, input.durationInSeconds);
-    const direct = (await retrieveTrackCacheCollectionRef.doc(key).get()).data();
-    if (direct) return direct.trackId;
-
-    const q = retrieveTrackCacheCollectionRef
-      .where("title", "==", input.title)
-      .where("artist", "==", input.artist)
-      .where("durationInSeconds", "==", input.durationInSeconds)
-      .limit(1);
-
-    const retrieveTrackCacheSnap = (await q.get()).docs[0];
-    const retrieveTrackCache = retrieveTrackCacheSnap?.data();
-    if (!retrieveTrackCache) return null;
-    return retrieveTrackCache.trackId;
-  }
-);
+  // Old installations populated the same collection with random document IDs.
+  const legacy = await cache
+    .where("title", "==", input.title)
+    .where("artist", "==", input.artist)
+    .where("durationInSeconds", "==", input.durationInSeconds)
+    .limit(1).get();
+  const id = legacy.docs[0]?.data().trackId;
+  return typeof id === "string" ? id : null;
+}

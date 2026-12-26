@@ -1,57 +1,14 @@
-import { Track, TrackSchema } from "@lymo/schemas/doc";
+import { TrackSchema, type Track } from "@lymo/schemas/doc";
+import { RetrieveTrackInputSchema, type RetrieveTrackInput } from "@lymo/schemas/functions";
 import admin from "firebase-admin";
-import { DocumentReference } from "firebase-admin/firestore";
-import { z } from "genkit";
-
-import { ai } from "@/config";
 
 import { getRetrieveTrackCacheDoc } from "./getRetrieveTrackCacheDoc";
 
-const InputSchema = z.union([
-  z.object({
-    trackId: z.string(),
-  }),
+export async function getTrackDoc(input: RetrieveTrackInput): Promise<{ id: string; data: Track } | null> {
+  const trackId = "trackId" in input ? input.trackId : await getRetrieveTrackCacheDoc(input);
+  if (!trackId || !RetrieveTrackInputSchema.safeParse({ trackId }).success) return null;
 
-  z.object({
-    title: z.string(),
-    artist: z.string(),
-    durationInSeconds: z.number(),
-  }),
-]);
-
-export const OutputSchema = z
-  .object({
-    id: z.string(),
-    data: TrackSchema,
-  })
-  .nullable();
-
-export const getTrackDoc = ai.defineTool(
-  {
-    name: "getTrackDoc",
-    inputSchema: InputSchema,
-    outputSchema: OutputSchema,
-    description: "Retrieve a track document from DB using its track ID or cached track ID",
-  },
-  async (input) => {
-    let trackId: string | null = null;
-
-    if ("title" in input && "artist" in input && "durationInSeconds" in input) {
-      trackId = await getRetrieveTrackCacheDoc(input);
-    } else {
-      trackId = input.trackId;
-    }
-
-    if (!trackId) return null;
-
-    const trackDocRef = admin
-      .firestore()
-      .collection("tracks")
-      .doc(trackId) as DocumentReference<Track>;
-
-    const trackSnap = await trackDocRef.get();
-    const track = trackSnap.data();
-    if (trackSnap.exists && track) return { id: trackSnap.id, data: track };
-    return null;
-  }
-);
+  const snapshot = await admin.firestore().collection("tracks").doc(trackId).get();
+  if (!snapshot.exists) return null;
+  return { id: snapshot.id, data: TrackSchema.parse(snapshot.data()) };
+}

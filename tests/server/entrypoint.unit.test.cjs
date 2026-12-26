@@ -20,6 +20,10 @@ test("the separate development entry registers all eight Genkit flows", async ()
   process.env.GCLOUD_PROJECT = "demo-lymo";
   const { ai } = require("../../apps/functions/lib/apps/functions/src/genkit.dev.js");
   const actions = await ai.registry.listActions();
+  assert.deepEqual(Object.keys(actions).filter((key) => key.startsWith("/tool/")).sort(), [
+    "/tool/getOrCreateTrack", "/tool/getRetrieveTrackCacheDoc", "/tool/getStoryDoc",
+    "/tool/getTrackDoc", "/tool/searchLRCLib", "/tool/searchSpotify",
+  ]);
   assert.deepEqual(Object.keys(actions).filter((key) => key.startsWith("/flow/")).sort(), [
     "/flow/generateLyricsTranslationsFlow", "/flow/generateSectionBreaksFlow",
     "/flow/generateSectionNotesFlow", "/flow/generateTrackInsightFlow",

@@ -6,7 +6,7 @@ interface GetLyricsFromLRCLIBParams {
   duration: number;
 }
 
-export default async function getLyricsFromLRCLIB({
+export async function getLyricsFromLRCLIB({
   title,
   artists,
   duration,

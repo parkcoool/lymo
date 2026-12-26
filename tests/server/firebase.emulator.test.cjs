@@ -169,6 +169,14 @@ test("Firebase rules and callables preserve owner boundaries and server-owned st
   assert.equal((await invoke("retrieveTrackV2", { trackId })).error.status, "UNAUTHENTICATED");
   const trackLookup = await invoke("retrieveTrackV2", { trackId }, user);
   assert.equal(trackLookup.result?.data?.id, trackId, JSON.stringify(trackLookup));
+  const legacyLookup = await invoke("retrieveTrackV2", fixtureSearch, user);
+  assert.deepEqual(legacyLookup.result, trackLookup.result);
+  const directKey = require("node:crypto").createHash("sha256")
+    .update(JSON.stringify([fixtureSearch.title, fixtureSearch.artist, fixtureSearch.durationInSeconds])).digest("hex");
+  await db.doc("retrieveTrackCaches/" + directKey).set({ ...fixtureSearch, trackId });
+  await db.doc("retrieveTrackCaches/legacy-cache").delete();
+  const directLookup = await invoke("retrieveTrackV2", fixtureSearch, user);
+  assert.deepEqual(directLookup.result, trackLookup.result);
   const notificationInput = { ...fixtureSearch, language: "ko" };
   assert.equal((await invoke("retrieveTrackNotiV2", notificationInput)).error.status, "UNAUTHENTICATED");
   assert.deepEqual((await invoke("retrieveTrackNotiV2", notificationInput, user)).result, {
