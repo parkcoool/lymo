@@ -97,7 +97,7 @@ export function readShelf(raw: string | null): Shelf {
 
 export type ShelfAction =
   | { type: "open"; visit: Visit }
-  | { type: "position"; key: string; viewedAt: number; line: number }
+  | { type: "position"; key: string; viewedAt: number; line: number | null }
   | { type: "forget"; key?: string }
   | { type: "history"; enabled: boolean }
   | { type: "resolve"; card: AlbumCard; lines: readonly { text: string; translation?: string | null;
@@ -125,11 +125,12 @@ export function updateShelf(shelf: Shelf, action: ShelfAction): Shelf {
       return { ...shelf, visits: [next, ...shelf.visits.filter(item => visitKey(item) !== key)].slice(0, visitLimit) };
     }
     case "position": {
-      if (!shelf.remember || !validLine(action.line)) return shelf;
+      if (!shelf.remember || (action.line !== null && !validLine(action.line))) return shelf;
+      const line = action.line ?? undefined;
       const index = shelf.visits.findIndex(item => visitKey(item) === action.key && item.viewedAt === action.viewedAt);
-      if (index < 0 || shelf.visits[index].line === action.line) return shelf;
+      if (index < 0 || shelf.visits[index].line === line) return shelf;
       const visits = shelf.visits.slice();
-      visits[index] = { ...visits[index], line: action.line };
+      visits[index] = { ...visits[index], line };
       return { ...shelf, visits };
     }
     case "resolve": {

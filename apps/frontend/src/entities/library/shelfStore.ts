@@ -8,6 +8,7 @@ interface State {
   shelf: Shelf;
   ready: boolean;
   error: boolean;
+  corrupt: boolean;
   savingFailed: boolean;
 }
 
@@ -17,21 +18,41 @@ let writes = Promise.resolve();
 export function createShelfStore(uid: string | undefined, storage: ShelfStorage) {
   const key = uid && "lymo-shelf-v1:" + uid;
   const listeners = new Set<() => void>();
-  let state: State = { shelf: readShelf(null), ready: false, error: false, savingFailed: false };
+  let state: State = { shelf: readShelf(null), ready: false, error: false, corrupt: false, savingFailed: false };
+  let damaged: string | undefined;
   let generation = 0;
   let active = false;
   function publish(patch: Partial<State>) {
     state = { ...state, ...patch };
     listeners.forEach(listener => listener());
   }
-  function load() {
+  function load(confirmed?: string) {
     if (!key) return;
     const version = ++generation;
-    publish({ error: false });
-    void writes.then(() => storage.getItem(key)).then(raw => {
-      if (active && version === generation) publish({ shelf: readShelf(raw), ready: true });
+    const current = () => active && version === generation;
+    damaged = undefined;
+    publish({ error: false, corrupt: false });
+    writes = writes.then(async () => {
+      if (!current()) return;
+      const raw = await storage.getItem(key);
+      if (!current()) return;
+      let shelf: Shelf;
+      try {
+        shelf = readShelf(raw);
+      } catch {
+        // A failed read must never enable reset. Even after confirmation,
+        // re-read under the write lock and keep any newer or repaired data.
+        if (raw === null || raw !== confirmed) {
+          damaged = raw ?? undefined;
+          publish({ error: true, corrupt: damaged !== undefined });
+          return;
+        }
+        shelf = { ...readShelf(null), remember: false };
+        await storage.setItem(key, JSON.stringify(shelf));
+      }
+      if (current()) publish({ shelf, ready: true });
     }).catch(() => {
-      if (active && version === generation) publish({ error: true });
+      if (current()) publish({ error: true });
     });
   }
   function persist(next: Shelf) {
@@ -57,6 +78,9 @@ export function createShelfStore(uid: string | undefined, storage: ShelfStorage)
       return () => { listeners.delete(listener); };
     },
     snapshot: () => state,
+    resetCorrupt: () => {
+      if (active && state.corrupt && damaged !== undefined) load(damaged);
+    },
     retry: () => {
       if (!active) return;
       if (state.ready) persist(state.shelf);

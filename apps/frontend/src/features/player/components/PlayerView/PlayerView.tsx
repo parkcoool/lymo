@@ -87,6 +87,7 @@ export default function PlayerView({
   const [mark, setMark] = useState<number | undefined>(initialLine);
   const [compact, setCompact] = useState(false);
   const compactRef = useRef(false);
+  const [dragged, setDragged] = useState(false);
   const handleScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const scrolled = event.nativeEvent.contentOffset.y > 92;
     if (scrolled !== compactRef.current) {
@@ -141,7 +142,10 @@ export default function PlayerView({
   const activeSection = rows[validMark ?? activeIndex]?.sectionIndex;
   const position = readingPosition(validMark, tracking.following ? activeIndex : -1, compact, tracking.firstVisible);
   const failure = generation?.requestFailed ? generationProblem(generation.error) : undefined;
-  useReadingHistory(!sample && (isCompleted || generation) ? card : undefined, position, !isCompleted);
+  // Only a manual return to the intro clears a bookmark. An unmeasured
+  // viewport during startup, loading or a jump must leave it intact.
+  const historyLine = position ?? (dragged && !compact && !tracking.following ? null : undefined);
+  useReadingHistory(!sample && (isCompleted || generation) ? card : undefined, historyLine, !isCompleted);
 
   const { jumpToLine } = tracking;
   // A marked row can move after the first render when translation and section
@@ -237,6 +241,7 @@ export default function PlayerView({
           scrollEventThrottle={16}
           showsVerticalScrollIndicator={false}
           onScrollBeginDrag={() => {
+            setDragged(true);
             anchor.current = undefined;
             setMark(undefined);
             if (sample) example.setRunning(false);

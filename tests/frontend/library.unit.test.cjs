@@ -159,6 +159,113 @@ test("a damaged store is not overwritten and failed saves can be retried", async
   assert.equal(readShelf(raw).visits[0].viewedAt, 2);
 });
 
+test("confirmed reset only replaces the same unreadable shelf and leaves history off", async () => {
+  const key = "lymo-shelf-v1:alice";
+  const records = new Map([[key, "{broken"], ["lymo-shelf-v1:bob", "unrelated"]]);
+  const storage = {
+    async getItem(k) { return records.get(k) ?? null; },
+    async setItem(k, body) { records.set(k, body); },
+  };
+  const store = createShelfStore("alice", storage);
+  const unmount = store.mount();
+  await nextFrame();
+  assert.equal(store.snapshot().corrupt, true);
+  assert.equal(store.snapshot().ready, false);
+  assert.equal(records.get(key), "{broken");
+  records.set(key, "still unreadable");
+  store.resetCorrupt();
+  await nextFrame();
+  assert.equal(store.snapshot().corrupt, true);
+  assert.equal(records.get(key), "still unreadable");
+  store.resetCorrupt();
+  await nextFrame();
+  assert.equal(store.snapshot().ready, true);
+  assert.equal(store.snapshot().corrupt, false);
+  assert.equal(store.snapshot().shelf.remember, false);
+  assert.equal(readShelf(records.get(key)).remember, false);
+  assert.equal(store.dispatch(open(1)), false);
+  assert.ok(store.dispatch({ type: "toggle", clip }));
+  await nextFrame();
+  assert.equal(readShelf(records.get(key)).clips.length, 1);
+  unmount();
+  store.resetCorrupt();
+  assert.equal(records.get("lymo-shelf-v1:bob"), "unrelated");
+});
+
+test("a read outage, repaired file or old account cannot trigger an in-app reset", async () => {
+  let raw = "[";
+  let offline = true;
+  const storage = {
+    async getItem() { if (offline) throw new Error("unavailable"); return raw; },
+    async setItem() { assert.fail("Must not overwrite the file"); },
+  };
+  const store = createShelfStore("alice", storage);
+  const unmount = store.mount();
+  await nextFrame();
+  assert.equal(store.snapshot().error, true);
+  assert.equal(store.snapshot().corrupt, false);
+  store.resetCorrupt();
+  offline = false;
+  store.retry();
+  await nextFrame();
+  assert.equal(store.snapshot().corrupt, true);
+  raw = JSON.stringify(updateShelf(readShelf(null), open(5)));
+  store.resetCorrupt();
+  await nextFrame();
+  assert.equal(store.snapshot().shelf.visits[0].viewedAt, 5);
+  unmount();
+  raw = "[";
+  const other = createShelfStore("alice", storage);
+  const close = other.mount();
+  await nextFrame();
+  close();
+  other.resetCorrupt();
+  await nextFrame();
+  assert.equal(raw, "[");
+});
+
+test("returning to the intro clears the prior line without deleting the visit", () => {
+  const first = updateShelf(readShelf(null), open(100, { line: 22 }));
+  assert.equal(updateShelf(first, move(101, null)), first);
+  const intro = updateShelf(first, move(100, null));
+  assert.equal(readShelf(JSON.stringify(intro)).visits[0].line, undefined);
+  assert.equal(intro.visits[0].viewedAt, 100);
+  assert.equal(updateShelf(intro, move(100, null)), intro);
+  assert.equal(updateShelf(intro, open(200)).visits[0].line, undefined);
+});
+
+test("only a previously enabled activity counter includes an example opened before app startup", async () => {
+  const week = moduleAt("entities/activity/week");
+  for (const enabled of [true, false]) {
+    const saved = [];
+    const read = Promise.withResolvers();
+    const store = moduleAt("entities/activity/activityStore", {
+      "./week": week,
+      react: { useSyncExternalStore: (_, get) => get() },
+      "@react-native-async-storage/async-storage": {
+        default: { getItem: () => read.promise, setItem: async (_, value) => saved.push(JSON.parse(value)) },
+      },
+    });
+    store.localActivity("example");
+    store.visit();
+    store.localActivity("open");
+    assert.equal(saved.length, 0);
+    read.resolve(enabled ? JSON.stringify({ enabled, days: [] }) : null);
+    await nextFrame();
+    assert.equal(saved.length, enabled ? 1 : 0);
+    if (enabled) {
+      const result = saved[0].days[0];
+      assert.equal(result.visits, 1);
+      assert.equal(result.examples, 1);
+      assert.equal(result.opens, 1);
+    } else {
+      store.useLocalActivity().change(true);
+      await nextFrame();
+      assert.equal(saved[0].days[0].examples, 0);
+    }
+  }
+});
+
 test("reading preferences migrate and never hide both texts", () => {
   const { readStoredSetting } = moduleAt("entities/setting/utils/parseSettingJSON");
   const { default: save } = moduleAt("entities/setting/utils/convertSettingToJSON");

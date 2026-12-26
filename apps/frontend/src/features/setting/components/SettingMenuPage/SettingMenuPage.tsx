@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import ShelfIssue from "@/entities/library/ShelfIssue";
 import { useShelf } from "@/entities/library/ShelfProvider";
 import { useSettingStore } from "@/entities/setting/models/settingStore";
 import ReadingOptions from "@/entities/setting/ui/ReadingOptions";
@@ -55,7 +56,7 @@ export default function SettingMenuPage() {
               <SettingToggleItem title="최근 감상 기록" description="이 기기에서 읽던 위치 기억하기"
                 icon={<Glyph name="clock" size={22} />}
                 value={shelfReady && shelf.remember} disabled={!shelfReady} onValueChange={history} />
-              {(error || savingFailed) && <Notice title="기록 설정을 저장하거나 읽지 못했어요" onPress={retry} />}
+              {error ? <ShelfIssue /> : savingFailed && <Notice title="기록 설정을 저장하지 못했어요" onPress={retry} />}
               <SettingItem title="내 감상 통계" icon={<Glyph name="stats" size={21} />}
                 onPress={() => router.push("/setting/activity")} />
               <SettingItem title="데이터 사용 안내" icon={<Glyph name="details" size={21} />}

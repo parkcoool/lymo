@@ -11,6 +11,7 @@ import { useUserStore } from "@/entities/auth/model/userStore";
 import { openEntry, sampleId } from "@/entities/library/openEntry";
 import { availableCards } from "@/entities/library/review";
 import { clipKey, visitKey, type Clip, type Visit } from "@/entities/library/shelf";
+import ShelfIssue from "@/entities/library/ShelfIssue";
 import { useShelf } from "@/entities/library/ShelfProvider";
 import Glyph from "@/shared/components/Glyph";
 import Notice from "@/shared/components/Notice";
@@ -101,7 +102,7 @@ export default function LibraryPage() {
   const spinner = <ActivityIndicator style={styles.spinner} color={colors.accent} />;
   const empty = () => {
     if (!user && authError) return <Notice title="Lymo에 연결하지 못했어요" message="인터넷 연결을 확인해 주세요." onPress={retryAuth} />;
-    if (!isFavorite && error) return <Notice title="보관함을 열지 못했어요" onPress={retry} />;
+    if (!isFavorite && error) return <ShelfIssue />;
     if (!uid || (isFavorite ? favorites.isPending : !ready)) return spinner;
     if (isFavorite && favorites.isError) return <Notice title="좋아요를 불러오지 못했어요"
       message="연결을 확인해 주세요." onPress={() => void favorites.refetch()} />;

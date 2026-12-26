@@ -18,5 +18,5 @@ export function useShelf() {
   const store = useContext(ShelfContext);
   if (!store) throw new Error("보관함을 준비하지 못했어요.");
   const state = useSyncExternalStore(store.subscribe, store.snapshot, store.snapshot);
-  return { ...state, retry: store.retry, dispatch: store.dispatch };
+  return { ...state, retry: store.retry, resetCorrupt: store.resetCorrupt, dispatch: store.dispatch };
 }

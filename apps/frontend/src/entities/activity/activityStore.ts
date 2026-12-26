@@ -13,6 +13,9 @@ type State = Week & { loaded: boolean; failed: boolean };
 let state: State = { loaded: false, failed: false, enabled: false, days: [] };
 let pending = Promise.resolve();
 let booting = false;
+// Child screens can mount before the root reads the saved preference.
+// Keep only bounded, anonymous counters in memory until consent is known.
+const early: Activity[] = [];
 const current = () => state;
 const publish = (next: State) => {
   state = next;
@@ -32,7 +35,11 @@ function save(next: Week) {
 }
 
 export function localActivity(event: Activity) {
-  if (!state.enabled || !state.loaded) return;
+  if (!state.loaded) {
+    if (!state.failed && early.length < 32) early.push(event);
+    return;
+  }
+  if (!state.enabled) return;
   const next = record(state, event, calendarDay());
   if (next !== state) save(next);
 }
@@ -42,10 +49,15 @@ export function visit() {
   if (booting) return;
   booting = true;
   void AsyncStorage.getItem(KEY).then(raw => {
-    const week = restoreWeek(raw, calendarDay());
-    if (week.enabled) save(record(week, "visit", calendarDay()));
+    const day = calendarDay();
+    const week = restoreWeek(raw, day);
+    if (week.enabled) save(early.reduce<Week>((snapshot, event) => record(snapshot, event, day),
+      record(week, "visit", day)));
     else publish({ ...week, loaded: true, failed: false });
-  }).catch(() => publish({ ...state, failed: true })).finally(() => { booting = false; });
+  }).catch(() => publish({ ...state, failed: true })).finally(() => {
+    early.length = 0;
+    booting = false;
+  });
 }
 
 export function useLocalActivity() {
