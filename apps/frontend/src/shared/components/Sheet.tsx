@@ -10,8 +10,8 @@ import { face } from "@/shared/constants/type";
 
 import Glyph from "./Glyph";
 
-export default function Sheet({ title, onClose, children, tall = false }: {
-  title: string; onClose: () => void; children: ReactNode; tall?: boolean;
+export default function Sheet({ title, onClose, onBack, children, tall = false }: {
+  title: string; onClose: () => void; onBack?: () => void; children: ReactNode; tall?: boolean;
 }) {
   const { top, bottom } = useSafeAreaInsets();
   const drag = useSharedValue(0);
@@ -26,7 +26,7 @@ export default function Sheet({ title, onClose, children, tall = false }: {
     }), [drag, onClose]);
   const sheetPosition = useAnimatedStyle(() => ({ transform: [{ translateY: drag.value }] }));
   return (
-    <Modal visible transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
+    <Modal visible transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={onBack ?? onClose}>
       <GestureHandlerRootView style={[styles.backdrop, { paddingTop: top + 14 }]}>
         <Pressable style={StyleSheet.absoluteFill} accessible={false} onPress={onClose} />
         <Animated.View accessibilityViewIsModal style={[styles.sheet, tall && styles.tall, sheetPosition, { paddingBottom: bottom + 10 }]}>
@@ -34,7 +34,10 @@ export default function Sheet({ title, onClose, children, tall = false }: {
             <View collapsable={false}>
               <View style={styles.handle} />
               <View style={styles.top}>
-                <Text style={styles.title} accessibilityRole="header">{title}</Text>
+                {onBack && <Pressable accessibilityRole="button" accessibilityLabel="이전 메뉴" style={[styles.close, styles.back]} onPress={onBack}>
+                  <Glyph name="back" size={22} color={colors.white} />
+                </Pressable>}
+                <Text textBreakStrategy="balanced" style={styles.title} accessibilityRole="header">{title}</Text>
                 <Pressable accessibilityRole="button" accessibilityLabel="닫기" style={styles.close} onPress={onClose}>
                   <Glyph name="close" size={24} color={colors.white} />
                 </Pressable>
@@ -56,5 +59,6 @@ const styles = StyleSheet.create({
   handle: { width: 38, height: 4, borderRadius: 4, alignSelf: "center", backgroundColor: "#60626A" },
   top: { paddingHorizontal: 12, paddingLeft: 22, alignItems: "center", flexDirection: "row", marginVertical: 4 },
   title: { color: colors.white, fontSize: 21, lineHeight: 30, fontFamily: face.bold, letterSpacing: -0.6, flex: 1 },
+  back: { marginLeft: -12, marginRight: 2 },
   close: { minWidth: 48, minHeight: 48, alignItems: "center", justifyContent: "center" },
 });

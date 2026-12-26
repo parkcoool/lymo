@@ -1,69 +1,38 @@
-import { BottomSheetBackdrop, BottomSheetModal, BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import type { Language as ReadingLanguage } from "@lymo/schemas/shared";
-import React, { useState } from "react";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useState } from "react";
+import { ScrollView } from "react-native";
 
 import type { SettingViews } from "@/entities/setting/models/types";
+import Sheet from "@/shared/components/Sheet";
 
 import SettingMenu from "../BottomSheetMenu";
 import Language from "../LanguageSetting";
 import Sync from "../SyncSetting";
 
-import { styles } from "./styles";
-
 interface SettingBottomSheetProps {
-  ref?: React.Ref<BottomSheetModal>;
   defaultView?: SettingViews;
   trackId?: string;
   language?: ReadingLanguage;
   onSelectLanguage?: (language: ReadingLanguage) => void;
-  onDismiss?: () => void;
+  onDismiss: () => void;
 }
 
-export default function SettingBottomSheet({ ref, defaultView = "menu", trackId, language, onSelectLanguage, onDismiss }: SettingBottomSheetProps) {
-  const { bottom } = useSafeAreaInsets();
+const titles = { menu: "감상 설정", language: "번역 대상 언어", sync: "곡별 가사 싱크" };
+
+export default function SettingBottomSheet({
+  defaultView = "menu", trackId, language, onSelectLanguage, onDismiss,
+}: SettingBottomSheetProps) {
   const [view, setView] = useState<SettingViews>(defaultView);
-
-  const handleDismiss = () => {
-    setView(defaultView);
-    onDismiss?.();
-  };
-
-  // 렌더링할 내용 결정
-  const renderContent = () => {
-    switch (view) {
-      case "menu":
-        return <SettingMenu setView={setView} trackId={trackId} language={language} />;
-      case "sync":
-        return <Sync trackId={trackId} />;
-      case "language":
-        return <Language current={language} onSelect={onSelectLanguage} />;
-      default:
-        return null;
-    }
-  };
-
-  return (
-    <BottomSheetModal
-      ref={ref}
-      onDismiss={handleDismiss}
-      backdropComponent={(props) => (
-        <BottomSheetBackdrop
-          {...props}
-          pressBehavior="close"
-          appearsOnIndex={0}
-          disappearsOnIndex={-1}
-        />
-      )}
-      backgroundStyle={styles.modalBackground}
-      handleIndicatorStyle={styles.modalHandleIndicator}
-      style={styles.wrapper}
-      bottomInset={bottom + 4}
-      detached
-      activeOffsetY={[-20, 20]}
-      failOffsetX={[-20, 20]}
-    >
-      <BottomSheetScrollView contentContainerStyle={styles.content}>{renderContent()}</BottomSheetScrollView>
-    </BottomSheetModal>
-  );
+  const current = view === "sync" && !trackId ? "menu" : view;
+  const back = current !== defaultView ? () => setView(defaultView) : undefined;
+  return <Sheet title={titles[current]} onClose={onDismiss} onBack={back}>
+    <ScrollView key={current} contentContainerStyle={{ paddingBottom: 8 }}>
+      {current === "menu" && <SettingMenu setView={setView} trackId={trackId} language={language} />}
+      {current === "sync" && <Sync trackId={trackId} />}
+      {current === "language" && <Language current={language} onSelect={next => {
+        onDismiss();
+        onSelectLanguage?.(next);
+      }} />}
+    </ScrollView>
+  </Sheet>;
 }

@@ -1,4 +1,3 @@
-import { BottomSheetModalProvider } from "@gorhom/bottom-sheet";
 import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
@@ -63,26 +62,24 @@ export default function RootLayout() {
             <DeviceMediaProvider>
               <SyncProvider>
                 <GestureHandlerRootView>
-                  <BottomSheetModalProvider>
-                    <SyncDeviceMediaProvider>
-                      <View
-                        style={{
-                          flex: 1,
-                          position: "relative",
-                          backgroundColor: colors.background,
-                        }}
-                      >
-                        <WindowFocusProvider>
-                          <ShelfProvider>
-                            <Stack screenOptions={{ contentStyle: { backgroundColor: colors.background } }}>
-                              <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-                            </Stack>
-                          </ShelfProvider>
-                          <PromptHost />
-                        </WindowFocusProvider>
-                      </View>
-                    </SyncDeviceMediaProvider>
-                  </BottomSheetModalProvider>
+                  <SyncDeviceMediaProvider>
+                    <View
+                      style={{
+                        flex: 1,
+                        position: "relative",
+                        backgroundColor: colors.background,
+                      }}
+                    >
+                      <WindowFocusProvider>
+                        <ShelfProvider>
+                          <Stack screenOptions={{ contentStyle: { backgroundColor: colors.background } }}>
+                            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+                          </Stack>
+                        </ShelfProvider>
+                        <PromptHost />
+                      </WindowFocusProvider>
+                    </View>
+                  </SyncDeviceMediaProvider>
                 </GestureHandlerRootView>
               </SyncProvider>
             </DeviceMediaProvider>

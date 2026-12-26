@@ -1,7 +1,5 @@
-import type { BottomSheetModal } from "@gorhom/bottom-sheet";
 import type { Language } from "@lymo/schemas/shared";
 import { router, Stack } from "expo-router";
-import { useRef } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -16,6 +14,7 @@ interface HeaderConfigProps {
   trackId?: string;
   language?: Language;
   sample: boolean;
+  settingsOpen: boolean;
   onSettingsChange: (open: boolean) => void;
   onDisplay: () => void;
   onFind?: () => void;
@@ -24,9 +23,8 @@ interface HeaderConfigProps {
 }
 
 export default function HeaderConfig({
-  backgroundColor, title, trackId, language, sample, onSettingsChange, onDisplay, onFind, onToggle, paused,
+  backgroundColor, title, trackId, language, sample, settingsOpen, onSettingsChange, onDisplay, onFind, onToggle, paused,
 }: HeaderConfigProps) {
-  const settings = useRef<BottomSheetModal>(null);
 
   function button(name: IconName, label: string, onPress: () => void) {
     return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
@@ -47,16 +45,11 @@ export default function HeaderConfig({
           </Pressable> : <Text style={styles.title} numberOfLines={1}>{title}</Text>}
           {onFind && button("search", "가사에서 찾기", onFind)}
           {button("text", "읽기 설정", onDisplay)}
-          {!sample && button("tune", "설정 열기", () => {
-            if (!settings.current) return;
-            onSettingsChange(true);
-            settings.current.present();
-          })}
+          {!sample && button("tune", "설정 열기", () => onSettingsChange(true))}
         </View>
       </SafeAreaView>
-      {!sample && <SettingBottomSheet ref={settings} trackId={trackId} language={language}
+      {!sample && settingsOpen && <SettingBottomSheet trackId={trackId} language={language}
         onSelectLanguage={next => {
-          settings.current?.dismiss();
           if (next !== language) router.setParams({ language: next, storyId: "" });
         }}
         onDismiss={() => onSettingsChange(false)} />}

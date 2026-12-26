@@ -1,6 +1,5 @@
-import type { BottomSheetModal } from "@gorhom/bottom-sheet";
 import { router } from "expo-router";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 
 import MediaInsightServiceModule from "modules/media-insight-service";
 
@@ -21,7 +20,7 @@ export default function HomeTop() {
   const granted = useCheckNotificationListenerPermission();
   const { setting, ready, loadError, retryLoad, updateSetting } = useSettingStore();
   const { setIsSynced } = useSyncStore();
-  const consentSheet = useRef<BottomSheetModal>(null);
+  const [choosing, setChoosing] = useState(false);
   const awaitingChoice = useRef(false);
 
   const connect = () => {
@@ -33,18 +32,18 @@ export default function HomeTop() {
   const handleConnect = () => {
     if (!ready || awaitingChoice.current) return;
     if (setting.notificationFrequency === undefined) {
-      const sheet = consentSheet.current;
-      if (!sheet) return;
       awaitingChoice.current = true;
-      sheet.present();
+      setChoosing(true);
       return;
     }
     connect();
   };
 
-  const handleChoice = (enableAlerts: boolean) => {
+  const handleChoice = (enableAlerts?: boolean) => {
     if (!awaitingChoice.current) return;
     awaitingChoice.current = false;
+    setChoosing(false);
+    if (enableAlerts === undefined || !granted || !deviceMedia || deviceMedia.manualOnly) return;
 
     const canChoose = setting.notificationFrequency === undefined;
     if (canChoose) {
@@ -81,7 +80,7 @@ export default function HomeTop() {
       {granted && deviceMedia && loadError && (
         <TrackListStatus message="저장된 설정을 불러오지 못했어요." onRetry={retryLoad} />
       )}
-      <InsightBottomSheet modalRef={consentSheet} onChoice={handleChoice} />
+      <InsightBottomSheet visible={choosing} onChoice={handleChoice} />
     </>
   );
 }

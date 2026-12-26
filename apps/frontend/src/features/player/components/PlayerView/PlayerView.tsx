@@ -195,7 +195,7 @@ export default function PlayerView({
   return (
     <View style={styles.wrapper}>
       <HeaderConfig backgroundColor={compact ? colors.background : background} title={header} trackId={timed ? track?.id : undefined}
-        language={target} sample={sample} onSettingsChange={open => setMenu(open ? "settings" : undefined)}
+        language={target} sample={sample} settingsOpen={menu === "settings"} onSettingsChange={open => setMenu(open ? "settings" : undefined)}
         onDisplay={() => setMenu("reading")} onFind={rows.length ? () => setMenu("find") : undefined}
         onToggle={device && track ? toggleFollow : undefined} paused={paused} />
       <View style={[styles.viewport, { paddingLeft: left, paddingRight: right }]}>

@@ -26,7 +26,6 @@ export default function LanguageSetting({ current, onSelect }: {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>번역 대상 언어</Text>
       {languages.map((language) => (
         <TouchableOpacity
           key={language}

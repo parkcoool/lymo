@@ -355,7 +355,10 @@ function loadHomeConnect(frequency, insightConsent = false, ready = true) {
         case "react/jsx-runtime":
           return { jsx: element, jsxs: element };
         case "react":
-          return { useRef: (value) => ({ current: value }) };
+          return {
+            useRef: (value) => ({ current: value }),
+            useState: (value) => [value, next => { if (next) events.push("present"); }],
+          };
         case "expo-router":
           return { router: { push: (location) => events.push(location.pathname) } };
         case "modules/media-insight-service":
@@ -384,7 +387,6 @@ function loadHomeConnect(frequency, insightConsent = false, ready = true) {
 
   function render() {
     const [media, , sheet] = HomeTop().props.children;
-    sheet.props.modalRef.current = { present: () => events.push("present") };
     return { connect: media.props.onConnect, disabled: media.props.connectDisabled, choose: sheet.props.onChoice };
   }
 
@@ -410,6 +412,19 @@ test("declining optional notifications completes the first connection without an
   assert.deepEqual(home.events, ["present", true, "/player"]);
   assert.equal(home.setting().notificationFrequency, "never");
   assert.equal(home.setting().insightConsent, false);
+});
+
+test("dismissing an optional alert prompt does not accept, refuse permanently or open the player", () => {
+  const home = loadHomeConnect(undefined);
+  home.connect();
+  home.choose();
+  home.choose(true);
+  assert.deepEqual(home.events, ["present"]);
+  assert.equal(home.setting().notificationFrequency, undefined);
+  home.connect();
+  home.choose(true);
+  assert.deepEqual(home.events, ["present", "present", true, "/player", "permission"]);
+  assert.equal(home.setting().insightConsent, true);
 });
 
 test("existing notification choices never reopen the prompt when connecting", () => {

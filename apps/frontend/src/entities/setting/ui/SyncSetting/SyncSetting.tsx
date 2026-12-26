@@ -16,7 +16,6 @@ export default function SyncSetting({ trackId }: { trackId?: string }) {
 
   return (
     <View style={styles.content}>
-      <Text style={styles.title}>곡별 가사 싱크</Text>
       <Text style={styles.syncIndicatorText} accessibilityLiveRegion="polite">
         {value === 0 ? "가사를 원래대로 하이라이트" : `가사를 ${getSyncText(value)} 하이라이트`}
       </Text>

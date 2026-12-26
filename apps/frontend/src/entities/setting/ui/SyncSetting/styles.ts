@@ -5,7 +5,6 @@ import { face } from "@/shared/constants/type";
 
 export const styles = StyleSheet.create({
   content: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 4 },
-  title: { marginBottom: 4, color: colors.onBackground, fontFamily: face.medium, textAlign: "center", fontSize: 16, letterSpacing: -0.36 },
   syncIndicatorText: { marginVertical: 16, color: colors.accent, fontSize: 20, fontFamily: face.bold, letterSpacing: -0.55,
     textAlign: "center", fontVariant: ["tabular-nums"] },
   bottom: { gap: 9 },
