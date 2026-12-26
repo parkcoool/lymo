@@ -22,10 +22,10 @@ interface FavoriteProps {
 
 export default function Favorite({ storyId, favoriteCount }: FavoriteProps) {
   const { user } = useUserStore();
-  const queryKey = ["favorite", storyId, user?.uid];
   const { data: favorite, error, refetch } = useQuery({
-    queryKey,
-    queryFn: () => getFavorite({ storyId, userId: user?.uid }),
+    queryKey: ["favorite", storyId, user?.uid] as const,
+    queryFn: getFavorite,
+    retry: retryTransient,
     enabled: !!user,
   });
   const identity = favoriteMutationKey(storyId, user?.uid);
@@ -42,11 +42,6 @@ export default function Favorite({ storyId, favoriteCount }: FavoriteProps) {
     },
     onError: (_error, { uid, input: { storyId } }, _context, { client }) => {
       void client.invalidateQueries({ queryKey: ["favorite", storyId, uid], exact: true });
-      // A write can commit even if its response is lost. Refresh the total too.
-      void client.invalidateQueries({
-        queryKey: ["story"],
-        predicate: ({ state }) => (state.data as { id?: string } | null)?.id === storyId,
-      });
       Alert.alert("좋아요를 저장하지 못했어요.", "잠시 후 다시 시도해주세요.");
     },
   });

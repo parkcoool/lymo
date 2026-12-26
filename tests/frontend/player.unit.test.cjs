@@ -697,3 +697,68 @@ test("a story completed offscreen records one view when the player becomes activ
   render();
   assert.equal(sent.at(1).uid, "b");
 });
+
+function favoriteRecovery(getDocFromServer) {
+  const { QueryClient } = require("@tanstack/react-query");
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryKey = ["favorite", "story", "user"];
+  const storyKey = ["story", "song", "ko"];
+  const updateStats = loadUtility("entities/story/utils/updateCachedStoryStats.ts");
+  const queryFn = loadUtility("entities/player/apis/getFavorite.ts", {
+    require(name) {
+      switch (name) {
+        case "@react-native-firebase/firestore":
+          return {
+            doc: (_db, ...parts) => parts.join("/"),
+            getDoc: () => assert.fail("Recovery must never read the offline cache"),
+            getDocFromServer,
+          };
+        case "@/core/auth": return { default: { currentUser: { uid: "user" } } };
+        case "@/entities/story/utils/updateCachedStoryStats": return { default: updateStats };
+        default: return {};
+      }
+    },
+  });
+  client.setQueryData(storyKey, { id: "story", data: { stats: { favoriteCount: 1, viewCount: 7 } } });
+  client.setQueryData(queryKey, true);
+  return {
+    client, queryKey,
+    refetch: () => client.fetchQuery({ queryKey, queryFn }),
+    stats: () => client.getQueryData(storyKey).data.stats,
+  };
+}
+
+test("a cancelled favorite recovery cannot overwrite a newer successful write", async () => {
+  const delayed = Promise.withResolvers();
+  const { client, queryKey, refetch, stats } = favoriteRecovery(async (path) =>
+    path === "stories/story" ? delayed.promise : { exists: () => false });
+  await client.invalidateQueries({ queryKey });
+  const pending = refetch().catch((error) => error);
+  await client.cancelQueries({ queryKey, exact: true });
+  client.setQueryData(queryKey, true);
+  delayed.resolve({ data: () => ({ stats: { favoriteCount: 0 } }) });
+  await pending;
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(client.getQueryData(queryKey), true);
+  assert.equal(stats().favoriteCount, 1);
+  client.clear();
+});
+
+test("offline favorite recovery preserves confirmed stats and rechecks both values on reconnect", async () => {
+  let online = false;
+  const { client, queryKey, refetch, stats } = favoriteRecovery(async (path) => {
+    if (!online) throw new Error("offline");
+    if (path === "stories/story") return { data: () => ({ stats: { favoriteCount: 0 } }) };
+    return { exists: () => false };
+  });
+  await client.invalidateQueries({ queryKey });
+  await assert.rejects(refetch(), /offline/);
+  assert.equal(stats().favoriteCount, 1);
+  assert.equal(client.getQueryState(queryKey).isInvalidated, true);
+  online = true;
+  assert.equal(await refetch(), false);
+  assert.equal(stats().favoriteCount, 0);
+  assert.equal(stats().viewCount, 7);
+  assert.equal(client.getQueryState(queryKey).isInvalidated, false);
+  client.clear();
+});
