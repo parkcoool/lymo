@@ -1,9 +1,12 @@
 import { ExpoConfig, ConfigContext } from "expo/config";
 
+import { version } from "./package.json";
+
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
 
   name: "Lymo",
+  version,
   slug: "lymoapp",
   owner: "parkcool",
   scheme: "lymoapp",

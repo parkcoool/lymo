@@ -3,6 +3,14 @@
 dist
 
 .env
+.env.*
+!.env.example
+.secret*
+*.jks
+*.p12
+*.pem
+*.key
+*firebase-adminsdk*.json
 
 firebase-debug.log
 firestore-debug.log
