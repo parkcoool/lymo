@@ -112,6 +112,10 @@ Pixel 6 가상 기기에서 0초에 멈춘 무음 세션을 연동했습니다. 
 | [기존 플레이어](https://github.com/parkcoool/lymo/commit/03a74d1b68a856516e0db8fff7e56cd2ee1533d1) | 두 조건 모두 가사로 이동해 개요 본문이 화면 밖에 있었음 | 첫 문장 본문이 보이지 않음 |
 | [읽기 시간 적용](https://github.com/parkcoool/lymo/commit/88560c754a9bfc10fe9edfa3da3058c287911529) | 두 조건 모두 개요 본문이 두 줄로 보임 | 현재 가사로 자동 이동 |
 
+[Android 창 포커스 검사](../apps/frontend/src/shared/hooks/useWindowFocus.ts)에서는 2.5초부터 7.4초까지 알림창을 열어 뒀습니다. 가상 기기에서 알림창을 닫은 뒤 11.3초에 문장이 보였고, 전체 해석이 도착한 14.4초에는 현재 가사로 돌아갔습니다. 사용자가 화면을 가린 경우를 실제 생성 시간 표본에서 제외했습니다.
+
+같은 가상 기기에서 4초대에 손가락을 대고 7.55초 동안 위로 천천히 움직였습니다. 7.8초와 11.2초 화면은 손가락을 따라 움직였습니다. 14.4초에는 현재 가사와 번역이 보였습니다. [터치 순서 검사](../tests/frontend/player.unit.test.cjs)에는 화면을 누르기만 한 경우와 드래그 취소가 시작 알림보다 먼저 처리되는 경우도 포함했습니다.
+
 [동일 조건의 전후 화면](portfolio.md)을 함께 남겼습니다. 두 장 모두 시험용 문장과 표지를 사용합니다. [가상 기기 검사](../tests/android/README.md)는 같은 조건을 다시 만듭니다. [플레이어 검사](../tests/frontend/player.unit.test.cjs)는 앱 전환 중 읽기 시간 보존, 직접 이동, 상세 보기와 기존 해석 동작을 확인합니다. 가상 기기에서 모델과 네트워크를 대신했으므로 여기서 본 4초대를 운영 성능으로 사용하지 않습니다.
 
 ## 자동 검사와 직접 확인
@@ -119,13 +123,13 @@ Pixel 6 가상 기기에서 0초에 멈춘 무음 세션을 연동했습니다. 
 | 확인 범위 | 결과 | 다시 실행하는 방법 |
 | --- | --- | --- |
 | 린트, 타입, Expo Android 번들, 서버 빌드 | 통과 | `npm run verify` |
-| 앱과 서버 단위 테스트 | 변경 전 55개, 1차 배포 100개, 알림 보완 105개, 첫 문장과 곡 검색 보완 후 137개, 읽기 시간 보완 후 154개 통과 | `npm run test:unit`. 서버 코드는 먼저 컴파일 |
+| 앱과 서버 단위 테스트 | 변경 전 55개, 1차 배포 100개, 알림 보완 105개, 첫 문장과 곡 검색 보완 후 137개, 읽기 시간과 드래그 처리 보완 후 159개 통과 | `npm run test:unit`. 서버 코드는 먼저 컴파일 |
 | 로컬 Firebase 통합 | 6개 통과. 인증, 소유자, 첫 문장 호출 제한, 동시 곡 등록, 실패 복구, 만료 문서, 집계, 폼 입력과 읽기 차단 등 | `npm run test:emulator` |
 | 네이티브 모듈 | Kotlin 단위 테스트 3개 통과. 로컬 디버그 APK와 릴리스 AAB 생성 | [Android 환경](development.md) |
 | 화면과 미디어 세션 | 공통 3개, 첫 문장 순서 2개 통과. 알림 경로는 별도 검사에서 통과 | [무음 미디어 세션](../tests/android/README.md) |
 | 모델과 곡 검색 | 모델 응답 형식, 근거, 재시도 및 곡 후보 비교 | [모델 검사](generation.md) · [가상 검색 결과](../tests/server/trackMatch.unit.test.cjs) |
 
-[Android 소스 CI](https://github.com/parkcoool/lymo/actions/runs/51923726312) · [서버 배포 소스 CI](https://github.com/parkcoool/lymo/actions/runs/51928003113) · [알림 추가 배포 소스 CI](https://github.com/parkcoool/lymo/actions/runs/51932087733) · [시연 영상 추가 시점 검사](https://github.com/parkcoool/lymo/actions/runs/51934410231) · [곡 검색 수정 소스 CI](https://github.com/parkcoool/lymo/actions/runs/51938269414) · [첫 문장 서버 소스 CI](https://github.com/parkcoool/lymo/actions/runs/51942727833) · [워크플로 정의](../.github/workflows/verify.yml)
+[1.0.2 후보와 문서 검사](https://github.com/parkcoool/lymo/actions/runs/51947329828) · [Android 소스 CI](https://github.com/parkcoool/lymo/actions/runs/51923726312) · [서버 배포 소스 CI](https://github.com/parkcoool/lymo/actions/runs/51928003113) · [알림 추가 배포 소스 CI](https://github.com/parkcoool/lymo/actions/runs/51932087733) · [시연 영상 추가 시점 검사](https://github.com/parkcoool/lymo/actions/runs/51934410231) · [곡 검색 수정 소스 CI](https://github.com/parkcoool/lymo/actions/runs/51938269414) · [첫 문장 서버 소스 CI](https://github.com/parkcoool/lymo/actions/runs/51942727833) · [워크플로 정의](../.github/workflows/verify.yml)
 
 [영상 추가 당시 코드](https://github.com/parkcoool/lymo/commit/005242453513e3236fe110fc46a9f10159957635)를 빈 폴더에 풀어 설치했습니다. `npm run verify`와 `npm run test:emulator`를 통과했습니다. 동시 알림은 별도 임시 프로젝트에서 세 건의 성공 응답, 같은 작업을 기다린 두 건의 구독과 한 번의 모델 실행을 확인했습니다. [GitHub에서 만든 HTML](https://github.com/parkcoool/lymo/actions/runs/51934410181)을 내려받아 로컬 결과와 바이트 단위로 일치하는지 확인했습니다. CI 보관 기간이 지나면 같은 커밋에서 `npm run docs:portfolio`로 다시 만들 수 있습니다. 해당 커밋에서 확인한 HTML의 SHA-256은 `35d19af3155025495d2ddaef2e31412cb6d09d822c027b60d82d1b3400ec1355`입니다.
 
