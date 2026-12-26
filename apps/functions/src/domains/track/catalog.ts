@@ -22,29 +22,37 @@ async function savedItems(query: string): Promise<CatalogItem[]> {
   const search = catalogQuery(query);
   const summary = admin.firestore().collection("trackSummaries");
   const queryFor = (terms: string[]) => summary.where("searchTerms", "array-contains-any", terms)
-    .select("title", "artists", "album", "albumArt", "durationInSeconds", "lyricsTiming", "lineCount", "firstLineAt");
+    .select("searchTerms", "title", "artists", "album", "albumArt", "durationInSeconds", "lyricsTiming", "lineCount", "firstLineAt");
   const exact = queryFor(search.exacts).limit(20).get();
   // Firestore deduplicates documents that match more than one key in
   // array-contains-any. Query the union once, including interior pairs.
   const broad = search.prefixes.length ? queryFor(search.prefixes) : undefined;
   const [matches, first] = await Promise.all([exact, broad?.limit(40).get()]);
   const cards = new Map<string, CatalogItem>();
-  const append = (docs: typeof matches.docs) => {
+  const partial = new Map<string, CatalogItem>();
+  const selective = !search.hasSymbol && search.prefixes.length > 1 ? search.prefix : undefined;
+  const append = (docs: typeof matches.docs, exactMatch = false) => {
     for (const doc of docs) {
-      const parsed = cardFields.safeParse(doc.data());
-      if (cards.has(doc.id) || !parsed.success || !TrackIdSchema.safeParse(doc.id).success) continue;
+      if (cards.has(doc.id) || partial.has(doc.id)) continue;
+      const row = doc.data();
+      const parsed = cardFields.safeParse(row);
+      if (!parsed.success || !TrackIdSchema.safeParse(doc.id).success) continue;
       const { title, artists, album, albumArt, durationInSeconds, lyricsTiming } = parsed.data;
       if (!search.matches(title, artists)) continue;
-      const { lineCount, firstLineAt } = doc.data();
+      const { lineCount, firstLineAt, searchTerms } = row;
       const hasTiming = lyricsTiming !== "plain" && Number.isFinite(firstLineAt) && firstLineAt >= 0;
-      cards.set(doc.id, {
+      // A full name wins over a prefix, and a prefix over an interior
+      // fragment, independent of their relative IDs in the index.
+      const preferred = exactMatch || !selective || (Array.isArray(searchTerms) && searchTerms.includes(selective));
+      const results = preferred ? cards : partial;
+      results.set(doc.id, {
         source: "saved", trackId: doc.id, title, artists, album, albumArt: thumbnail(albumArt),
         durationInSeconds, timed: lyricsTiming !== "plain",
         ...(Number.isInteger(lineCount) && lineCount > 0 && { lineCount, firstLineAt: hasTiming ? firstLineAt : null }),
       });
     }
   };
-  append(matches.docs);
+  append(matches.docs, true);
   // The union can fill up with a common word such as "the". Only then
   // reserve a second pass for the longest prefix. Both queries use document
   // ID order, so continue after the last candidate instead of reading any
@@ -55,14 +63,15 @@ async function savedItems(query: string): Promise<CatalogItem[]> {
   while (page && pass) {
     append(page.docs);
     if (cards.size >= 20 || page.size < 40) break;
-    if (++pages === 4) {
-      if (pass !== broad || search.hasSymbol || !search.prefix || search.prefixes.length < 2) break;
-      pass = queryFor([search.prefix]);
+    pages++;
+    if (pages === 4 || (pass === broad && cards.size + partial.size >= 20)) {
+      if (pass !== broad || !selective) break;
+      pass = queryFor([selective]);
       pages = 0;
     }
     page = await pass.startAfter(page.docs[page.size - 1]).limit(40).get();
   }
-  return [...cards.values()].slice(0, 20);
+  return [...cards.values(), ...partial.values()].slice(0, 20);
 }
 
 const cardFields = TrackSummarySchema.pick({
