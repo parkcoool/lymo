@@ -27,7 +27,7 @@ export default function ErrorIndicator({ error, retry, retrying, suggestion }: E
     <SafeAreaView style={styles.page}>
       <Stack.Screen options={{ headerShown: false }} />
       <ScrollView contentContainerStyle={styles.content}>
-        <Notice icon="music-off" title={playerError(error)}
+        <Notice icon="music" title={playerError(error)}
           message={suggestion ? "제목과 가수로 검색해서 원하는 버전을 골라 보세요." : undefined}
           action="직접 검색" onPress={search} />
         {retry && <Pressable accessibilityRole="button" style={styles.button}

@@ -1,13 +1,19 @@
-import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import getMetadataString from "@/entities/track/utils/getTrackDetailString";
-import Artwork, { albumPalette } from "@/shared/components/Artwork";
+import { albumPalette } from "@/shared/components/Artwork";
+import Glyph from "@/shared/components/Glyph";
+import ScreenTitle from "@/shared/components/ScreenTitle";
+import { Sleeve } from "@/shared/components/Vinyl";
 import { colors } from "@/shared/constants/colors";
+import { face } from "@/shared/constants/type";
+import useDominantColorQuery from "@/shared/hooks/useDominantColorQuery";
 import { useSyncStore } from "@/shared/models/syncStore";
 import type { DeviceMedia as DeviceMediaType } from "@/shared/types/DeviceMedia";
+import mixColors from "@/shared/utils/mixColors";
 
 interface DeviceMediaProps {
   deviceMedia: DeviceMediaType;
@@ -17,53 +23,63 @@ interface DeviceMediaProps {
 
 export default function DeviceMedia({ deviceMedia: media, onConnect, connectDisabled }: DeviceMediaProps) {
   const { isSynced, setIsSynced } = useSyncStore();
+  const { width, height } = useWindowDimensions();
+  const { top } = useSafeAreaInsets();
+  const size = Math.round(Math.min(width * 0.46, height * 0.245, 240));
   const disabled = !isSynced && connectDisabled;
   const label = isSynced ? "감상하기" : "기기와 연동하기";
-  const [, shade, base] = albumPalette(media.title);
+  const [, shade] = albumPalette(media.title);
+  const { data: dominant } = useDominantColorQuery(media.albumArtBase64, shade);
+  const wash = mixColors([dominant || shade, "#0F0D1455"]);
+  const open = isSynced ? () => router.push({ pathname: "/player", params: { source: "device" } }) : onConnect;
   return (
-    <LinearGradient colors={[shade, base]} start={[0, 0]} end={[0.86, 1]} style={styles.hero}>
-      <LinearGradient colors={["#14151B55", "#14151B99"]} style={StyleSheet.absoluteFill} />
-      <View style={styles.meta}>
-        <Artwork title={media.title} uri={media.albumArtBase64} size={88} radius={15} />
-        <View style={styles.body}>
-          <View style={styles.status}>
-            <MaterialIcons name="graphic-eq" size={17} color={colors.accent} />
-            <Text style={styles.caption}>{isSynced ? "기기와 연동 중" : "기기에서 재생 중"}</Text>
-          </View>
-          <Text style={styles.title} numberOfLines={2}>{media.title}</Text>
-          <Text style={styles.artist} numberOfLines={2}>{getMetadataString(media)}</Text>
+    <View style={{ paddingTop: top }}>
+      <LinearGradient colors={[wash, wash, colors.background]} locations={[0, 0.25, 0.945]}
+        style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={["#0E0E10E6", "#0E0E1000"]} start={[0, 0]} end={[1, 0.25]}
+        style={StyleSheet.absoluteFill} />
+      <ScreenTitle />
+      <View style={styles.hero}>
+        <Pressable style={({ pressed }) => [styles.art, pressed && styles.pressed]}
+          accessible={false} disabled={disabled} onPress={open}>
+          <Sleeve size={size} title={media.title} uri={media.albumArtBase64} />
+        </Pressable>
+        <View style={styles.status}>
+          <Glyph name="wave" weight={2.3} size={18} color={colors.accent} />
+          <Text style={styles.caption}>{isSynced ? "기기와 연동 중" : "지금 듣는 곡"}</Text>
+        </View>
+        <Text style={styles.title} numberOfLines={2} accessibilityRole="header">{media.title}</Text>
+        <Text style={styles.artist} numberOfLines={2}>{getMetadataString(media)}</Text>
+        <View style={styles.footer}>
+          <Pressable accessibilityRole="button" accessibilityLabel={label}
+            accessibilityState={{ disabled, busy: disabled }} disabled={disabled}
+            style={({ pressed }) => [styles.button, (pressed || disabled) && styles.pressed]}
+            onPress={open}>
+            <Glyph name={isSynced ? "details" : "headphones"} size={19} color="#191617" weight={2.2} />
+            <Text style={styles.buttonText}>{disabled ? "설정 확인 중" : label}</Text>
+          </Pressable>
+          {isSynced && <Pressable accessibilityRole="button" accessibilityLabel="연동 해제하기"
+            style={styles.disconnect} onPress={() => setIsSynced(false)}>
+            <Text style={styles.off}>연동 해제</Text>
+          </Pressable>}
         </View>
       </View>
-      <View style={styles.footer}>
-        <Pressable accessibilityRole="button" accessibilityLabel={label}
-          accessibilityState={{ disabled, busy: disabled }} disabled={disabled}
-          style={({ pressed }) => [styles.button, (pressed || disabled) && styles.pressed]}
-          onPress={isSynced ? () => router.push({ pathname: "/player", params: { source: "device" } }) : onConnect}>
-          <MaterialIcons name={isSynced ? "music-note" : "sync"} size={20} color={colors.accentInk} />
-          <Text style={styles.buttonText}>{disabled ? "설정 확인 중" : label}</Text>
-        </Pressable>
-        {isSynced && <Pressable accessibilityRole="button" accessibilityLabel="연동 해제하기"
-          style={styles.disconnect} onPress={() => setIsSynced(false)}>
-          <Text style={styles.off}>연동 해제</Text>
-        </Pressable>}
-      </View>
-    </LinearGradient>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  hero: { padding: 18, borderRadius: 22, overflow: "hidden", gap: 18 },
-  meta: { flexDirection: "row", alignItems: "center", gap: 16 },
-  body: { gap: 4, flex: 1 },
-  status: { flexDirection: "row", alignItems: "center", gap: 5 },
-  caption: { color: colors.accent, fontSize: 13, fontWeight: "600" },
-  title: { color: colors.white, fontSize: 22, fontWeight: "800", letterSpacing: -0.4 },
-  artist: { color: "#E3DFEB", fontSize: 14, lineHeight: 20 },
-  footer: { flexDirection: "row", flexWrap: "wrap", gap: 10, alignItems: "center" },
-  button: { flexGrow: 1, gap: 8, flexDirection: "row", backgroundColor: colors.accent, borderRadius: 16, alignItems: "center",
-    justifyContent: "center", minHeight: 47, paddingHorizontal: 14, paddingVertical: 10 },
-  pressed: { opacity: 0.6 },
-  buttonText: { color: colors.accentInk, fontWeight: "700", fontSize: 16 },
-  disconnect: { backgroundColor: "#FFFFFF1D", borderRadius: 16, paddingHorizontal: 18, justifyContent: "center", minHeight: 47 },
-  off: { fontSize: 15, color: colors.white, fontWeight: "600" },
+  hero: { marginHorizontal: 23, paddingTop: 12, paddingBottom: 14, alignItems: "center" },
+  art: { marginBottom: 22 },
+  status: { flexDirection: "row", alignItems: "center", gap: 6 },
+  caption: { color: colors.accent, fontSize: 14, fontFamily: face.medium, letterSpacing: -0.4 },
+  title: { color: colors.white, fontSize: 28, fontFamily: face.bold, textAlign: "center", letterSpacing: -0.75, marginTop: 5, lineHeight: 35 },
+  artist: { color: "#C6C3C8", fontSize: 15, lineHeight: 22, marginTop: 3, textAlign: "center", fontFamily: face.regular, letterSpacing: -0.3 },
+  footer: { flexDirection: "row", flexWrap: "wrap", gap: 9, marginTop: 18, alignItems: "center", justifyContent: "center" },
+  button: { gap: 9, flexDirection: "row", backgroundColor: "#FFF9F0", borderRadius: 30, alignItems: "center",
+    justifyContent: "center", minHeight: 46, paddingHorizontal: 22, paddingVertical: 11 },
+  pressed: { opacity: 0.64 },
+  buttonText: { color: "#191617", fontFamily: face.bold, fontSize: 15, letterSpacing: -0.4 },
+  disconnect: { paddingHorizontal: 16, justifyContent: "center", minHeight: 46, backgroundColor: colors.surface, borderRadius: 26 },
+  off: { fontSize: 14, color: colors.onSurfaceSubtle, fontFamily: face.medium, letterSpacing: -0.3 },
 });

@@ -1,5 +1,5 @@
 import { LinearGradient } from "expo-linear-gradient";
-import { Image, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
 import getMetadataString from "@/entities/track/utils/getTrackDetailString";
 import Artwork from "@/shared/components/Artwork";
@@ -21,8 +21,7 @@ export default function Intro({ coverColor, sample, ...track }: IntroProps) {
   const detail = getMetadataString({ album: track.album, publishedAt: track.publishedAt });
   return (
     <LinearGradient style={styles.wrapper} colors={[coverColor, colors.background]}>
-      {sample ? <Image source={require("../../../../../assets/sample-moon.jpg")} style={styles.art} /> :
-        <Artwork title={track.title ?? "Lymo"} uri={track.albumArt} size={94} radius={15} />}
+      <Artwork sample={sample} title={track.title ?? "Lymo"} uri={track.albumArt} size={94} radius={15} />
       <View style={styles.info}>
         {track.title ? <Text accessibilityRole="header" style={styles.title} numberOfLines={3}>{track.title}</Text> :
           <Skeleton height={25} width="75%" />}

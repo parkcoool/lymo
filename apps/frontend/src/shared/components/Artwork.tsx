@@ -1,48 +1,53 @@
-import { LinearGradient } from "expo-linear-gradient";
 import { memo, useState } from "react";
 import { Image, StyleSheet, View } from "react-native";
 
-import Logo from "./Logo";
-
 const palettes = [
-  ["#C97561", "#763B65", "#311C42"],
-  ["#67B9AB", "#1F757E", "#14283A"],
-  ["#D6A151", "#A55549", "#512743"],
-  ["#AE94F5", "#6355AF", "#262244"],
-  ["#829FE1", "#455AA2", "#233453"],
-  ["#A0B95F", "#387456", "#172F39"],
+  ["#76A5AC", "#366B78", "#112932"],
+  ["#F89573", "#AA4830", "#51201B"],
+  ["#EFAB8A", "#89516E", "#301A33"],
+  ["#CFD1DA", "#4C4E51", "#202022"],
+  ["#F3C7A2", "#B8673B", "#442F28"],
+  ["#BBC19F", "#61704B", "#212D1C"],
+  ["#EA959D", "#AD4951", "#512331"],
+  ["#E7BEB2", "#668A9F", "#433542"],
+  ["#ADC14D", "#3151AA", "#172752"],
 ] as const;
 
-export function albumPalette(title: string) {
+function edition(title: string) {
   let index = 0;
   for (let i = 0; i < title.length; i++) index = (index * 31 + title.charCodeAt(i)) >>> 0;
-  return palettes[index % palettes.length];
+  return index % palettes.length;
 }
 
-// The same fallback artwork follows a track through the app. Failed remote
-// covers never leave an empty rectangle or a stale image from another track.
-const Artwork = memo(function Artwork({ title, uri, size, radius = 12 }: {
-  title: string; uri?: string | null; size?: number; radius?: number;
+export function albumPalette(title: string) {
+  return palettes[edition(title)];
+}
+
+export const moonArt = require("../../../assets/covers/moon.webp");
+const paletteArt = require("../../../assets/covers/palette.webp");
+
+// One illustrated contact sheet for recordings with missing or inaccessible
+// covers. Each window takes one tile, inset slightly to avoid adjacent edges.
+const Artwork = memo(function Artwork({ title, uri, size, radius = 9, sample = false, fallback }: {
+  title: string; uri?: string | null; size: number; radius?: number; sample?: boolean; fallback?: number;
 }) {
   const [failed, setFailed] = useState<string>();
+  const index = fallback ?? edition(title);
   const source = uri?.trim();
-  const isImage = source && source !== failed && /^(https:\/\/|data:image\/|file:\/\/|asset:\/)/i.test(source);
-  return (
-    <View style={[styles.frame, size ? { width: size, height: size } : StyleSheet.absoluteFill, { borderRadius: radius }]}>
-      {isImage ? (
-        <Image source={{ uri: source }} resizeMode="cover" style={StyleSheet.absoluteFill}
-          onError={() => setFailed(source)} accessible={false} />
-      ) : (
-        <LinearGradient colors={albumPalette(title)} style={styles.gradient} start={{ x: 0.15, y: 0 }} end={{ x: 1, y: 1 }}>
-          <View style={styles.rings}><Logo fill="#FFFFFF80" /></View>
-        </LinearGradient>
-      )}
-    </View>
-  );
+  const valid = source && source !== failed && /^(https:\/\/|data:image\/|file:\/\/|asset:\/)/i.test(source);
+  const unit = size * 1.025;
+  const pad = (unit - size) / 2;
+  return <View style={[styles.frame, { width: size, height: size, borderRadius: radius }]}>
+    {sample || valid ? <Image source={sample ? moonArt : { uri: source }} resizeMode="cover"
+      style={styles.cover} onError={() => setFailed(source)} accessible={false} fadeDuration={120} /> :
+      <Image source={paletteArt} resizeMode="cover" accessible={false} fadeDuration={0}
+        style={{ width: unit * 3, height: unit * 3, top: -Math.floor(index / 3) * unit - pad,
+          left: -(index % 3) * unit - pad, position: "absolute" }} />}
+  </View>;
 });
+
 export default Artwork;
 const styles = StyleSheet.create({
-  frame: { backgroundColor: "#252735", overflow: "hidden" },
-  gradient: { flex: 1, justifyContent: "center", alignItems: "center" },
-  rings: { width: "82%", height: "82%", opacity: 0.76, transform: [{ rotate: "28deg" }] },
+  frame: { overflow: "hidden", backgroundColor: "#222227" },
+  cover: { width: "100%", height: "100%" },
 });

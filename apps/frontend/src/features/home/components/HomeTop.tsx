@@ -64,9 +64,9 @@ export default function HomeTop() {
   if (!granted) {
     content = <NotificationAccessRequired />;
   } else if (observationError) {
-    content = <TrackListStatus message="기기 음악 감지를 시작하지 못했어요." onRetry={retryObservation} />;
+    content = <TrackListStatus header message="기기 음악 감지를 시작하지 못했어요." onRetry={retryObservation} />;
   } else if (observing) {
-    content = <TrackListStatus />;
+    content = <TrackListStatus header />;
   } else if (deviceMedia) {
     content = (
       <DeviceMedia deviceMedia={deviceMedia} onConnect={handleConnect} connectDisabled={!ready} />

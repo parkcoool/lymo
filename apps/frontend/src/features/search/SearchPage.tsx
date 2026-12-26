@@ -1,4 +1,3 @@
-import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import type {
   CatalogItem, CatalogSearchInput, CatalogSearchOutput, CatalogSelection, CatalogSelectionOutput,
 } from "@lymo/schemas/functions";
@@ -10,12 +9,15 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { callable } from "@/core/functions";
 import { useUserStore } from "@/entities/auth/model/userStore";
+import Glyph from "@/shared/components/Glyph";
 import Notice from "@/shared/components/Notice";
 import ScreenTitle from "@/shared/components/ScreenTitle";
 import TrackRow from "@/shared/components/TrackRow";
 import { colors } from "@/shared/constants/colors";
+import { face } from "@/shared/constants/type";
 import usePlayerQueriesEnabled from "@/shared/hooks/usePlayerQueriesEnabled";
 
+import Discovery from "./Discovery";
 import { takeSuggestion } from "./searchDraft";
 
 const searchCatalog = callable<CatalogSearchInput, CatalogSearchOutput>("searchCatalog");
@@ -27,7 +29,7 @@ function clock(seconds: number) {
 }
 
 function describe(item: CatalogItem) {
-  const parts = [clock(item.durationInSeconds), item.timed ? "시간 가사" : "읽기 전용"];
+  const parts = [clock(item.durationInSeconds), item.timed ? "싱크 가사" : "읽기 전용"];
   if (item.lineCount) parts.push(`${item.lineCount}줄`);
   if (typeof item.firstLineAt === "number") parts.push(`첫 줄 ${clock(item.firstLineAt)}`);
   if (item.source === "saved") parts.push("Lymo");
@@ -56,6 +58,7 @@ export default function SearchPage() {
   const active = usePlayerQueriesEnabled();
   const [text, setText] = useState("");
   const [term, setTerm] = useState("");
+  const [focused, setFocused] = useState(false);
   const [catalogOnly, setCatalogOnly] = useState(false);
   const [opening, setOpening] = useState<string>();
   const [failure, setFailure] = useState<string>();
@@ -121,15 +124,15 @@ export default function SearchPage() {
   };
 
   const empty = () => {
-    if (!term) return <Notice icon="manage-search" title="어떤 곡이 궁금하세요?"
-      message={"제목과 가수를 함께 입력하면 더 정확해요.\n기기 연동 없이도 해석을 읽을 수 있어요."} />;
+    if (!term) return text.trim() ? <Notice icon="search" title="제목과 가수를 함께 찾아보세요"
+      message="괄호나 피처링 표기는 빼도 괜찮아요." action="검색하기" onPress={submit} /> : <Discovery />;
     if (authError && !uid) return <Notice title="로그인하지 못했어요" onPress={retryAuth} />;
     if (results.isFetching || !uid) return <View style={styles.loading}>
       <ActivityIndicator color={colors.accent} /><Text style={styles.helper}>곡을 찾고 있어요.</Text>
     </View>;
-    if (results.isError || results.data?.providerUnavailable) return <Notice icon="cloud-off" title="검색을 마치지 못했어요"
+    if (results.isError || results.data?.providerUnavailable) return <Notice icon="sync" title="검색을 마치지 못했어요"
       message={message(results.error)} onPress={submit} />;
-    return <Notice icon="music-off" title="검색 결과가 없어요" message={catalogOnly ?
+    return <Notice icon="music" title="검색 결과가 없어요" message={catalogOnly ?
       "Lymo에 등록된 곡에서 찾을 수 없어요." : "괄호나 피처링 표기를 빼고 검색해 보세요."}
       action={catalogOnly ? "전체에서 검색" : "검색어 수정"}
       onPress={() => catalogOnly ? setCatalogOnly(false) : input.current?.focus()} />;
@@ -139,30 +142,36 @@ export default function SearchPage() {
     <SafeAreaView style={styles.page} edges={["left", "right", "top"]}>
       <ScreenTitle title="검색" />
       <View style={styles.toolbar}>
-        <View style={styles.field}>
+        <View style={[styles.field, focused && styles.focus]}>
+          <Glyph name="search" size={22} color={focused ? colors.onBackground : colors.onSurfaceSubtle} />
           <TextInput style={styles.input} ref={input} value={text} onChangeText={edit} placeholder="곡 제목 또는 가수"
             accessibilityLabel="곡 제목 또는 가수" placeholderTextColor={colors.onBackgroundSubtle}
+            onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
             maxLength={120} autoCorrect={false} autoCapitalize="none" returnKeyType="search"
             selectionColor={colors.accent} onSubmitEditing={submit} />
           {!!text && <Pressable accessibilityRole="button" accessibilityLabel="검색어 지우기"
             style={styles.icon} onPress={() => { edit(""); input.current?.focus(); }}>
-            <MaterialIcons name="cancel" size={20} color={colors.onBackgroundSubtle} />
+            <Glyph name="close" size={19} color={colors.onSurfaceSubtle} />
           </Pressable>}
-          <Pressable accessibilityRole="button" accessibilityLabel="곡 검색하기" style={styles.icon}
-            disabled={!text.trim() || !!opening} onPress={submit}>
-            <MaterialIcons name="search" size={26} color={text.trim() ? colors.accent : colors.onBackgroundSubtle} />
-          </Pressable>
+          {!!text.trim() && <Pressable accessibilityRole="button" accessibilityLabel="곡 검색하기" style={styles.icon}
+            disabled={!!opening} onPress={submit}>
+            <View style={styles.go}><Glyph name="arrow" size={19} weight={2.5} color={colors.accentInk} /></View>
+          </Pressable>}
         </View>
         <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: catalogOnly }} disabled={!!opening}
           style={styles.check} onPress={() => { setFailure(undefined); setCatalogOnly(!catalogOnly); }}>
-          <MaterialIcons name={catalogOnly ? "check-circle" : "radio-button-unchecked"} size={19}
-            color={catalogOnly ? colors.accent : colors.onBackgroundSubtle} />
-          <Text style={styles.helper}>Lymo에 등록된 곡만</Text>
+          <View style={[styles.radio, catalogOnly && styles.checked]}>
+            {catalogOnly && <Glyph name="check" size={13} weight={3} color={colors.accentInk} />}
+          </View>
+          <Text style={[styles.helper, catalogOnly && styles.selected]}>Lymo에 등록된 곡만</Text>
         </Pressable>
+        {!catalogOnly && (focused || !!term || !!text) &&
+          <Text style={styles.disclosure}>곡을 찾기 위해 검색어를 LRCLIB에도 보내요.</Text>}
         {!!failure && <Text accessibilityLiveRegion="polite" style={styles.warning}>{failure}</Text>}
       </View>
       <FlatList
         data={term ? results.data?.items ?? [] : []}
+        showsVerticalScrollIndicator={false}
         keyExtractor={itemKey}
         contentContainerStyle={styles.list}
         keyboardShouldPersistTaps="handled"
@@ -178,24 +187,33 @@ export default function SearchPage() {
           <TrackRow {...item} busy={opening === itemKey(item)} disabled={!!opening} detail={describe(item)}
             onPress={() => void choose(item)} />
         )}
-        ListFooterComponent={!catalogOnly ? <Text style={styles.footnote}>
-          검색어는 곡을 찾기 위해 LRCLIB에도 전송돼요. 읽기 전용 곡은 자동으로 가사를 따라가지 않아요.
-        </Text> : null}
+        ListFooterComponent={term && results.data?.items.some(item => !item.timed) ?
+          <Text style={styles.footnote}>읽기 전용 곡은 재생에 맞춰 가사가 움직이지 않아요.</Text> : null}
       />
     </SafeAreaView>
   );
 }
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.background },
-  toolbar: { paddingHorizontal: 20, paddingTop: 6 },
-  field: { flexDirection: "row", alignItems: "center", minHeight: 54, backgroundColor: colors.surface, borderRadius: 16, paddingRight: 6 },
-  input: { color: colors.white, flex: 1, paddingLeft: 17, paddingVertical: 13, fontSize: 17 },
+  toolbar: { paddingHorizontal: 22, paddingTop: 8 },
+  field: { flexDirection: "row", alignItems: "center", minHeight: 54, backgroundColor: colors.surface, borderRadius: 28,
+    paddingLeft: 17, paddingRight: 5, borderWidth: 1, borderColor: "transparent" },
+  focus: { borderColor: "#FFA078A0" },
+  input: { color: colors.white, flex: 1, paddingLeft: 11, paddingVertical: 12, fontSize: 17, fontFamily: face.regular,
+    letterSpacing: -0.45 },
   icon: { alignItems: "center", justifyContent: "center", width: 44, minHeight: 48 },
-  check: { alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 7, minHeight: 48 },
-  helper: { color: colors.onBackgroundSubtle, fontSize: 14 },
-  list: { paddingHorizontal: 20, paddingBottom: 36 },
-  heading: { color: colors.onBackground, fontSize: 17, fontWeight: "700", paddingVertical: 12 },
-  warning: { color: colors.danger, paddingVertical: 6, fontSize: 14 },
+  go: { backgroundColor: colors.accent, borderRadius: 21, width: 36, height: 36, alignItems: "center", justifyContent: "center" },
+  check: { alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 8, minHeight: 46, marginLeft: 4 },
+  radio: { width: 17, height: 17, borderRadius: 5, borderWidth: 1.3, borderColor: "#84838A",
+    alignItems: "center", justifyContent: "center" },
+  checked: { backgroundColor: colors.accent, borderColor: colors.accent },
+  selected: { color: colors.accent },
+  helper: { color: colors.onSurfaceSubtle, fontFamily: face.regular, fontSize: 14, letterSpacing: -0.26 },
+  list: { paddingHorizontal: 22, paddingBottom: 36 },
+  heading: { color: colors.onBackground, fontSize: 18, fontFamily: face.bold, paddingVertical: 12, letterSpacing: -0.4 },
+  warning: { color: colors.danger, paddingVertical: 6, fontSize: 14, fontFamily: face.medium },
   loading: { flexDirection: "row", alignSelf: "center", paddingVertical: 28, gap: 10 },
-  footnote: { color: colors.onBackgroundSubtle, fontSize: 13, lineHeight: 21, marginVertical: 20, paddingHorizontal: 6 },
+  disclosure: { color: colors.onBackgroundSubtle, lineHeight: 19, fontSize: 13, fontFamily: face.regular,
+    letterSpacing: -0.3, marginLeft: 4, paddingBottom: 10 },
+  footnote: { color: colors.onBackgroundSubtle, fontSize: 13, lineHeight: 21, fontFamily: face.regular, marginVertical: 20 },
 });

@@ -1,9 +1,11 @@
-import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import type { ReactNode } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { colors } from "@/shared/constants/colors";
+import { face } from "@/shared/constants/type";
+
+import Glyph from "./Glyph";
 
 export default function Sheet({ title, onClose, children, tall = false }: {
   title: string; onClose: () => void; children: ReactNode; tall?: boolean;
@@ -18,7 +20,7 @@ export default function Sheet({ title, onClose, children, tall = false }: {
           <View style={styles.top}>
             <Text style={styles.title} accessibilityRole="header">{title}</Text>
             <Pressable accessibilityRole="button" accessibilityLabel="닫기" style={styles.close} onPress={onClose}>
-              <MaterialIcons name="close" size={24} color={colors.white} />
+              <Glyph name="close" size={24} color={colors.white} />
             </Pressable>
           </View>
           {children}
@@ -35,6 +37,6 @@ const styles = StyleSheet.create({
   tall: { height: "86%" },
   handle: { width: 38, height: 4, borderRadius: 4, alignSelf: "center", backgroundColor: "#60626A" },
   top: { paddingHorizontal: 12, paddingLeft: 22, alignItems: "center", flexDirection: "row", marginVertical: 4 },
-  title: { color: colors.white, fontSize: 20, lineHeight: 28, fontWeight: "800", flex: 1 },
+  title: { color: colors.white, fontSize: 21, lineHeight: 30, fontFamily: face.bold, letterSpacing: -0.6, flex: 1 },
   close: { minWidth: 48, minHeight: 48, alignItems: "center", justifyContent: "center" },
 });
