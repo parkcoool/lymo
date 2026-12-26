@@ -27,7 +27,11 @@ function needsTranslation(text: string, language: "ko" | "en") {
   // もっともっともっと遠くへ行こう carries meaning and is not noise.
   const normalized = text.normalize("NFKC");
   const phrase = /\p{Script=Han}/u.test(normalized) ? normalized
-    : normalized.replace(/([\p{Script=Katakana}\p{Script=Hiragana}]|[ラリルレロナらりるれろな]{2,3})\1{2,}/gu, "");
+    : normalized
+      // Uncommon syllables count as a repeated vocal only on their own.
+      // In かわいいいぬだね the run straddles an adjective and a noun.
+      .replace(/(?<![\p{L}\p{M}])([\p{Script=Katakana}\p{Script=Hiragana}])\1{2,}(?![\p{L}\p{M}])/gu, "")
+      .replace(/([ラリルレロナらりるれろな]{1,3})\1{2,}/gu, "");
   const cjk = phrase.match(/[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/gu) ?? [];
   // A short aside such as "(Oh)" does not erase a complete sentence.
   if (cjk.length >= 8 && new Set(cjk).size >= 6 &&
