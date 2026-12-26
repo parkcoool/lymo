@@ -57,6 +57,8 @@ jobs:
           SPOTIFY_CLIENT_SECRET=demo
           SECRETS
       - run: npm run test:emulator
+      - name: Check concurrent notifications against an isolated test model
+        run: bash tests/android/notification/start.sh --check
 
   android:
     name: Android debug APK, release bundle and native unit tests

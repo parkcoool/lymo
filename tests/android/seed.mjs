@@ -36,6 +36,8 @@ try {
     const batch = db.batch();
     batch.update(track, {
       album, albumArt,
+      // The ordinary seed suppresses notifications with a cached score of zero.
+      ...(isWalk && process.argv.includes("--notification") && { insightScores: {} }),
       ...(isWalk && { lyrics: { lrclib: lines.map(([text], i) => ({ text, start: i * 7.5, end: (i + 1) * 7.5 })) } }),
     });
     batch.update(db.doc(`trackSummaries/${trackId}`), { album, albumArt });

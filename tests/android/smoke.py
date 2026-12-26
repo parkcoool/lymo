@@ -49,18 +49,18 @@ def check_install(apk):
         raise SystemExit("Use a clean emulator without the media fixture.")
 
 
-def nodes():
+def nodes(package=APP):
     raw = adb("exec-out", "uiautomator", "dump", "/dev/tty")
     if "</hierarchy>" not in raw:
         return []
     root = ET.fromstring(raw.split("</hierarchy>")[0] + "</hierarchy>")
-    return [n for n in root.iter("node") if n.get("package") == APP]
+    return [n for n in root.iter("node") if n.get("package") == package]
 
 
-def wait_for(label, *, tap=False, alternatives=(), selected=False):
+def wait_for(label, *, tap=False, alternatives=(), selected=False, package=APP):
     deadline = time.monotonic() + 45
     while time.monotonic() < deadline:
-        screen = nodes()
+        screen = nodes(package)
         for value in (label, *alternatives):
             matches = [n for n in screen if value in (n.get("text"), n.get("content-desc"))
                        and n.get("enabled") == "true" and (not selected or n.get("selected") == "true")]
@@ -149,24 +149,109 @@ def exercise():
     print("PASS  Device session, lyrics, reaction, seek and pause", flush=True)
 
 
+def insight_prefs():
+    xml = shell("run-as", APP, "cat", "shared_prefs/lymo_media_insight.xml")
+    return {entry.get("name"): entry.get("value", entry.text) for entry in ET.fromstring(xml)}
+
+
+def expect_consent(enabled):
+    deadline = time.monotonic() + 8
+    while time.monotonic() < deadline:
+        if insight_prefs().get("insightConsentV1") == str(enabled).lower():
+            return
+        time.sleep(0.2)
+    raise RuntimeError(f"Expected persisted insight consent = {enabled}")
+
+
+def open_insight_settings():
+    start()
+    wait_for("설정 열기", tap=True)
+    wait_for("인사이트 알림", tap=True)
+
+
+def has_listener_access():
+    return LISTENER in shell("settings", "get", "secure", "enabled_notification_listeners").split(":")
+
+
+def set_listener_access(enabled):
+    shell("cmd", "notification", "allow_listener" if enabled else "disallow_listener", LISTENER)
+    deadline = time.monotonic() + 8
+    while time.monotonic() < deadline:
+        if has_listener_access() == enabled:
+            return
+        time.sleep(0.2)
+    raise RuntimeError(f"Expected notification listener access = {enabled}")
+
+
+def exercise_notification():
+    permission = "android.permission.POST_NOTIFICATIONS"
+    if int(shell("getprop", "ro.build.version.sdk")) < 33:
+        raise SystemExit("The optional notification check requires a fresh API 33+ emulator.")
+    prefs = insight_prefs()
+    if "sentTrack" in prefs or "missTrack" in prefs or prefs.get("insightConsentV1") == "true":
+        raise SystemExit("Use a fresh demo client with insights off and no previous notification history.")
+    granted = permission + ": granted=true" in shell("dumpsys", "package", APP)
+    restore_consent = False
+    try:
+        if not granted:
+            shell("pm", "grant", APP, permission)
+        open_insight_settings()
+        restore_consent = True
+        wait_for("항상", tap=True)
+        expect_consent(True)
+        shell("input", "keyevent", "KEYCODE_HOME")
+        clock(6500, paused=False)
+        key = "|" + APP + "|1|insight:demo-43c296f762ac996a1350cbfd|"
+        deadline = time.monotonic() + 45
+        while key not in shell("cmd", "notification", "list"):
+            if time.monotonic() >= deadline:
+                raise RuntimeError("No notification. Check the model fixture and seed --notification.")
+            time.sleep(0.5)
+        shell("cmd", "statusbar", "expand-notifications")
+        wait_for("강물에 빌려준 걱정은 나중에 돌려받아도 괜찮다는 뜻일까요?",
+                 tap=True, package="com.android.systemui")
+        wait_for("달빛 산책")
+        wait_for("좋아요")
+        wait_for("뒤로 가기", tap=True)
+        wait_for("없음", tap=True)
+        expect_consent(False)
+        restore_consent = False
+    finally:
+        try:
+            shell("cmd", "statusbar", "collapse")
+            if restore_consent:
+                # Recover even if Android never posted the notification or opened the wrong screen.
+                open_insight_settings()
+                wait_for("없음", tap=True)
+                expect_consent(False)
+        finally:
+            if not granted:
+                shell("pm", "revoke", APP, permission)
+    print("PASS  Background insight, correct story and consent restored", flush=True)
+
+
 if __name__ == "__main__":
-    if len(sys.argv) != 3:
-        raise SystemExit("Usage: python3 tests/android/smoke.py emulator-PORT path/to/app-debug.apk")
+    if len(sys.argv) < 3 or sys.argv[3:] not in ([], ["--notification"]):
+        raise SystemExit("Usage: python3 tests/android/smoke.py emulator-PORT path/to/app-debug.apk [--notification]")
     serial = sys.argv[1]
     check_install(Path(sys.argv[2]))
     if "tcp:8081 tcp:8081" not in adb("reverse", "--list"):
         raise SystemExit("Forward Metro first: adb -s " + serial + " reverse tcp:8081 tcp:8081")
-    granted = LISTENER in shell("settings", "get", "secure", "enabled_notification_listeners").split(":")
+    granted = has_listener_access()
     with tempfile.TemporaryDirectory() as tmp:
         fixture = Path(tmp).resolve() / "session.apk"
         run("bash", HERE / "build-session.sh", fixture)
         adb("install", "--no-incremental", str(fixture))
         try:
             if not granted:
-                shell("cmd", "notification", "allow_listener", LISTENER)
+                set_listener_access(True)
             exercise()
+            if "--notification" in sys.argv[3:]:
+                exercise_notification()
         finally:
-            shell("am", "force-stop", APP)
-            if not granted:
-                shell("cmd", "notification", "disallow_listener", LISTENER)
-            adb("uninstall", FIXTURE)
+            try:
+                shell("am", "force-stop", APP)
+                if not granted:
+                    set_listener_access(False)
+            finally:
+                adb("uninstall", FIXTURE)
