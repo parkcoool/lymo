@@ -222,3 +222,22 @@ test("a guest may be listed in the artist field and omitted from only one title"
   assert.equal(chooseSpotifyTrack([candidate], request), candidate);
   assert.equal(chooseSpotifyTrack([{ ...candidate, name: "Home (feat. Carol)" }], request), null);
 });
+
+test("bracketed credits and a leading X in a band are preserved together", () => {
+  for (const artist of ["Lead (feat. Lake)", "Lead [ft. Lake]", "Lead feat. Lake"]) {
+    const pair = { ...track, artists: [{ name: "Lead" }, { name: "Lake" }] };
+    assert.equal(chooseSpotifyTrack([pair], { ...query, artist }), pair);
+  }
+  const triple = { ...track, artists: ["Lead", "X Group", "Lake"].map(name => ({ name })) };
+  const similar = { ...track, artists: [{ name: "Lead" }, { name: "Group" }] };
+  assert.equal(chooseSpotifyTrack([similar], { ...query, artist: "Lead & X Group" }), null);
+  assert.equal(chooseSpotifyTrack([triple], { ...query, artist: "Lead & X Group feat. Lake" }), triple);
+});
+
+test("an explicit guest cannot be swapped with the lead artist", () => {
+  const wanted = { ...query, title: "Home (feat. Guest)", artist: "Lead" };
+  const reversed = { ...track, name: "Home (feat. Lead)", artists: [{ name: "Guest" }] };
+  const correct = { ...track, name: wanted.title, artists: [{ name: wanted.artist }], duration_ms: 91_000 };
+  assert.equal(chooseSpotifyTrack([reversed], wanted), null);
+  assert.equal(chooseSpotifyTrack([reversed, correct], wanted), correct);
+});

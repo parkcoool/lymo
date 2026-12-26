@@ -33,8 +33,13 @@ function credits(names: string | string[], guest: string | undefined, official: 
     if (official.join(" ") === normalized) return official;
     // Split the unambiguous credit first. A band's punctuation and a trailing X belong
     // to its name when the whole segment is listed as an official artist.
-    for (const separator of [/\s+(?:feat(?:uring)?|ft)\.?\s+/i, /\s+(?:x|×)\s+/i, /[,;、]|\s&\s/]) {
-      const labels = label.trim().split(separator);
+    const separators = [
+      /(?:^|[\s([])(?:feat(?:uring)?|ft)\.?\s+/i,
+      /(?<![,;、&]) (?:x|×) /i,
+      /[,;、]| & /,
+    ];
+    for (const separator of separators) {
+      const labels = label.trim().replace(/\s+/g, " ").split(separator);
       if (labels.length > 1) return labels.flatMap(split);
     }
     return [normalized];
@@ -46,12 +51,15 @@ function credits(names: string | string[], guest: string | undefined, official: 
 
 type Credits = ReturnType<typeof credits>;
 
+function subset(a: Credits, b: Credits) {
+  return a.parts.every(name => b.parts.includes(name));
+}
+
 function compareCredits(wanted: Credits, other: Credits) {
   if (!wanted.ordered || !other.ordered) return -1;
   if (wanted.ordered === other.ordered) return 1;
   if (wanted.members === other.members) return 0.99;
   // Missing guests are acceptable only with the same lead. Conflicting collaborators are not.
-  const subset = (a: Credits, b: Credits) => a.parts.every(name => b.parts.includes(name));
   if (wanted.parts[0] === other.parts[0] && (subset(wanted, other) || subset(other, wanted))) return 0.9;
   if (wanted.parts.length > 1 || other.parts.length > 1) return -1;
   return calculateSimilarity(wanted.ordered, other.ordered);
@@ -77,9 +85,11 @@ export function createTrackScorer(query: TrackSearch, tolerance: number, expecte
     const right = credits(artists, candidate.guest, official);
     // Title credits can move into the structured artist list. If both versions explicitly
     // name guests, accept that move only if the combined credits agree.
-    if (wanted.guest && candidate.guest && left.members !== right.members &&
-      credits(wanted.guest, undefined, official).members !== credits(candidate.guest, undefined, official).members) {
-      return -1;
+    if (wanted.guest && candidate.guest) {
+      const a = credits(wanted.guest, undefined, official);
+      const b = credits(candidate.guest, undefined, official);
+      const moved = left.members === right.members && (subset(a, b) || subset(b, a));
+      if (a.members !== b.members && !moved) return -1;
     }
     const artistScore = compareCredits(left, right);
     if (artistScore < 0.7) return -1;
