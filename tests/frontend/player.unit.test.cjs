@@ -20,6 +20,25 @@ function loadUtility(relativePath, globals) {
   return loadExports(relativePath, globals).default;
 }
 
+test("Android notification links keep the chosen track and never initiate device matching", () => {
+  const { redirectSystemPath: route } = loadExports("app/+native-intent.tsx");
+  const player = "/player?source=notification&trackId=choice-32_B";
+  for (const initial of [true, false]) {
+    for (const path of ["lymoapp://player?source=notification&trackId=choice-32_B",
+      "lymoapp:///player?trackId=choice-32_B&source=notification", "/player?trackId=choice-32_B"]) {
+      assert.equal(route({ path, initial }), player);
+    }
+    for (const path of ["lymoapp://player?source=device", "/player?trackId=x&trackId=y",
+      "/player?trackId=x&source=device", "/player?trackId=%", "lymoapp://search?q=word",
+      "/player?trackId=" + "a".repeat(129), "lymoapp://player?" + "x".repeat(600),
+      "https://example.com/player?trackId=x", "/not-found", "/player?source=notification"]) {
+      assert.equal(route({ path, initial }), "/");
+    }
+    assert.equal(route({ path: "lymoapp://sample", initial }), "/sample");
+    assert.equal(route({ path: "lymoapp:///setting/insight", initial }), "/setting/insight");
+  }
+});
+
 const groupLyrics = loadUtility("entities/player/utils/groupLyricsIntoSections.ts");
 const lyrics = [
   { text: "first line", start: 0, end: 2 },

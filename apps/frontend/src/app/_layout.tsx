@@ -24,6 +24,7 @@ import "@/core/functions";
 import "@/core/auth";
 import "@/core/database";
 
+SplashScreen.setOptions({ duration: 140 });
 void SplashScreen.preventAutoHideAsync().catch(() => {});
 const queryClient = new QueryClient();
 const fonts = {

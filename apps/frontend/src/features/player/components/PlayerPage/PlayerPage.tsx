@@ -2,6 +2,7 @@ import { useUserStore } from "@/entities/auth/model/userStore";
 import { useDeviceMediaStore } from "@/entities/deviceMedia/models/deviceMediaStore";
 import { useSettingStore } from "@/entities/setting/models/settingStore";
 import { SessionConfirmed } from "@/shared/hooks/usePlayerQueriesEnabled";
+import { useSyncStore } from "@/shared/models/syncStore";
 
 import ErrorIndicator from "../ErrorIndicator";
 import PlayerView from "../PlayerView";
@@ -16,11 +17,12 @@ interface PlayerPageProps {
 
 export default function PlayerPage({ trackId, source }: PlayerPageProps) {
   const { user, authError, retryAuth } = useUserStore();
+  const { isSynced } = useSyncStore();
   const { ready, loadError, retryLoad } = useSettingStore();
   const { deviceMedia, observing, retryObservation } = useDeviceMediaStore();
 
   if (!user && authError) {
-    return <ErrorIndicator error={new Error("로그인에 실패했어요.")} retry={async () => retryAuth()} />;
+    return <ErrorIndicator error={new Error("Lymo에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.")} retry={async () => retryAuth()} />;
   }
   if (loadError) {
     return <ErrorIndicator error={new Error("저장된 설정을 불러오지 못했어요.")} retry={async () => retryLoad()} />;
@@ -29,7 +31,7 @@ export default function PlayerPage({ trackId, source }: PlayerPageProps) {
   if (typeof trackId === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(trackId)) {
     return <FromManual key={trackId} trackId={trackId} />;
   }
-  if (source === "device") {
+  if (source === "device" && isSynced) {
     if (deviceMedia?.manualOnly) return (
       <ErrorIndicator
         suggestion={{ title: deviceMedia.title }}

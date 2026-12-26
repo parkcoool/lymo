@@ -6,6 +6,7 @@ import { playerError } from "@/features/player/utils/playerError";
 import { suggestSearch } from "@/features/search/searchDraft";
 import Notice from "@/shared/components/Notice";
 import { colors } from "@/shared/constants/colors";
+import { face } from "@/shared/constants/type";
 import { useSyncStore } from "@/shared/models/syncStore";
 
 interface ErrorIndicatorProps {
@@ -46,5 +47,5 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.background },
   content: { flexGrow: 1, justifyContent: "center", padding: 22, gap: 6 },
   button: { flexDirection: "row", alignItems: "center", justifyContent: "center", minHeight: 48 },
-  text: { color: colors.onBackground, fontSize: 16, fontWeight: "600" },
+  text: { color: colors.onBackground, fontSize: 16, fontFamily: face.medium },
 });

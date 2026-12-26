@@ -174,7 +174,7 @@ export default function SearchPage() {
   const empty = () => {
     if (!term) return text.trim() ? <Notice icon="search" title="제목과 가수를 함께 찾아보세요"
       message="괄호나 피처링 표기는 빼도 괜찮아요." action="검색하기" onPress={submit} /> : <Discovery />;
-    if (authError && !uid) return <Notice title="로그인하지 못했어요" onPress={retryAuth} />;
+    if (authError && !uid) return <Notice title="Lymo에 연결하지 못했어요" message="인터넷 연결을 확인해 주세요." onPress={retryAuth} />;
     if (results.isFetching || !uid) return <View style={styles.loading}>
       <ActivityIndicator color={colors.accent} /><Text style={styles.helper}>곡을 찾고 있어요.</Text>
     </View>;

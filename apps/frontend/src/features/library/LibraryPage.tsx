@@ -95,7 +95,7 @@ export default function LibraryPage() {
   };
   const spinner = <ActivityIndicator style={styles.spinner} color={colors.accent} />;
   const empty = () => {
-    if (!user && authError) return <Notice title="로그인하지 못했어요" onPress={retryAuth} />;
+    if (!user && authError) return <Notice title="Lymo에 연결하지 못했어요" message="인터넷 연결을 확인해 주세요." onPress={retryAuth} />;
     if (!isFavorite && error) return <Notice title="보관함을 열지 못했어요" onPress={retry} />;
     if (!uid || (isFavorite ? favorites.isPending : !ready)) return spinner;
     if (isFavorite && favorites.isError) return <Notice title="좋아요를 불러오지 못했어요"

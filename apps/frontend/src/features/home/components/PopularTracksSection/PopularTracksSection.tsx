@@ -26,9 +26,16 @@ export default function PopularTracksSection() {
     router.push({ pathname: "/player", params: { trackId } });
   };
   const content = () => {
-    if (!user && authError) return <TrackListStatus message="로그인에 실패했어요." onRetry={retryAuth} />;
+    if (!user && authError) return <TrackListStatus message="Lymo에 연결하지 못했어요. 인터넷 연결을 확인해 주세요." onRetry={retryAuth} />;
     if (isError && !data?.length) return <TrackListStatus message="인기 곡을 불러오지 못했어요." onRetry={() => void refetch()} />;
-    if (!user || !data) return <TrackListStatus />;
+    if (!user || !data) return <View accessible accessibilityLabel="인기 곡 불러오는 중" accessibilityState={{ busy: true }}
+      style={[styles.row, { flexDirection: "row", overflow: "hidden" }]}>
+      {[0, 1, 2].map(i => <View key={i} style={{ width: size }}>
+        <View style={[styles.placeholder, { height: size, borderRadius: 11 }]} />
+        <View style={[styles.placeholder, { width: "70%", height: 16, marginTop: 13 }]} />
+        <View style={[styles.placeholder, { width: "44%", height: 12, marginTop: 10 }]} />
+      </View>)}
+    </View>;
     if (!data.length) return <TrackListStatus message="아직 등록된 곡이 없어요." />;
     return <FlatList horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}
       data={data} keyExtractor={item => item.id} snapToInterval={size + 14} decelerationRate="fast"
@@ -65,6 +72,7 @@ const styles = StyleSheet.create({
   heading: { fontSize: 22, fontFamily: face.bold, letterSpacing: -0.8, color: colors.onBackground },
   expand: { flexDirection: "row", gap: 3, alignItems: "center", paddingLeft: 10, minHeight: 44, marginRight: -3 },
   label: { fontSize: 13, fontFamily: face.medium, letterSpacing: -0.25, color: colors.onBackgroundSubtle },
+  placeholder: { backgroundColor: colors.surface, borderRadius: 5 },
   row: { paddingHorizontal: 23, gap: 14 },
   list: { paddingHorizontal: 23, paddingBottom: 12 },
   name: { fontSize: 16, lineHeight: 22, fontFamily: face.medium, color: colors.onBackground,

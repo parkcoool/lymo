@@ -19,7 +19,7 @@ export function playerError(error: Error) {
   }
   // Only show locally authored messages. Provider and server errors can
   // include request details, paths and identifiers.
-  if (/^(?:로그인에 실패|저장된 설정을|재생 중인 곡을 찾을|재생 중인 곡의 가수 정보가 없어요|이 링크에 곡|해석 생성 응답이|해석 요청 상태를)/u.test(error.message)) {
+  if (/^(?:Lymo에 연결하지 못했어요|저장된 설정을|재생 중인 곡을 찾을|재생 중인 곡의 가수 정보가 없어요|이 링크에 곡|해석 생성 응답이|해석 요청 상태를)/u.test(error.message)) {
     return error.message;
   }
   return "곡을 열지 못했어요. 잠시 후 다시 시도해 주세요.";
