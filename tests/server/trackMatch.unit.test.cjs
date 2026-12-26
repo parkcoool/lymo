@@ -159,3 +159,21 @@ test("punctuation inside one Spotify band name does not create an individual art
   assert.equal(chooseSyncedLyrics([{ ...lyrics, artistName: other.artists[0].name }], dual), null);
   assert.equal(chooseSyncedLyrics([{ ...lyrics, artistName: wanted.artist }], dual).artist, wanted.artist);
 });
+
+test("a guest alone cannot substitute for the lead artist and a shared guest cannot hide a title mismatch", () => {
+  const wanted = { ...query, title: "One (feat. Somebody)", artist: "Lead" };
+  assert.equal(chooseSpotifyTrack([{ ...track, name: "One", artists: [{ name: "Somebody" }] }], wanted), null);
+  const input = { title: wanted.title, artist: wanted.artist, duration: 90 };
+  const good = { ...lyrics, name: "One", artistName: "Lead", duration: 90.5 };
+  const wrong = { ...lyrics, name: "Two (feat. Somebody)", artistName: "Lead" };
+  assert.equal(chooseSyncedLyrics([wrong], input), null);
+  assert.equal(chooseSyncedLyrics([wrong, good], input).title, "One");
+  assert.equal(chooseSyncedLyrics([{ ...good, artistName: "Somebody" }], input), null);
+});
+
+test("a complete band label can be the primary artist of a collaboration", () => {
+  const name = "North, Moon & Sun";
+  const collab = { ...track, artists: [{ name }, { name: "Lake" }] };
+  assert.equal(chooseSpotifyTrack([collab], { ...query, artist: name }), collab);
+  assert.equal(chooseSyncedLyrics([{ ...lyrics, artistName: name }], { ...input, artists: [name, "Lake"] }).artist, name);
+});

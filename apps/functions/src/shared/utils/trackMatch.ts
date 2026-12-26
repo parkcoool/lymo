@@ -17,7 +17,7 @@ function titleParts(text: string) {
   // Only the credit may be omitted. Keep the rest, including any following " - Live".
   const title = normalize(raw.replace(credit, " ")).replace(/\bver\b/g, "version").replace(/\bpt\b/g, "part");
   return {
-    full: normalize(raw), title,
+    title,
     guest,
     version: (title.match(recording) ?? []).map(value => value.trim()).join(" "),
   };
@@ -29,7 +29,9 @@ function credits(names: string | string[], guest?: string) {
   const primary = Array.isArray(names) ? names : split(names);
   const combined = [...primary, ...(guest ? split(guest) : [])];
   const parts = [...new Set(combined.map(normalize).filter(Boolean))];
-  return { ordered: parts.join(" "), members: [...parts].sort().join("\n"), parts };
+  const lead = normalize(primary[0] ?? "");
+  const label = normalize(Array.isArray(names) ? names.join(" ") : names);
+  return { ordered: parts.join(" "), members: [...parts].sort().join("\n"), parts, lead, label };
 }
 
 type Credits = ReturnType<typeof credits>;
@@ -40,8 +42,11 @@ function compareCredits(wanted: Credits, other: Credits) {
   if (wanted.members === other.members) return 0.99;
   // A media app can omit collaborators. Do not replace an explicit guest with a different one.
   const subset = (a: Credits, b: Credits) => a.parts.every(name => b.parts.includes(name));
-  if (subset(wanted, other) || subset(other, wanted)) return 0.9;
-  if (wanted.parts.length > 1 && other.parts.length > 1) return -1;
+  // A complete display name may itself contain commas or an ampersand.
+  if (wanted.label === other.lead && wanted.ordered === wanted.label) return 0.9;
+  if (other.label === wanted.lead && other.ordered === other.label) return 0.9;
+  if (wanted.lead === other.lead && (subset(wanted, other) || subset(other, wanted))) return 0.9;
+  if (wanted.parts.length > 1 || other.parts.length > 1) return -1;
   return calculateSimilarity(wanted.ordered, other.ordered);
 }
 
@@ -54,10 +59,7 @@ export function createTrackScorer(query: TrackSearch, tolerance: number, expecte
     if (difference > tolerance) return -1;
     const candidate = titleParts(name);
     if (!candidate.title || candidate.version !== wanted.version) return -1;
-    const titleScore = Math.max(
-      calculateSimilarity(candidate.full, wanted.full),
-      calculateSimilarity(candidate.title, wanted.title) * 0.92
-    );
+    const titleScore = calculateSimilarity(candidate.title, wanted.title);
     if (titleScore < 0.72) return -1;
     const artistScore = compareCredits(artist, credits(artists, candidate.guest));
     if (artistScore < 0.7) return -1;
