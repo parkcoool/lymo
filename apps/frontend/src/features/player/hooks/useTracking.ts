@@ -69,7 +69,7 @@ export default function useTracking(activeIndex: number, opening: Opening = "non
 
   // FlashList measures variable-height lines and resolves distant targets itself.
   // On the very first frame the list can still be waiting for a measured viewport.
-  const jumpToLine = useCallback((line: number, animated = true) => {
+  const jumpToLine = useCallback((line: number, animated = true, viewPosition = 0.3) => {
     const index = lineIndices ? lineIndices[line] : line;
     if (index === undefined || index < 0) return;
     clearTimeout(retryTimer.current);
@@ -78,7 +78,7 @@ export default function useTracking(activeIndex: number, opening: Opening = "non
       if (scrollTarget.current !== index) return;
       const list = listRef.current;
       if (list && list.getLayout(index)) {
-        void list.scrollToIndex({ index, viewPosition: 0.3, animated });
+        void list.scrollToIndex({ index, viewPosition, animated });
       } else if (attempt < 4) {
         retryTimer.current = setTimeout(() => align(attempt + 1), 80);
       }
@@ -110,7 +110,8 @@ export default function useTracking(activeIndex: number, opening: Opening = "non
     if (!following && line >= 0 && line < lineIndices.length &&
       lineIndices[line] === (line === 0 ? 0 : lineIndices[line - 1] + 1) &&
       (line > 0 || list.getAbsoluteLastScrollOffset() >= list.getFirstItemOffset())) {
-      jumpToLine(line, false);
+      // Leave its key at the very top for the reverse transition.
+      jumpToLine(line, false, 0);
     }
   }, [following, jumpToLine, lineIndices, topNote]);
 

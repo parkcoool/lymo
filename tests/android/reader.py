@@ -162,6 +162,22 @@ def long_track():
         press_back()
         smoke.wait_for(first, selected=True)
     print("PASS  First line after a taller-than-screen note survives hiding and showing annotations", flush=True)
+    # Drag a little towards the preceding note. This explicitly drops the
+    # search highlight so the list must keep the reader's own scroll position.
+    width, height = map(int, smoke.shell("wm", "size").split()[-1].split("x"))
+    smoke.shell("input", "swipe", str(width // 2), str(height // 3), str(width // 2), str(46 * height // 100), "850")
+    time.sleep(0.6)
+    screen = smoke.nodes()
+    if not any("한 줄 위의 해설이" in n.get("text", "") for n in screen):
+        raise RuntimeError("Expected the long annotation at the top after dragging")
+    if not any(n.get("text") == first and n.get("selected") != "true" for n in screen):
+        raise RuntimeError("The finger drag did not drop the selected line")
+    for _ in range(2):
+        tap("읽기 설정")
+        tap("문단 이해하기")
+        press_back()
+        smoke.wait_for(first)
+    print("PASS  Manual scroll position stays readable across annotation changes without a search highlight", flush=True)
     tap("가사에서 찾기")
     tap("가사 검색")
     smoke.shell("input", "text", "128")

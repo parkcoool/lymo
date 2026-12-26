@@ -986,8 +986,14 @@ test("the player scrolls to the lyric itself and counts neither tall annotations
   assert.equal(player.view.currentIsAbove, true);
   visible(3, 4, 5);
   assert.equal(player.view.firstVisible, 2);
+  const offsets = [];
+  player.view.listRef.current.scrollToIndex = ({ index, viewPosition }) => {
+    player.scrolls.push(index);
+    offsets.push(viewPosition);
+  };
   player.view.handleDrag();
   player.layout([0, 1, 2]);
+  assert.deepEqual(offsets, [0]);
   assert.equal(player.view.firstVisible, undefined);
   assert.deepEqual(player.scrolls, [1, 4, 2]);
   visible(1);

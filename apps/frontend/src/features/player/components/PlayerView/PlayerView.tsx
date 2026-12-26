@@ -209,7 +209,8 @@ export default function PlayerView({
           data={listRows}
           keyExtractor={item => item ? item.kind + item.line : "inset"}
           drawDistance={530}
-          viewabilityConfig={{ minimumViewTime: 0, itemVisiblePercentThreshold: 1 }}
+          // Match FlashList's own anchor, even for the last pixel of a tall note.
+          viewabilityConfig={{ minimumViewTime: 0, itemVisiblePercentThreshold: 0 }}
           onScroll={handleScroll}
           scrollEventThrottle={16}
           showsVerticalScrollIndicator={false}
