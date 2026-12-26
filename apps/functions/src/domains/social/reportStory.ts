@@ -52,17 +52,20 @@ export const reportStory = onCall({ enforceAppCheck }, async (request): Promise<
     if (stage === "saved" && (!story || story.updatedAt !== version)) throw unavailable();
     const lyrics = track.lyrics;
     const rows = story ? lyrics?.[story.lyricsProvider] : lyrics?.lrclib?.length ? lyrics.lrclib : lyrics?.none;
-    if (line !== undefined && !rows?.[line]) throw new HttpsError("invalid-argument", "가사 위치를 확인해 주세요.");
+    // A draft can replace a legacy story sourced from another lyric file.
+    // Its own server-issued mask proves visibility and gives the correct count.
+    const lineCount = stage === "preview" ? review?.lineMask?.length : rows?.length;
+    if (stage === "saved" && line !== undefined && !rows?.[line]) throw new HttpsError("invalid-argument", "가사 위치를 확인해 주세요.");
     const now = Date.now();
     const prior = previous.data();
     const retained = prior && prior.expiresAt?.toMillis() > now;
     if (retained && stage !== "preview") return;
-    let output = stage === "saved" && story ? reportedOutput(story, line, rows?.length) : undefined;
+    let output = stage === "saved" && story ? reportedOutput(story, line, lineCount) : undefined;
     if (stage === "preview") {
       // The generation transaction atomically moves a draft from the job to
       // the saved story. Resolve either form inside this same consistent read.
       if (story?.previewVersion === version) {
-        output = reportedOutput(story, line, rows?.length);
+        output = reportedOutput(story, line, lineCount);
       } else {
         const job = (await tx.get(db.collection("storyGenerationJobs")
           .doc(documentKey(trackId, language, "bot")))).data();
@@ -70,7 +73,7 @@ export const reportStory = onCall({ enforceAppCheck }, async (request): Promise<
           if (retained) return;
           throw unavailable();
         }
-        output = reportedOutput(draftOutput(job.checkpoint as StoryCheckpoint), line, rows?.length);
+        output = reportedOutput(draftOutput(job.checkpoint as StoryCheckpoint), line, lineCount);
       }
       if (retained) {
         // A checkpoint grows field by field under one version. Keep evidence

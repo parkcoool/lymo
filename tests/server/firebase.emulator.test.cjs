@@ -422,7 +422,8 @@ test("AI flags are private, bounded, idempotent and available during generation"
   const claim = db.doc("storyOpeningClaims/" + previewId);
   const job = db.doc("storyGenerationJobs/" + previewId);
   await claim.set({ createdAt: new Date() });
-  await track.update({ "lyrics.lrclib": [{ start: 0, end: 5, text: "private text" },
+  await track.update({ "lyrics.none": [{ start: 0, end: 10, text: "old text" }],
+    "lyrics.lrclib": [{ start: 0, end: 5, text: "private text" },
     { start: 5, end: 10, text: "private text" }] });
   await job.set({ expiresAt: new Date(Date.now() + 86400000), reviewVersion: "shared", checkpoint: {
     overview: { value: "검토할 개요", groundedFacts: [] },
@@ -434,14 +435,14 @@ test("AI flags are private, bounded, idempotent and available during generation"
   await owned.set({ ownerUid: user.localId, updatedAt: savedAt, status: "FINISHED", storyId: previewId,
     review: { storyId: previewId, trackId, language: "ko", opening: "먼저 도착한 해석", openingVersion, previewVersion: "shared" } });
   assert.equal((await call(preview, other)).error.status, "NOT_FOUND");
-  await db.doc("stories/" + previewId).set({ ...fields, userId: "bot" });
+  await db.doc("stories/" + previewId).set({ ...fields, userId: "bot", lyricsProvider: "none" });
   assert.deepEqual((await call(preview)).result, { accepted: true });
   const partial = { ...preview, stage: "preview", version: "shared" };
   assert.deepEqual((await call(partial)).result, { accepted: true });
   assert.equal((await call({ ...partial, line: 0 })).error.status, "NOT_FOUND");
   await owned.child("review/lineMask").set("0");
   assert.equal((await call({ ...partial, line: 0 })).error.status, "NOT_FOUND");
-  await owned.child("review/lineMask").set("1");
+  await owned.child("review/lineMask").set("11");
   assert.deepEqual((await call({ ...partial, line: 0 })).result, { accepted: true });
   assert.deepEqual((await call({ ...input, storyId: previewId, reason: "unsafe", line: undefined })).result, { accepted: true });
   const otherId = documentKey(other.localId, "ko", trackId);

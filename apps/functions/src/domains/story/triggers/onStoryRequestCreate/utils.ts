@@ -5,6 +5,8 @@ import { Language, LyricsProvider } from "@lymo/schemas/shared";
 import admin from "firebase-admin";
 import { Reference } from "firebase-admin/database";
 
+import { noteIndex } from "../../tools/noteIndex";
+
 export const STORY_WORKER_TIMEOUT_SECONDS = 300;
 export const STALE_REQUEST_MS = 330_000;
 export const REQUEST_RETENTION_MS = 24 * 60 * 60 * 1000;
@@ -103,10 +105,8 @@ function previewLines(progress: StoryProgressFields, lineCount: number) {
   const words = new Set(progress.wordNotes?.map(note => note.lyricIndex));
   const sections = progress.sectionNotesFull ?? progress.sectionNotes;
   const breaks = progress.sectionBreaks ?? [];
-  let section = 0;
   return Array.from({ length: lineCount }, (_, line) => {
-    if (line > breaks[section]) section++;
-    const note = sections?.[section];
+    const note = sections?.[noteIndex(breaks, line, lineCount)];
     return progress.lyricTranslations?.[line] || words.has(line) || (note && note !== "null") ? "1" : "0";
   }).join("");
 }
