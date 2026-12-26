@@ -188,6 +188,16 @@ test("Firebase rules and callables preserve owner boundaries and server-owned st
     const items = (await invoke("searchCatalog", { query, catalogOnly: true }, user)).result.items;
     assert.deepEqual(items.map(item => item.trackId), [target.id], query);
   }
+  const tie = db.batch();
+  const light = { ...summary, title: "첫별빛", artists: ["강"], searchTerms: catalogTerms("첫별빛", ["강"]) };
+  for (const ref of noisy) tie.set(ref, light);
+  tie.set(target, { ...summary, title: "산책길", artists: ["밤별빛"], searchTerms: catalogTerms("산책길", ["밤별빛"]) });
+  await tie.commit();
+  for (const query of ["산책 별빛", "별빛 산책"]) {
+    const items = (await invoke("searchCatalog", { query, catalogOnly: true }, user)).result.items;
+    assert.deepEqual(items.map(item => item.trackId), [target.id], query);
+  }
+  await target.delete();
   // The same 80 documents match both the full prefix and the interior
   // bigram. They must not take all 160 slots ahead of a real match.
   const overlap = db.batch();

@@ -81,17 +81,23 @@ export function catalogQuery(query: string) {
   const exacts = variants.flatMap(v => v.pairs.length ? v.pairs : [v.exact]);
   const exact = exacts[0];
   // Keep the candidate list deterministic before applying the query limit.
-  const ranked = [...new Set(words)].sort((a, b) => b.length - a.length || (a < b ? -1 : a > b ? 1 : 0));
+  const size = (word: string) => Array.from(word).length;
+  const key = (word: string) => Array.from(word).slice(0, 12).join("");
+  const ranked = [...new Set(words)].sort((a, b) => size(b) - size(a) || (a < b ? -1 : a > b ? 1 : 0));
   const longest = ranked[0] ?? "";
+  // For equally long title and artist fragments either one can be the
+  // leading word. Don't let lexical order discard the other on later pages.
+  const leaders = ranked.filter(word => size(word) === size(longest));
+  const leadingKeys = [...new Set(leaders.map(key))].slice(0, 30);
   const edge = first ?? last;
   const prefix = literal ? (literal !== exact ? literal : undefined)
-    : edge ? "^" + edge : Array.from(longest).slice(0, 12).join("");
+    : edge ? "^" + edge : key(longest);
   const prefixes = new Set<string>();
   if (prefix) prefixes.add(prefix);
   if (!literal && !edge) {
     // Either part of a title + artist search can be a substring. Query all
     // useful prefixes together so a track matching several counts once.
-    for (const word of ranked) prefixes.add(Array.from(word).slice(0, 12).join(""));
+    for (const word of ranked) prefixes.add(key(word));
     for (const word of ranked) {
       const pair = Array.from(word).slice(0, 2).join("");
       if (cjkPair.test(pair)) prefixes.add("~" + pair);
@@ -117,7 +123,8 @@ export function catalogQuery(query: string) {
     const { titles, guests } = catalogCredits(title, artists);
     return [...titles, ...artists, ...guests].some(label => {
       const parts = catalogWords(label);
-      return parts.some(word => word.startsWith(longest)) || parts.join("").startsWith(longest);
+      const compact = parts.join("");
+      return leaders.some(lead => compact.startsWith(lead) || parts.some(word => word.startsWith(lead)));
     });
   };
   const matches = (title: string, artists: string[]) => {
@@ -147,7 +154,7 @@ export function catalogQuery(query: string) {
       exacts.some(key => catalogTerms(title, artists).includes(key)));
   };
   return { exact, prefix, exacts: [...new Set(exacts)].slice(0, 30),
-    prefixes: [...prefixes].slice(0, 30), hasSymbol: !!(literal || edge), startsWithWord, matches };
+    leadingKeys, prefixes: [...prefixes].slice(0, 30), hasSymbol: !!(literal || edge), startsWithWord, matches };
 }
 
 export function catalogTerms(title: string, artists: string[]) {

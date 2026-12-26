@@ -118,6 +118,9 @@ test("partial title and artist candidates work in either order, including the pr
   const second = catalogQuery("별빛 산책");
   assert.deepEqual(first.prefixes, second.prefixes);
   for (const search of [first, second]) {
+    assert.deepEqual(search.leadingKeys, ["별빛", "산책"]);
+    assert.ok(search.startsWithWord("산책길", ["밤별빛"]));
+    assert.ok(search.startsWithWord("밤산책", ["별빛길"]));
     assert.ok(search.matches("달빛산책", ["별빛"]));
     assert.ok(search.prefixes.includes("별빛"));
     assert.ok(!search.matches("달빛", ["별빛"]));
@@ -125,6 +128,7 @@ test("partial title and artist candidates work in either order, including the pr
   const names = Array.from({ length: 40 }, (_, n) => String(n));
   const many = catalogQuery(names.join(" "));
   assert.ok(many.prefixes.length <= 30);
+  assert.ok(many.leadingKeys.length <= 30);
   assert.deepEqual(many.prefixes, catalogQuery(names.reverse().join(" ")).prefixes);
 });
 

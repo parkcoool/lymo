@@ -30,7 +30,7 @@ async function savedItems(query: string): Promise<CatalogItem[]> {
   const [matches, first] = await Promise.all([exact, broad?.limit(40).get()]);
   const cards = new Map<string, CatalogItem>();
   const partial = new Map<string, CatalogItem>();
-  const selective = !search.hasSymbol && search.prefixes.length > 1 ? search.prefix : undefined;
+  const selective = !search.hasSymbol && search.prefixes.length > 1 ? search.leadingKeys : [];
   const append = (docs: typeof matches.docs, exactMatch = false) => {
     for (const doc of docs) {
       if (cards.has(doc.id) || partial.has(doc.id)) continue;
@@ -54,7 +54,7 @@ async function savedItems(query: string): Promise<CatalogItem[]> {
   };
   append(matches.docs, true);
   // The union can fill up with a common word such as "the". Only then
-  // reserve a second pass for the longest prefix. Both queries use document
+  // reserve a second pass for the longest words. Both queries use document
   // ID order, so continue after the last candidate instead of reading any
   // overlap again. Bound each pass to four pages of forty.
   let pass = broad;
@@ -67,8 +67,8 @@ async function savedItems(query: string): Promise<CatalogItem[]> {
     // An older or capped index can omit a leading artist key. Keep
     // scanning the union even when the partial results already fill a page.
     if (pages === 4) {
-      if (pass !== broad || !selective) break;
-      pass = queryFor([selective]);
+      if (pass !== broad || !selective.length) break;
+      pass = queryFor(selective);
       pages = 0;
     }
     page = await pass.startAfter(page.docs[page.size - 1]).limit(40).get();
