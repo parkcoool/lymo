@@ -45,4 +45,5 @@ assert.deepEqual(results[0], results[1]);
 assert.deepEqual(results[1], results[2]);
 for (let i = 0; i < 20 && calls() === before; i++) await delay(100);
 assert.equal(calls() - before, 1, "Expected a single model call for the three requests");
-console.log("PASS  Three authenticated replies and one test model call.");
+assert.match(readFileSync(log, "utf8"), /LYMO_FIXTURE_OVERLAP/, "Expected two pending subscriptions");
+console.log("PASS  Three authenticated replies, two pending subscriptions and one test model call.");

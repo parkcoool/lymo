@@ -4,8 +4,45 @@
 if (process.env.FUNCTIONS_EMULATOR !== "true" || process.env.GCLOUD_PROJECT !== "demo-lymo") {
   throw new Error("Only use the demo-lymo emulator.");
 }
+const { appendFileSync, existsSync, readFileSync } = require("node:fs");
+const { resolve } = require("node:path");
+const { setTimeout: delay } = require("node:timers/promises");
 const { ai } = require("./lib/apps/functions/src/config");
 const { modelName } = require("./lib/apps/functions/src/config/aiModels");
+
+// Only the isolated --check run shares this file between emulator workers.
+// Observe the real subscriptions, leaving their snapshots and unsubscribe callbacks intact.
+const joins = resolve(__dirname, "../../pending-joins.log");
+const requireOverlap = existsSync(joins);
+if (requireOverlap) {
+  const { DocumentReference } = require("firebase-admin/firestore");
+  const listen = DocumentReference.prototype.onSnapshot;
+  DocumentReference.prototype.onSnapshot = function (next, ...rest) {
+    if (this.parent.id !== "notificationJobs") return listen.call(this, next, ...rest);
+    let recorded = false;
+    return listen.call(this, snapshot => {
+      const job = snapshot.data();
+      if (!recorded && job?.attempt && !("result" in job)) {
+        recorded = true;
+        appendFileSync(joins, job.attempt + "\n");
+      }
+      next(snapshot);
+    }, ...rest);
+  };
+}
+
+async function waitForOverlap() {
+  const deadline = Date.now() + 15_000;
+  while (Date.now() < deadline) {
+    const attempts = readFileSync(joins, "utf8").split("\n").filter(Boolean);
+    if (attempts.length === 2 && attempts[0] === attempts[1]) {
+      console.log("LYMO_FIXTURE_OVERLAP");
+      return;
+    }
+    await delay(50);
+  }
+  throw new Error("Expected two requests to join the same pending notification");
+}
 
 ai.generate = async ({ model, prompt }) => {
   const { trackInfo, lyrics } = JSON.parse(prompt);
@@ -14,7 +51,8 @@ ai.generate = async ({ model, prompt }) => {
     throw new Error("Unexpected notification fixture request");
   }
   console.log("LYMO_FIXTURE_INSIGHT");
-  await new Promise(resolve => setTimeout(resolve, 1500));
+  await delay(1500);
+  if (requireOverlap) await waitForOverlap();
   return {
     text: JSON.stringify({
       lyric: {

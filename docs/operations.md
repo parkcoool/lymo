@@ -18,18 +18,17 @@
 저장소에 잠긴 Firebase CLI를 사용합니다. 프로젝트 ID는 배포할 환경에서 `FIREBASE_PROJECT_ID`에 설정합니다.
 
 ```sh
-: "${FIREBASE_PROJECT_ID:?대상 Firebase 프로젝트 ID를 설정하세요}"
-npm exec -- firebase functions:list --project "$FIREBASE_PROJECT_ID"
+npm exec -- firebase functions:list --project "${FIREBASE_PROJECT_ID:?대상 Firebase 프로젝트 ID를 설정하세요}"
 targets=$(node scripts/deploy-functions.mjs --list)
 printf '%s\n' "$targets"
-npm exec -- firebase deploy --project "$FIREBASE_PROJECT_ID" \
+npm exec -- firebase deploy --project "${FIREBASE_PROJECT_ID:?대상 Firebase 프로젝트 ID를 설정하세요}" \
   --only "$targets" --non-interactive --dry-run
 ```
 
 목록과 검사 결과를 확인한 뒤 같은 커밋에서 아래 명령을 실행합니다. 이 명령은 실제 서비스를 변경합니다.
 
 ```sh
-npm run be:deploy -- --project "$FIREBASE_PROJECT_ID"
+npm run be:deploy -- --project "${FIREBASE_PROJECT_ID:?대상 Firebase 프로젝트 ID를 설정하세요}"
 ```
 
 [배포 대상 코드](../scripts/deploy-functions.mjs)와 [함수 진입점 검사](../tests/server/entrypoint.unit.test.cjs)가 아래 11개를 대조합니다. 이전 앱용 `retrieveTrack`, `retrieveTrackNoti`, `onStoryRequestCreate`와 확장 기능은 대상에 넣지 않습니다.
@@ -47,17 +46,17 @@ npm run be:deploy -- --project "$FIREBASE_PROJECT_ID"
 
 ```sh
 targets=functions:default:retrieveTrackNotiV2,functions:default:cleanExpiredServerData
-npm exec -- firebase deploy --project "$FIREBASE_PROJECT_ID" --only "$targets" --non-interactive --dry-run
+npm exec -- firebase deploy --project "${FIREBASE_PROJECT_ID:?대상 Firebase 프로젝트 ID를 설정하세요}" --only "$targets" --non-interactive --dry-run
 # 대상과 컴파일 결과를 확인한 뒤에만 실제 배포
-npm exec -- firebase deploy --project "$FIREBASE_PROJECT_ID" --only "$targets" --non-interactive
+npm exec -- firebase deploy --project "${FIREBASE_PROJECT_ID:?대상 Firebase 프로젝트 ID를 설정하세요}" --only "$targets" --non-interactive
 ```
 
 **규칙과 색인은 별도로 배포합니다.** 예를 들어 Realtime Database 규칙만 바뀐 경우 운영 규칙과 이전 커밋의 차이를 먼저 확인합니다. 다른 사람이 변경한 규칙이 있으면 통합한 뒤 다시 테스트합니다.
 
 ```sh
-npm exec -- firebase database:get /.settings/rules --project "$FIREBASE_PROJECT_ID"
-npm exec -- firebase deploy --only database --project "$FIREBASE_PROJECT_ID" --non-interactive
-npm exec -- firebase database:get /.settings/rules --project "$FIREBASE_PROJECT_ID"
+npm exec -- firebase database:get /.settings/rules --project "${FIREBASE_PROJECT_ID:?대상 Firebase 프로젝트 ID를 설정하세요}"
+npm exec -- firebase deploy --only database --project "${FIREBASE_PROJECT_ID:?대상 Firebase 프로젝트 ID를 설정하세요}" --non-interactive
+npm exec -- firebase database:get /.settings/rules --project "${FIREBASE_PROJECT_ID:?대상 Firebase 프로젝트 ID를 설정하세요}"
 ```
 
 배포 뒤 JSON을 파싱해 [규칙 파일](../database.rules.json)과 비교합니다. Firestore에는 `firestore:rules`와 `firestore:indexes`가 각각 있습니다. 전부 한 번에 배포하거나 삭제를 강제하면 운영에만 남은 리소스가 영향을 받을 수 있습니다.
@@ -109,7 +108,7 @@ Cloud Logging은 시간, 서비스 이름, 상태, 지연과 검증 결과만 �
 
 ```sh
 gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.service_name=~"^(setfavorite|recordstoryview|retrievetrackv2|retrievetracknotiv2|requeststory|createreaction|processstoryrequest|cleanexpiredserverdata|maintainstoryrequests|backfilltracksummaries)$"' \
-  --project="$FIREBASE_PROJECT_ID" --freshness=30m --limit=50 \
+  --project="${FIREBASE_PROJECT_ID:?대상 Firebase 프로젝트 ID를 설정하세요}" --freshness=30m --limit=50 \
   --format='table(timestamp,resource.labels.service_name,resource.labels.revision_name,severity,httpRequest.status,httpRequest.latency,jsonPayload.verifications.app,jsonPayload.code)'
 ```
 

@@ -31,6 +31,8 @@ cli="$root/node_modules/.bin/firebase"
 args=(--project demo-lymo --only auth,database,firestore,functions)
 if [[ ${1:-} == --check ]]; then
   export LYMO_FIXTURE_ROOT="$root"
+  # The model must observe two listeners on the same pending job before it replies.
+  : > pending-joins.log
   "$cli" emulators:exec "${args[@]}" \
     'node "$LYMO_FIXTURE_ROOT/tests/android/seed.mjs" --notification && node "$LYMO_FIXTURE_ROOT/tests/android/notification/burst.mjs" fixture.log' \
     2>&1 | tee fixture.log
