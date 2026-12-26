@@ -1,9 +1,10 @@
+import { TrackIdSchema } from "@lymo/schemas/functions";
 import { z } from "genkit";
 
 import { ai } from "@/config";
 import { isDemoFunctionsEmulator } from "@/config/firebaseRuntime";
 import { searchTracks, SpotifyCandidate } from "@/integrations/spotify/client";
-import calculateSimilarity from "@/shared/utils/calculateSimilarity";
+import { createTrackScorer } from "@/shared/utils/trackMatch";
 
 export const SearchSpotifyInputSchema = z.object({
   title: z.string().describe("The title of the song"),
@@ -38,7 +39,7 @@ export const searchSpotify = ai.defineTool(
     if (!match) return null;
 
     return {
-      id: match.external_ids.isrc ?? match.id,
+      id: spotifyTrackId(match),
       title: match.name,
       artists: match.artists.map((artist) => artist.name),
       album: match.album.name || null,
@@ -49,41 +50,21 @@ export const searchSpotify = ai.defineTool(
   }
 );
 
-const NON_NAME_CHARACTERS = new RegExp("[^\\p{L}\\p{N}]+", "gu");
-
-function normalize(text: string) {
-  const canonical = text.normalize("NFKC").toLowerCase().trim();
-  return canonical.replace(NON_NAME_CHARACTERS, " ").trim() || canonical;
+export function spotifyTrackId(track: SpotifyCandidate) {
+  const isrc = TrackIdSchema.safeParse(track.external_ids?.isrc);
+  return isrc.success ? isrc.data : track.id;
 }
 
 export function chooseSpotifyTrack(
   tracks: SpotifyCandidate[],
   query: z.infer<typeof SearchSpotifyInputSchema>
 ) {
-  const title = normalize(query.title);
-  const artist = normalize(query.artist);
   const tolerance = Math.min(12, Math.max(4, query.durationInSeconds * 0.05));
+  const scoreTrack = createTrackScorer(query, tolerance);
   let best: SpotifyCandidate | null = null;
   let bestScore = -1;
   for (const track of tracks) {
-    const durationDifference = Math.abs(track.duration_ms / 1000 - query.durationInSeconds);
-    if (durationDifference > tolerance) continue;
-
-    const normalizedName = normalize(track.name);
-    const simpleName = normalize(track.name.replace(/\s+[([][^)\]]+[)\]]$/, ""));
-    const titleScore = Math.max(
-      calculateSimilarity(normalizedName, title),
-      simpleName ? calculateSimilarity(simpleName, title) * 0.92 : 0
-    );
-    const artistScore = Math.max(0, ...track.artists.map(({ name }) => {
-      const candidate = normalize(name);
-      return candidate && ` ${artist} `.includes(` ${candidate} `)
-        ? 1
-        : calculateSimilarity(candidate, artist);
-    }));
-
-    if (titleScore < 0.72 || artistScore < 0.7) continue;
-    const score = titleScore * 0.5 + artistScore * 0.3 + (1 - durationDifference / tolerance) * 0.2;
+    const score = scoreTrack(track.name, track.artists.map(({ name }) => name), track.duration_ms / 1000);
     if (score > bestScore) {
       best = track;
       bestScore = score;

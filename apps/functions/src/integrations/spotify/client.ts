@@ -1,3 +1,4 @@
+import { TrackIdSchema } from "@lymo/schemas/functions";
 import { z } from "genkit";
 
 import { spotifyClientSecret } from "@/config/secrets";
@@ -31,11 +32,11 @@ function getAccessToken() {
 }
 
 const SpotifyCandidateSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  duration_ms: z.number(),
-  external_ids: z.object({ isrc: z.string().optional() }),
-  artists: z.array(z.object({ name: z.string() })),
+  id: TrackIdSchema,
+  name: z.string().trim().min(1).max(500),
+  duration_ms: z.number().finite().positive(),
+  external_ids: z.object({ isrc: z.string().nullish() }).nullish(),
+  artists: z.array(z.object({ name: z.string().trim().min(1).max(500) })).min(1),
   album: z.object({
     name: z.string(),
     images: z.array(z.object({ url: z.string() })),

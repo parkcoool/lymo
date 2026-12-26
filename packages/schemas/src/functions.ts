@@ -24,7 +24,7 @@ const CommonOutputSchema = <T extends z.ZodTypeAny>(schema: T) =>
 // ==============================
 // retrieveTrack 관련 스키마
 // ==============================
-const TrackIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
+export const TrackIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
 const StoryIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
 export const TrackSearchSchema = z.object({
   title: z.string().trim().min(1).max(200),

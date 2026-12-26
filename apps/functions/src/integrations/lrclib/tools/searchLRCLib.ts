@@ -4,6 +4,7 @@ import { ai } from "@/config";
 import { isDemoFunctionsEmulator } from "@/config/firebaseRuntime";
 import { readJsonResponse } from "@/shared/http/readJsonResponse";
 import parseLyrics from "@/shared/utils/parseLyrics";
+import { createTrackScorer } from "@/shared/utils/trackMatch";
 
 export const SearchLRCLibInputSchema = z.object({
   title: z.string().describe("The title of the song"),
@@ -28,8 +29,8 @@ export const SearchLRCLibOutputSchema = z
   .nullable();
 
 const CandidateSchema = z.object({
-  name: z.string(),
-  artistName: z.string(),
+  name: z.string().trim().min(1).max(500),
+  artistName: z.string().trim().min(1).max(500),
   albumName: z.string(),
   duration: z.number().finite(),
   syncedLyrics: z.string().nullable(),
@@ -53,29 +54,41 @@ export const searchLRCLib = ai.defineTool(
     if (!response.ok) throw new Error(`LRCLib search failed: ${response.status}`);
 
     const candidates = await readJsonResponse(response, MAX_RESPONSE_BYTES);
-    if (!Array.isArray(candidates) || candidates.length > 500) {
-      throw new Error("Unexpected LRCLib search response");
-    }
-
-    for (const item of candidates) {
-      const parsed = CandidateSchema.safeParse(item);
-      if (!parsed.success) continue;
-
-      const candidate = parsed.data;
-      if (Math.abs(candidate.duration - duration) > 2) continue;
-      const { syncedLyrics: lyricsString } = candidate;
-      if (typeof lyricsString !== "string" || lyricsString.length > 40_000) continue;
-      const lyrics = parseLyrics(lyricsString, duration);
-      if (lyrics.length === 0 || lyrics.length > 300) continue;
-      if (lyrics.reduce((total, line) => total + line.text.length, 0) > 18_000) continue;
-      return {
-        lyrics,
-        title: candidate.name,
-        artist: candidate.artistName,
-        album: candidate.albumName,
-        duration: candidate.duration,
-      };
-    }
-    return null;
+    return chooseSyncedLyrics(candidates, { title, artist, duration });
   }
 );
+
+export function chooseSyncedLyrics(candidates: unknown, input: z.infer<typeof SearchLRCLibInputSchema>) {
+  if (!Array.isArray(candidates) || candidates.length > 500) {
+    throw new Error("Unexpected LRCLib search response");
+  }
+
+  const { title, artist, duration } = input;
+  const scoreTrack = createTrackScorer({ title, artist, durationInSeconds: duration }, 2);
+  const ranked = candidates.flatMap((item) => {
+    const parsed = CandidateSchema.safeParse(item);
+    if (!parsed.success) return [];
+    const candidate = parsed.data;
+    const text = candidate.syncedLyrics;
+    if (!text || text.length > 40_000) return [];
+
+    const credits = candidate.artistName.split(/\s*(?:[,;&、]|\bfeat\.?\s+)\s*/i);
+    const score = scoreTrack(candidate.name, [candidate.artistName, ...credits], candidate.duration);
+    return score < 0 ? [] : [{ candidate, text, score }];
+  });
+  ranked.sort((a, b) => b.score - a.score);
+
+  for (const { candidate, text } of ranked) {
+    const lyrics = parseLyrics(text, duration);
+    if (lyrics.length === 0 || lyrics.length > 300) continue;
+    if (lyrics.reduce((total, line) => total + line.text.length, 0) > 18_000) continue;
+    return {
+      lyrics,
+      title: candidate.name,
+      artist: candidate.artistName,
+      album: candidate.albumName,
+      duration: candidate.duration,
+    };
+  }
+  return null;
+}

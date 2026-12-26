@@ -1,0 +1,82 @@
+const assert = require("node:assert/strict");
+const { test } = require("node:test");
+
+process.env.FUNCTIONS_EMULATOR = "true";
+process.env.GCLOUD_PROJECT = "demo-lymo";
+process.env.SPOTIFY_CLIENT_SECRET = "fixture";
+const base = "../../apps/functions/lib/apps/functions/src/integrations/";
+require(base + "../config/firebase");
+const { searchTracks } = require(base + "spotify/client");
+const { chooseSpotifyTrack, spotifyTrackId } = require(base + "spotify/tools/searchSpotify");
+const { chooseSyncedLyrics } = require(base + "lrclib/tools/searchLRCLib");
+const query = { title: "달빛 산책", artist: "테스트 가수", durationInSeconds: 90 };
+const track = {
+  id: "sample_123",
+  name: query.title,
+  artists: [{ name: query.artist }],
+  album: { name: "모의 음반", images: [] },
+  duration_ms: 90_000,
+};
+const input = { title: query.title, artist: query.artist, duration: 90 };
+const lyrics = {
+  name: query.title,
+  artistName: query.artist,
+  albumName: "예시",
+  duration: 90,
+  syncedLyrics: "[00:00.00]테스트 줄 1\n[00:06.50]테스트 줄 2",
+};
+
+test("only usable provider IDs may form a Firestore reference, with or without external_ids", async (t) => {
+  const variants = [
+    { ...track, id: "not/a/document" }, { ...track, id: "" }, { ...track, artists: [] },
+    track, { ...track, external_ids: null }, { ...track, external_ids: { isrc: null } },
+    { ...track, external_ids: { isrc: "a/b" } }, { ...track, external_ids: { isrc: "SAMPLE456" } },
+  ];
+  const api = t.mock.method(globalThis, "fetch", async (url) => {
+    const hostname = new URL(url).hostname;
+    if (hostname === "accounts.spotify.com") return Response.json({ access_token: "sample", expires_in: 60 });
+    assert.equal(hostname, "api.spotify.com");
+    return Response.json({ tracks: { items: variants } });
+  });
+  const tracks = await searchTracks("가상 곡");
+  assert.equal(api.mock.callCount(), 2);
+  assert.deepEqual(tracks.map(spotifyTrackId), [track.id, track.id, track.id, track.id, "SAMPLE456"]);
+});
+
+test("recording labels separate alternate performances even when their lengths match", () => {
+  for (const label of ["(Live)", "[Acoustic]", "- Instrumental", "(Demo Remix)", "(Sped Up)"]) {
+    const variant = { ...track, name: query.title + " " + label };
+    assert.equal(chooseSpotifyTrack([variant], query), null);
+    assert.equal(chooseSpotifyTrack([variant, track], query), track);
+    assert.equal(chooseSpotifyTrack([track, variant], { ...query, title: variant.name }), variant);
+  }
+  assert.equal(chooseSpotifyTrack([track], { ...query, durationInSeconds: 130 }), null);
+  assert.equal(chooseSpotifyTrack([track], { ...query, artist: "다른 가수" }), null);
+  assert.equal(chooseSpotifyTrack([track], { ...query, artist: query.artist + ", 둘째" }), track);
+  const second = { ...track, name: "달빛 산책 (Part 2)" };
+  assert.equal(chooseSpotifyTrack([second], { ...query, title: "달빛 산책 (Part 1)" }), null);
+});
+
+test("title comparisons support full-width letters, bracketed credits and a title that is itself Live", () => {
+  const namedLive = { ...track, name: "Live" };
+  assert.equal(chooseSpotifyTrack([namedLive], { ...query, title: "ＬＩＶＥ" }), namedLive);
+  const feat = { ...track, name: query.title + " (feat. 둘째)" };
+  assert.equal(chooseSpotifyTrack([feat], query), feat);
+  assert.equal(chooseSpotifyTrack([feat, track], query), track);
+});
+
+test("synced lyrics are ranked by title, artist and time, skipping unrelated and unparseable results", () => {
+  const rejected = [
+    null, { ...lyrics, duration: 92.01 }, { ...lyrics, name: "다른 곡" },
+    { ...lyrics, artistName: "다른 가수" }, { ...lyrics, syncedLyrics: "시간 정보 없음" },
+    { ...lyrics, syncedLyrics: null }, { ...lyrics, syncedLyrics: "x".repeat(40_001) },
+    { ...lyrics, name: query.title + " - Live" }, { ...lyrics, name: "" }, { ...lyrics, artistName: "" },
+  ];
+  assert.equal(chooseSyncedLyrics(rejected, input), null);
+  const close = { ...lyrics, albumName: "유사", duration: 92, artistName: query.artist + " & 별" };
+  assert.equal(chooseSyncedLyrics([close], input).album, "유사");
+  const best = chooseSyncedLyrics([...rejected, close, lyrics], input);
+  assert.equal(best.album, "예시");
+  assert.deepEqual(best.lyrics.map(({ start, end }) => [start, end]), [[0, 6.5], [6.5, 90]]);
+  assert.throws(() => chooseSyncedLyrics(Array(501).fill(lyrics), input), /Unexpected/);
+});
