@@ -1172,6 +1172,21 @@ test("a rapid hide and show keeps the original lyric across row renumbering and 
   player.unmount();
 });
 
+test("equivalent final story indices keep the pending manual measurement", t => {
+  const player = trackingPlayer(t, "none", [0, 1, 2, 3]);
+  player.settings(true);
+  player.view.handleViewableItemsChanged({ viewableItems: [{ index: 2 }, { index: 3 }] });
+  player.tick(1);
+  player.view.listRef.current.getLayout = () => undefined;
+  player.layout([1, 2, 4, 5]);
+  player.tick(30);
+  player.layout([1, 2, 4, 5]);
+  player.view.listRef.current.getLayout = () => ({});
+  player.tick(55);
+  assert.deepEqual(player.scrolls, [4]);
+  player.unmount();
+});
+
 test("the settling correction cannot outlive its layout when the new first lyric did not move", t => {
   const plain = [0, 1, 2, 3, 4, 5];
   const player = trackingPlayer(t, "none", plain);

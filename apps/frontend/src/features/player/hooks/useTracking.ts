@@ -97,8 +97,10 @@ export default function useTracking(activeIndex: number, opening: Opening = "non
     };
   }, [cancelJump, lineIndices]);
 
-  // A pending row number is only meaningful for the layout that issued it.
-  useEffect(() => cancelJump, [cancelJump, lineIndices]);
+  // An updated story can replace the array while keeping exactly the same
+  // rows. Only invalidate measurements if the mapping itself changed.
+  const layoutKey = lineIndices?.join(",");
+  useEffect(() => cancelJump, [cancelJump, layoutKey]);
 
   // A playback tick can cancel its own retry, never a later manual jump.
   useEffect(() => {
