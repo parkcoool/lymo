@@ -30,6 +30,8 @@ npm run verify:load -w @lymo/functions
 
 `npm run verify`는 린트, 앱과 서버의 타입 검사, Expo Android 번들, Functions 빌드와 단위 테스트를 실행합니다. APK 생성과 Firebase 통합 검사는 아래에서 따로 진행합니다. 서버 코드를 고친 뒤 단위 테스트만 돌릴 때도 `npm run build -w @lymo/functions`로 컴파일된 코드를 갱신합니다.
 
+Android 13에서 큰 글씨로 가사를 스크롤하면 `ViewGroup.dispatchGetDisplayList`에서 앱이 종료되는 문제를 재현했습니다. Reanimated 4.2.3과 Worklets 0.7.4를 함께 고정해 [화면을 그리는 도중 레이아웃 변경을 미루는 수정](https://github.com/software-mansion/react-native-reanimated/pull/9072)을 적용했습니다. Android용 개발 클라이언트를 다시 빌드해야 합니다. Expo SDK 54가 추천하는 두 버전 범위만 `expo.install.exclude`에 등록했습니다. SDK를 올릴 때 [호환표](https://docs.swmansion.com/react-native-reanimated/docs/guides/compatibility)를 대조하고 이 예외를 다시 검토합니다. `npm ls react-native-reanimated react-native-worklets`로 각 패키지가 한 버전만 설치됐는지 확인합니다.
+
 루트의 [설치 스크립트](../scripts/use-worklets-prefab.mjs)가 Reanimated의 CMake 설정에서 Worklets 라이브러리 경로를 맞춥니다. 설치 스크립트를 생략했다면 `npm run postinstall`을 실행합니다. 경로가 달라졌다는 오류가 나오면 설치한 버전의 CMake 설정과 Prefab 산출물을 먼저 살펴봅니다.
 
 ## 2. Firebase 검증과 실행
