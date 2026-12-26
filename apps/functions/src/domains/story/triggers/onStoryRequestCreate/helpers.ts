@@ -29,7 +29,7 @@ import { getStoryDoc } from "../../tools/getStoryDoc";
 import { ActiveRequest, FinishedStory, publishPreview, REQUEST_RETENTION_MS, storyFields } from "./utils";
 
 const CHECKPOINT_LIFETIME_MS = 24 * 60 * 60 * 1000;
-const GENERATION_VERSION = 4;
+const GENERATION_VERSION = 5;
 
 interface StoryJob {
   owner: string | null;

@@ -22,4 +22,5 @@ export const OutputSchema = z.object({
   value: z.string().nullable().array(),
   preview: z.string().nullable().array(),
   groundedFacts: GroundedFactsSchema,
+  modelId: z.string().optional(),
 });

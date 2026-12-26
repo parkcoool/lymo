@@ -156,6 +156,25 @@ test("retry resumes the missing AI stage and preserves completed checkpoints", a
   assert.equal(result.generation.overview.providerRoute, "vertex-global-adc");
 });
 
+test("resuming completed prose checkpoints keeps the actual model in previews and durable metadata", async () => {
+  const modelId = "gemini-3.5-flash-lite";
+  const checkpoint = {
+    sectionBreaks: [], lyricTranslations: ["초록"], wordNotes: [],
+    overview: { value: "나무", preview: "나무", groundedFacts: [], modelId },
+    sectionNotes: { value: ["나뭇잎"], preview: ["나뭇잎"], groundedFacts: [], modelId },
+  };
+  const result = await generateStory({
+    track: { title: "green", artists: [], album: null, lyrics: { lrclib: [{ text: "Green", start: 0, end: 1 }] } },
+    lyricsProvider: "lrclib", language: "ko", checkpoint, signal: new AbortController().signal,
+    async saveField() { assert.fail("the job already has all stages"); },
+  }, {});
+  for (const stage of ["overview", "sectionNotes"]) {
+    assert.equal(result.generation[stage].modelId, modelId);
+    assert.deepEqual(previewFields(checkpoint).generation[stage], result.generation[stage]);
+  }
+  assert.equal(result.generation.lyricTranslations.modelId, "gemini-3.8-flash");
+});
+
 test("translations and overview publish independently while notes wait, then retry only notes", { timeout: 5_000 }, async () => {
   const lyrics = [
     { text: "달 아래 I keep walking", start: 0, end: 1 },

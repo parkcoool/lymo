@@ -12,7 +12,8 @@ interface Usage {
 // and authentication details and must not be attached to application logs.
 export async function measureGeneration<T extends { usage?: Usage }>(
   task: keyof typeof aiModels,
-  run: () => Promise<T>
+  run: () => Promise<T>,
+  modelId: string = aiModels[task].modelId
 ): Promise<T> {
   const started = Date.now();
   let response: T | undefined;
@@ -22,7 +23,7 @@ export async function measureGeneration<T extends { usage?: Usage }>(
   } finally {
     const usage = response?.usage;
     logger.info("Generation call", {
-      task, model: aiModels[task].modelId, elapsedMs: Date.now() - started, received: !!response,
+      task, model: modelId, elapsedMs: Date.now() - started, received: !!response,
       inputTokens: usage?.inputTokens ?? null,
       outputTokens: usage?.outputTokens ?? null,
       totalTokens: usage?.totalTokens ?? null,

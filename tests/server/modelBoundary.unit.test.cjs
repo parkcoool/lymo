@@ -170,6 +170,26 @@ test("overview adds only the fact tied to an actual provider citation", async ()
   assert.equal(request.output.jsonSchema.properties.facts.maxItems, 3);
 });
 
+test("a failed prose request switches to a fast ungrounded retry with explicit provenance", async () => {
+  const draft = { interpretation: "비가 그친 거리를 보며 기다려요.", facts: [] };
+  const { previewFields } = require(built + "/domains/story/flows/generateStory/flow");
+  modelReplies.push("malformed", JSON.stringify(draft), "malformed", JSON.stringify([{ ...draft, index: 0 }]));
+  const overview = await generateTrackOverviewFlow(wordNotesInput);
+  const sectionNotes = await generateSectionNotesFlow({ ...wordNotesInput, lyrics: [wordNotesInput.lyrics] });
+  assert.deepEqual(sectionNotes.value, [draft.interpretation]);
+  assert.equal(overview.value, draft.interpretation);
+  assert.equal(modelReplies.length, 0);
+  const progress = previewFields({ overview, sectionNotes });
+  for (const [offset, key] of [[-3, "overview"], [-1, "sectionNotes"]]) {
+    const retry = requests.at(offset);
+    assert.equal(requests.at(offset - 1).model, "vertexai/gemini-3.8-flash");
+    assert.equal(retry.model, "vertexai/gemini-3.5-flash-lite");
+    assert.equal(retry.config.googleSearchRetrieval, undefined);
+    assert.equal(retry.config.thinkingConfig.thinkingLevel, "MINIMAL");
+    assert.equal(progress.generation[key].modelId, "gemini-3.5-flash-lite");
+  }
+});
+
 test("facts-only overview retains its source in final output and emits no uncited preview", async () => {
   const claim = "이 녹음은 2018년에 발매됐다.";
   modelReplies.push(citeJson({ interpretation: null, facts: [claim] }, claim));

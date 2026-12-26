@@ -9,7 +9,7 @@ import KnownError from "@/shared/errors/KnownError";
 type GenerationOptions = { abortSignal: AbortSignal };
 type StoryConfig = { language: Language };
 type TrackInfo = { title: string; artists: string[]; album: string | null };
-type GroundedStage<T, Preview = T> = { value: T; preview: Preview; groundedFacts: GroundedFact[] };
+type GroundedStage<T, Preview = T> = { value: T; preview: Preview; groundedFacts: GroundedFact[]; modelId?: string };
 type StoryStages = Pick<GeneratedStoryFields, "sectionBreaks" | "lyricTranslations" | "wordNotes"> & {
   overview: GroundedStage<string, string | null>;
   sectionNotes: GroundedStage<(string | null)[]>;
@@ -61,6 +61,10 @@ export function checkpointFromStory(story: Story): StoryCheckpoint {
   };
 }
 
+function stageMetadata(base: NonNullable<StoryGeneration["overview"]>, stage: GroundedStage<unknown>) {
+  return { ...base, modelId: stage.modelId ?? base.modelId, groundedFacts: stage.groundedFacts };
+}
+
 export function previewFields(
   checkpoint: StoryCheckpoint,
   sectionNotesErrorCode?: ErrorCode,
@@ -72,7 +76,7 @@ export function previewFields(
   const generation: StoryGeneration = {};
   if (overview) {
     readyFields.overview = true;
-    if (configured.overview) generation.overview = { ...configured.overview, groundedFacts: overview.groundedFacts };
+    if (configured.overview) generation.overview = stageMetadata(configured.overview, overview);
   }
   if (plain.lyricTranslations) {
     readyFields.lyricTranslations = true;
@@ -88,7 +92,7 @@ export function previewFields(
   }
   if (sectionNotes) {
     readyFields.sectionNotes = true;
-    generation.sectionNotes = { ...aiModels.sectionNotes, groundedFacts: sectionNotes.groundedFacts };
+    generation.sectionNotes = stageMetadata(aiModels.sectionNotes, sectionNotes);
   }
 
   return {
@@ -216,10 +220,10 @@ export async function generateStory({
     generation: {
       sectionBreaks: { ...aiModels.sectionBreaks, ...(lyrics.length < 2 ? { skipped: true } : {}) },
       ...(sectionNotes ? {
-        sectionNotes: { ...aiModels.sectionNotes, groundedFacts: sectionNotes.groundedFacts },
+        sectionNotes: stageMetadata(aiModels.sectionNotes, sectionNotes),
       } : {}),
       lyricTranslations: aiModels.lyricTranslations,
-      overview: { ...aiModels.overview, groundedFacts: overview.value.groundedFacts },
+      overview: stageMetadata(aiModels.overview, overview.value),
       wordNotes: { ...aiModels.wordNotes, ...(words.value.skipped && { skipped: true }) },
     },
   };
