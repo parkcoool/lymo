@@ -77,7 +77,7 @@ export default function HomeTop({ children }: { children: ReactNode }) {
   return (
     <>
       {content}
-      {granted && !observationError && !observing && deviceMedia && children}
+      {granted && (observationError || (!observing && deviceMedia)) && children}
       {granted && deviceMedia && loadError && (
         <TrackListStatus message="저장된 설정을 불러오지 못했어요." onRetry={retryLoad} />
       )}

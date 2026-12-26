@@ -30,7 +30,8 @@ function clock(seconds: number) {
 }
 
 function describe(item: CatalogItem) {
-  const parts = [clock(item.durationInSeconds), item.timed ? "싱크 가사" : "읽기 전용"];
+  const parts = [clock(item.durationInSeconds)];
+  if (item.source !== "saved" || item.lineCount) parts.push(item.timed ? "싱크 가사" : "읽기 전용");
   if (item.lineCount) parts.push(`${item.lineCount}줄`);
   if (typeof item.firstLineAt === "number") parts.push(`첫 줄 ${clock(item.firstLineAt)}`);
   if (item.source === "saved") parts.push("Lymo");

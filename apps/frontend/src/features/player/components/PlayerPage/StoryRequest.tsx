@@ -19,14 +19,17 @@ interface StoryRequestProps {
 
 export default function StoryRequest({ track, deviceMedia, savedStory, selectedStoryId, language, initialLine }: StoryRequestProps) {
   const { user } = useUserStore();
+  // A few old records contain only a written overview. They remain useful
+  // even when no line is available to translate or synchronize.
+  const hasLyrics = Object.values(track.data.lyrics).some(lines => !!lines?.length);
   const { data, error, isFetching, retry } = useRequestStoryQuery(
     track,
     language,
     user?.uid ?? "",
-    savedStory === null || savedStory?.data.sectionNotesStatus === "FAILED"
+    hasLyrics && (savedStory === null || savedStory?.data.sectionNotesStatus === "FAILED")
   );
   const lookup = savedStory === undefined;
-  const result = getStoryPresentation(savedStory ?? null, lookup ? undefined : data, isFetching);
+  const result = getStoryPresentation(savedStory ?? null, lookup || !hasLyrics ? undefined : data, isFetching);
   const retryAll = () => retry({ mode: "all" });
   const sectionNotesAttempt = result.story?.data.sectionNotesAttempt;
   const retrySectionNotes = sectionNotesAttempt
@@ -42,8 +45,8 @@ export default function StoryRequest({ track, deviceMedia, savedStory, selectedS
       track={track}
       story={result.story}
       isCompleted={result.isStored}
-      overviewReady={result.overviewReady || (!!error && !isFetching)}
-      generation={lookup ? undefined : {
+      overviewReady={result.overviewReady || (!hasLyrics && !lookup) || (!!error && !isFetching)}
+      generation={lookup || !hasLyrics ? undefined : {
         translationsReady: result.translationsReady,
         sectionNotesStatus: result.sectionNotesStatus,
         requestFailed: !!error && !result.isStored && !isFetching,

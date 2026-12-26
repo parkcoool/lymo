@@ -95,7 +95,6 @@ export default function PlayerView({
   const close = () => setMenu(undefined);
   const showLine = useCallback((index: number) => setMenu(index), []);
   const timed = track?.data.lyricsTiming !== "plain";
-  const device = timed && !!deviceMedia;
   const delay = useTimestampDelayInSeconds(track?.id);
   const sections = useProcessLyrics({ story: story?.data, track: track?.data });
   const rows = useMemo<LyricRow[]>(() => sections.flatMap((section, sectionIndex) =>
@@ -103,6 +102,8 @@ export default function PlayerView({
       lyric, sectionIndex, note: index === 0 ? section.note : null,
       facts: index === 0 ? section.facts : undefined, startsSection: index === 0,
     }))), [sections]);
+  const emptyLyrics = !!track && !rows.length;
+  const device = timed && !emptyLyrics && !!deviceMedia;
   const annotations = setting.showSectionNotes && setting.readingMode !== "listen";
   const { items: listRows, indices } = useMemo(() => readerItems(rows, annotations), [rows, annotations]);
   const { frame, getReactionTime } = usePlaybackFrame(
@@ -111,7 +112,7 @@ export default function PlayerView({
   const example = useSample(sample, rows.length, initialLine, menu !== undefined);
   const activeIndex = sample ? example.line : frame?.activeIndex ?? -1;
   const noOverview = !story?.data.overview?.trim() && (overviewReady || generation?.requestFailed);
-  const listen = setting.readingMode === "listen";
+  const listen = setting.readingMode === "listen" && !emptyLyrics;
   const opening = noOverview || listen ? "unavailable" : !isCompleted && device && track
     ? !generation ? "lookup" : overviewReady ? "readable" : "waiting"
     : "none";
@@ -195,11 +196,11 @@ export default function PlayerView({
     } else if (track) suggestSearch(track.data.title, track.data.artists[0]);
     router.dismissTo("/search");
   };
-  const header = compact && title ? title : sample ? "무음 예시" : !timed ? "읽기 전용" : device ? paused ? "자동 이동 꺼짐" : "가사 연동 중" : "가사 해석";
+  const header = compact && title ? title : sample ? "무음 예시" : emptyLyrics ? "곡 정보" : !timed ? "읽기 전용" : device ? paused ? "자동 이동 꺼짐" : "가사 연동 중" : "가사 해석";
   const detailIndex = typeof menu === "number" ? menu : undefined;
   return (
     <View style={styles.wrapper}>
-      <HeaderConfig backgroundColor={compact ? colors.background : background} title={header} trackId={timed && !track?.id.startsWith("choice-") ? track?.id : undefined}
+      <HeaderConfig backgroundColor={compact ? colors.background : background} title={header} trackId={timed && !emptyLyrics && !track?.id.startsWith("choice-") ? track?.id : undefined}
         language={target} position={position} sample={sample} settingsOpen={menu === "settings"} onSettingsChange={open => setMenu(open ? "settings" : undefined)}
         onDisplay={() => setMenu("reading")} onFind={rows.length ? () => setMenu("find") : undefined}
         onToggle={device && track ? toggleFollow : undefined} paused={paused} />
@@ -236,19 +237,20 @@ export default function PlayerView({
                 sample={sample} publishedAt={track?.data.publishedAt}>
                 {story && isCompleted && !sample && <Favorite storyId={story.id} favoriteCount={story.data.stats.favoriteCount} />}
               </Intro>
-              {!sample && !story && !generation &&
+              {!sample && !story && !generation && !overviewReady &&
                 <View style={styles.loading}>
                   <ActivityIndicator color={colors.accent} size="small" />
                   <Text style={styles.status} accessibilityLiveRegion="polite">{!track ? "곡 정보를 찾고 있어요." :
                     "해석을 준비하고 있어요."}</Text>
                 </View>}
-              {track && <View style={styles.modes}><ModeSwitch /></View>}
+              {track && !emptyLyrics && <View style={styles.modes}><ModeSwitch /></View>}
               {track && !listen && <Overview overview={story?.data.overview} ai={story?.data.userId === "bot"}
                 facts={story?.data.generation?.overview?.groundedFacts} ready={overviewReady}
                 onExpand={tracking.handleExpand} />}
-              {generation && <GenerationStatus {...generation} failure={failure} onSearch={findVersion} />}
-              {!timed && <Text style={styles.helper}>시간 정보가 없어요. 원하는 줄로 직접 이동할 수 있어요.</Text>}
-              {deviceMedia && !failure?.searchFirst && <Pressable accessibilityRole="button" onPress={findVersion} style={styles.alternate}>
+              {!emptyLyrics && generation && <GenerationStatus {...generation} failure={failure} onSearch={findVersion} />}
+              {emptyLyrics && <Text style={styles.helper}>이 버전에는 가사가 없어요.</Text>}
+              {!timed && !emptyLyrics && <Text style={styles.helper}>시간 정보가 없어요. 원하는 줄로 직접 이동할 수 있어요.</Text>}
+              {(emptyLyrics || deviceMedia) && (!failure?.searchFirst || emptyLyrics) && <Pressable accessibilityRole="button" onPress={findVersion} style={styles.alternate}>
                 <Glyph name="search" color={colors.accent} size={17} />
                 <Text style={styles.action}>다른 버전 찾기</Text>
               </Pressable>}
@@ -265,7 +267,7 @@ export default function PlayerView({
               sectionSpace={item.row.startsSection && listRows[indices[item.line] - 1]?.kind !== "note"} />}
           ListFooterComponent={<>
             {story && !sample && <StoryInfo story={story} isCompleted={isCompleted} />}
-            <LyricsFooter provider={sample ? undefined : story?.data.lyricsProvider} />
+            {!emptyLyrics && <LyricsFooter provider={sample ? undefined : story?.data.lyricsProvider} />}
           </>}
         />
         {compact && <LinearGradient pointerEvents="none" colors={[colors.background, "#0E0E1000"]} style={styles.topShade} />}

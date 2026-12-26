@@ -390,7 +390,7 @@ test("section sources follow the saved note index even when old boundaries are r
   assert.equal(second.facts[0].claim, "둘째 사실");
 });
 
-function loadHomeConnect(frequency, insightConsent = false, ready = true) {
+function loadHomeConnect(frequency, insightConsent = false, ready = true, observationError = false) {
   const events = [];
   let setting = { notificationFrequency: frequency, insightConsent };
   const element = (type, props) => ({ type, props });
@@ -413,7 +413,7 @@ function loadHomeConnect(frequency, insightConsent = false, ready = true) {
         case "@/entities/deviceMedia/hooks/useCheckNotificationListenerPermission":
           return { default: () => true };
         case "@/entities/deviceMedia/models/deviceMediaStore":
-          return { useDeviceMediaStore: () => ({ deviceMedia: { title: "Song" } }) };
+          return { useDeviceMediaStore: () => ({ observationError, deviceMedia: observationError ? undefined : { title: "Song" } }) };
         case "@/entities/setting/models/settingStore":
           return {
             useSettingStore: () => ({
@@ -433,7 +433,7 @@ function loadHomeConnect(frequency, insightConsent = false, ready = true) {
   function render() {
     const [media, resume, , sheet] = HomeTop({ children: "resume" }).props.children;
     assert.equal(resume, "resume");
-    return { connect: media.props.onConnect, disabled: media.props.connectDisabled, choose: sheet.props.onChoice };
+    return { resume, connect: media.props.onConnect, disabled: media.props.connectDisabled, choose: sheet.props.onChoice };
   }
 
   return {
@@ -446,6 +446,12 @@ function loadHomeConnect(frequency, insightConsent = false, ready = true) {
     },
   };
 }
+
+test("device observation errors leave the manual reading shortcut accessible", () => {
+  const home = loadHomeConnect(undefined, false, true, true);
+  assert.equal(home.resume, "resume");
+  assert.equal(home.connect, undefined);
+});
 
 test("declining optional notifications completes the first connection without another tap", () => {
   const home = loadHomeConnect(undefined);
@@ -646,7 +652,7 @@ test("the partial-failure screen checks progress on reentry and retries only not
 
   const sectionNotesAttempt = "7e53ac0d-5adc-44f4-9b52-4e94b256577e";
   const view = StoryRequest({
-    track: { id: "track", data: {} },
+    track: { id: "track", data: { lyrics: { lrclib: lyrics } } },
     savedStory: { id: "stored", data: { overview: "소개", sectionNotesStatus: "FAILED", sectionNotesAttempt } },
   });
 
@@ -659,6 +665,15 @@ test("the partial-failure screen checks progress on reentry and retries only not
   assert.equal(sent.length, 1);
   assert.equal(sent[0].mode, "sectionNotes");
   assert.equal(sent[0].attempt, sectionNotesAttempt);
+
+  const noLines = { id: "old", data: { lyrics: { lrclib: [] } } };
+  for (const stored of [null, { id: "old-story", data: { overview: "곡 소개", sectionNotesStatus: "FAILED" } }]) {
+    const empty = StoryRequest({ track: noLines, savedStory: stored });
+    assert.equal(subscribed, false);
+    assert.equal(empty.props.generation, undefined);
+    assert.equal(empty.props.overviewReady, true);
+    assert.equal(empty.props.story?.data.overview, stored?.data.overview);
+  }
 });
 
 test("the new preview keeps a facts-only overview while accepting legacy preview fields", () => {
