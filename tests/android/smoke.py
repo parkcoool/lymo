@@ -213,6 +213,25 @@ def exercise_scroll():
 
     set_follow(True)
     wait_for("My shadow waits by the railing", selected=True)
+
+    # Exercise both sides of the album collapse while a paused session keeps
+    # the first line selected. Android must keep the same native list alive
+    # when FlashList begins or stops maintaining the visible row.
+    for _ in range(3):
+        for _ in range(5):
+            swipe(False, 275)
+            if any(n.get("content-desc") == "표지에서 곡 정보 보기" for n in nodes()):
+                break
+        else:
+            raise RuntimeError("Could not return to the full album header")
+        check_focus()
+        swipe(True, 320)
+        wait_for("곡 정보 보기, 달빛 산책")
+        check_focus()
+    set_follow(False)
+    set_follow(True)
+    wait_for("My shadow waits by the railing", selected=True)
+    print("PASS  Album header collapses and expands three times in the same player", flush=True)
     clock(500, paused=False)
     wait_for("이모지 반응")
     for _ in range(3):
