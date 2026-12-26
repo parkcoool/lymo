@@ -18,23 +18,24 @@ const IndexedTranslationsSchema = z.object({
 
 const japaneseTiming = "Respect the timing even if it changes the expected story. For Japanese, Xのうちに means during X (while X still lasts), Xになる前に means before X begins, and X過ぎ means just after X. Keep negation attached to the right verb.\n";
 
+// Only omit a complete run of sung syllables. Removing a repeated prefix
+// or suffix inside a word can lose meaning (なれなれなれしあわせになれ)
+// or a sustained ending (どこにもいかないいい). Keep the original when
+// any part is unrecognized. The model still receives the original lyrics.
+function withoutScat(run: string) {
+  const remaining = run
+    .replace(/(?:シュビドゥバ|しゅびどぅば)ー*/gu, "")
+    .replace(/(.)\1{2,}ー*/gu, "")
+    .replace(/([ラリルレロらりるれろ]{2,3})\1{2,}ー*/gu, "");
+  return remaining ? run : "";
+}
+
 // Only reject an all-null response when the passage contains meaningful
 // words. Backing vocals on an otherwise monolingual track are allowed.
 function needsTranslation(text: string, language: "ko" | "en") {
-  // Count evidence after taking out repeated kana sounds. Two different
-  // refrains on one line should not turn it into a required translation.
-  // Limit this to common vocables. Repetition in a phrase such as
-  // もっともっともっと遠くへ行こう carries meaning and is not noise.
   const normalized = text.normalize("NFKC");
   const phrase = /\p{Script=Han}/u.test(normalized) ? normalized
-    : normalized
-      // A leading run of three can straddle words (パパパンがたべたい).
-      // Multi-syllable refrains can be attached to either end of a phrase.
-      .replace(/(?<![\p{L}\p{M}])([\p{Script=Katakana}\p{Script=Hiragana}])\1{3,}ー*/gu, "")
-      .replace(/(?<![\p{L}\p{M}])([ラリルレロナパらりるれろなぱ]{2,3})\1{2,}ー*/gu, "")
-      .replace(/([ラリルレロナパらりるれろなぱ]{2,3})\1{2,}ー*(?![\p{L}\p{M}])/gu, "")
-      // Keep the final vowel of the word when the singer sustains it.
-      .replace(/([\p{Script=Katakana}\p{Script=Hiragana}])\1{2,}ー*(?![\p{L}\p{M}])/gu, "$1");
+    : normalized.replace(/[\p{Script=Katakana}\p{Script=Hiragana}ー]+/gu, withoutScat);
   const cjk = phrase.match(/[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/gu) ?? [];
   // A short aside such as "(Oh)" does not erase a complete sentence.
   if (cjk.length >= 8 && new Set(cjk).size >= 6 &&
