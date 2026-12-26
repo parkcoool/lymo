@@ -78,6 +78,32 @@ for (const record of [evidence.baseline, evidence.candidate]) {
 }
 
 const verification = read("docs/verification.md");
+const android = JSON.parse(read("docs/evidence/android-1.1.json"));
+assert.deepEqual(android.builds.map(b => b.versionCode), [75, 77]);
+const rows = verification.split("\n").filter(line => line.startsWith("| "));
+function checkCell(title, index, value) {
+  const row = rows.find(line => line.startsWith("| " + title + " |"));
+  assert.ok(row, "Missing Android measurement " + title);
+  assert.equal(row.split("|")[index + 2].trim(), value, title);
+}
+for (const [i, build] of android.builds.entries()) {
+  assert.match(build.sha256, /^[a-f0-9]{64}$/);
+  const fmt = n => n.toLocaleString("en-US");
+  const median = values => {
+    assert.equal(values.length, 10);
+    assert.ok(values.every(x => Number.isSafeInteger(x) && x > 0));
+    const sorted = values.toSorted((a, b) => a - b);
+    return (sorted[4] + sorted[5]) / 2;
+  };
+  checkCell("Play가 예상한 새 설치 다운로드", i, fmt(build.playEstimateMB) + "MB");
+  checkCell("개발자가 올린 전체 번들", i, fmt(build.bundleBytes) + "바이트");
+  checkCell("번들 내부 DEX 원본 합계", i, fmt(build.dexBytes) + "바이트");
+  checkCell("Android 시작 시간 중앙값", i, median(build.totalMs) + "ms");
+  checkCell("홈에 달이 나타날 때까지 중앙값", i, median(build.moonMs) + "ms");
+  checkCell("해석 미리 보기 버튼까지 중앙값", i, median(build.previewMs) + "ms");
+  checkCell("시작 직후 앱 메모리 PSS 중앙값", i, fmt(median(build.pssKB)) + "KB");
+}
+
 const track = JSON.parse(read("docs/evidence/track-load.json"));
 for (const sample of [track.baseline, track.candidate]) {
   assert.match(sample.revision, /^[a-f0-9]{40}$/);
