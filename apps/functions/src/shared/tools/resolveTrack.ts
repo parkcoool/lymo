@@ -3,10 +3,8 @@ import { TrackIdSchema, type TrackSearch } from "@lymo/schemas/functions";
 import admin from "firebase-admin";
 import { logger } from "firebase-functions";
 
-import { createTrackScorer } from "@/shared/utils/trackMatch";
-
 import { getTrackDoc } from "./getTrackDoc";
-import { indexedRecording, nearbySeconds, providerSearch } from "./recordingIndex";
+import { AMBIGUOUS, indexedRecording, nearbySeconds, providerSearch, recordingScorer } from "./recordingIndex";
 
 const fields = TrackSummarySchema.pick({ title: true, artists: true, durationInSeconds: true });
 
@@ -16,7 +14,7 @@ async function existingRecording(input: TrackSearch) {
   const seconds = nearbySeconds(input.durationInSeconds);
   const matches = await admin.firestore().collection("trackSummaries")
     .where("durationInSeconds", "in", seconds).where("title", "==", input.title).limit(12).get();
-  const score = createTrackScorer(input, 2);
+  const score = recordingScorer(input);
   const rankCandidates = (docs: typeof matches.docs) => docs.flatMap(doc => {
     const parsed = fields.safeParse(doc.data());
     if (!parsed.success || !TrackIdSchema.safeParse(doc.id).success) return [];
@@ -44,7 +42,9 @@ async function existingRecording(input: TrackSearch) {
 }
 
 export async function findRecording(input: TrackSearch) {
-  return await indexedRecording(input) ?? existingRecording(input);
+  const indexed = await indexedRecording(input);
+  if (indexed === AMBIGUOUS) return null;
+  return indexed ?? existingRecording(input);
 }
 
 export async function resolveTrack(input: TrackSearch) {

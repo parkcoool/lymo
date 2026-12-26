@@ -190,7 +190,7 @@ test("a common legacy title finds the matching artist beyond the first twelve re
 });
 
 const { createTrackDoc } = require(base + "shared/tools/createTrackDoc");
-const { indexedRecording } = require(base + "shared/tools/recordingIndex");
+const { AMBIGUOUS, indexedRecording } = require(base + "shared/tools/recordingIndex");
 function recording(durationInSeconds, artists = ["Choir"]) {
   return {
     title: "Room", artists, durationInSeconds, album: null, albumArt: "",
@@ -222,7 +222,7 @@ test("equivalent artist separators use the same recording, but an equal-distance
   assert.equal(data.has("tracks/catalog-second"), false);
   await createTrackDoc("longer", recording(204, ["Alpha", "Beta"]));
   const query = { title: "Room", artist: "Alpha, Beta", durationInSeconds: 202 };
-  assert.equal(await indexedRecording(query), null);
+  assert.equal(await indexedRecording(query), AMBIGUOUS);
   assert.equal((await indexedRecording({ ...query, durationInSeconds: 203 })).id, "longer");
 });
 
@@ -236,4 +236,38 @@ test("an invalid legacy body does not stop a fresh search", async t => {
   const reply = await retrieveTrack({ title: "Room", artist: "Choir", durationInSeconds: 200 });
   assert.equal(reply.error, "EXTERNAL_TRACK_NOT_FOUND");
   assert.equal(call.mock.callCount(), 1);
+});
+
+test("the order of catalog artist arrays and joined credit labels never splits the recording", async t => {
+  const store = fakeStore(t);
+  for (const first of [true, false]) {
+    store.clear();
+    const a = recording(200, ["Alpha x Beta"]), b = recording(200, ["Alpha", "Beta"]);
+    await createTrackDoc("one", first ? a : b);
+    const saved = await createTrackDoc("two", first ? b : a);
+    assert.equal(saved.id, "one");
+    assert.equal(store.has("tracks/two"), false);
+  }
+});
+
+test("a tie stays unresolved even when a case-sensitive summary query would select a single title", async t => {
+  fakeStore(t);
+  const { findRecording } = require(base + "shared/tools/resolveTrack");
+  await createTrackDoc("one", recording(200));
+  await createTrackDoc("two", { ...recording(204), title: "ROOM" });
+  assert.equal(await findRecording({ title: "Room", artist: "Choir", durationInSeconds: 202 }), null);
+});
+
+test("two recordings with reversed roles remain independently discoverable at the same second", async t => {
+  fakeStore(t);
+  const { findRecording } = require(base + "shared/tools/resolveTrack");
+  for (const [lead, guest] of [["Red", "Blue"], ["Blue", "Red"]]) {
+    await createTrackDoc(lead, { ...recording(200, [lead]), title: "Room (feat. " + guest + ")" });
+  }
+  for (const [lead, guest] of [["Red", "Blue"], ["Blue", "Red"]]) {
+    const found = await findRecording({
+      title: ("Room (feat. " + guest + ")").toUpperCase(), artist: lead.toUpperCase(), durationInSeconds: 201,
+    });
+    assert.equal(found.id, lead);
+  }
 });

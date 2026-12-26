@@ -4,7 +4,7 @@ import admin from "firebase-admin";
 
 import KnownError from "@/shared/errors/KnownError";
 
-import { indexedRecording, providerSearch, recordingRef } from "./recordingIndex";
+import { AMBIGUOUS, indexedRecording, providerSearch, recordingRef } from "./recordingIndex";
 import { trackSummary } from "./trackSummary";
 
 export async function createTrackDoc(trackId: string, candidate: Track) {
@@ -15,7 +15,7 @@ export async function createTrackDoc(trackId: string, candidate: Track) {
 
   return db.runTransaction(async (tx) => {
     const indexed = await indexedRecording(input, tx);
-    if (indexed) return indexed;
+    if (indexed && indexed !== AMBIGUOUS) return indexed;
     const existing = (await tx.get(trackRef)).data();
     const parsed = TrackSchema.safeParse(existing ?? candidate);
     if (!parsed.success) throw new KnownError(ERROR_CODES.TRACK_LOOKUP_FAILED);
@@ -24,7 +24,8 @@ export async function createTrackDoc(trackId: string, candidate: Track) {
     tx.set(summaryRef, trackSummary(track));
     // Index the provider's verified fields, never the raw player query.
     const second = Math.round(track.durationInSeconds);
-    tx.set(recordingRef(providerSearch(track)), { ["s" + second]: trackId }, { merge: true });
+    // Two recordings can share a duration and credits but swap guest roles.
+    tx.set(recordingRef(providerSearch(track)), { [`s${second}_${trackId}`]: trackId }, { merge: true });
     return { id: trackId, data: track };
   });
 }
