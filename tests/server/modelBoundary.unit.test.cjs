@@ -102,7 +102,7 @@ test("translation retries omitted Japanese and Chinese lines without translating
     assert.equal(requests.at(-1).system.includes("Xのうちに"), language === "ko");
     assert.equal(modelReplies.length, 0);
   }
-  for (const text of ["ララララ ララララ", "シュビドゥバ シュビドゥバ", "シュビドゥバシュビドゥバ (Oh)"]) {
+  for (const text of ["ララララ ララララ", "シュビドゥバ シュビドゥバ", "シュビドゥバシュビドゥバ (Oh)", "しゅびどぅば しゅびどぅば"]) {
     modelReplies.push(JSON.stringify([{ index: 0, text: null }]));
     assert.deepEqual(await generateLyricsTranslationsFlow({
       lyrics: [line(text)], config: { language: "ko" },

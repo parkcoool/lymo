@@ -22,10 +22,10 @@ const japaneseTiming = "Respect the timing even if it changes the expected story
 // words. Backing vocals on an otherwise monolingual track are allowed.
 function needsTranslation(text: string, language: "ko" | "en") {
   const cjk = text.match(/[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/gu) ?? [];
-  // Do not mistake katakana backing vocals for a missing sentence. A short
+  // Do not mistake repeated kana vocals for a missing sentence. A short
   // aside such as "(Oh)" does not erase evidence in the rest of the line.
   if (cjk.length >= 8 && new Set(cjk).size >= 6 &&
-      !/^([\p{Script=Katakana}]{2,7})\1+$/u.test(cjk.join(""))) return true;
+      !/^([\p{Script=Katakana}\p{Script=Hiragana}]{2,7})\1+$/u.test(cjk.join(""))) return true;
   const words = text.toLowerCase().match(/[a-z]+|[가-힣]+/gu) ?? [];
   if (language === "ko") {
     const english = words.filter(word =>
