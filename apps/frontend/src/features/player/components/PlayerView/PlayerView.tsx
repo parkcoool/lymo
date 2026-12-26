@@ -222,7 +222,7 @@ export default function PlayerView({
   const detailIndex = typeof menu === "number" ? menu : undefined;
   const reportFor = (line?: number) => {
     if (sample || !track || story?.data.userId !== "bot") return;
-    const version = reportVersion(story.data, isCompleted, openingVisible && !listen, line);
+    const version = reportVersion(story.data, isCompleted, openingVisible && (!listen || menu === "album"), line);
     if (!version) return;
     return (back?: ReportTarget["back"]) => setMenu({
       back, title: track.data.title, artwork: track.data.albumArt,
@@ -342,6 +342,7 @@ export default function PlayerView({
       {typeof menu === "object" && <ReportStory target={menu} onClose={close}
         onBack={menu.back === undefined ? undefined : () => setMenu(menu.back)} />}
       {menu === "album" && track && <TrackNotes track={track.data} story={story} sample={sample} tint={background}
+        fallbackAlbum={deviceMedia?.album} onReport={reportWhole && (() => reportWhole("album"))}
         image={cover?.image} uri={cover?.inline} ready={overviewReady || !!generation?.requestFailed}
         onClose={close} onSearch={() => { close(); findVersion(); }} />}
       {menu === "reading" && <ReadingOptions onClose={close} />}

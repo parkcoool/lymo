@@ -23,7 +23,7 @@ const send = userMutation<ReportStoryInput, ReportStoryOutput>("reportStory");
 export type ReportTarget = {
   title: string;
   artwork: string;
-  back?: number | "settings";
+  back?: number | "settings" | "album";
   input: Omit<ReportStoryInput, "reason">;
 };
 
