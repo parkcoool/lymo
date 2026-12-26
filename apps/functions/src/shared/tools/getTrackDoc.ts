@@ -10,5 +10,6 @@ export async function getTrackDoc(input: RetrieveTrackInput): Promise<{ id: stri
 
   const snapshot = await admin.firestore().collection("tracks").doc(trackId).get();
   if (!snapshot.exists) return null;
-  return { id: snapshot.id, data: TrackSchema.parse(snapshot.data()) };
+  const parsed = TrackSchema.safeParse(snapshot.data());
+  return parsed.success ? { id: snapshot.id, data: parsed.data } : null;
 }

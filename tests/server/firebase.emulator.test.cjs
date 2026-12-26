@@ -402,8 +402,8 @@ test("different providers racing on a new recording share one private key and pu
   };
   const other = { ...track, title: variant.title, durationInSeconds: 89 };
   const [a, b] = await Promise.all([
-    createTrackDoc("test-catalog", track, input),
-    createTrackDoc("lrclib-test", other, variant),
+    createTrackDoc("test-catalog", track),
+    createTrackDoc("lrclib-test", other),
   ]);
   assert.deepEqual(a, b);
   for (const name of ["tracks", "trackSummaries"]) {
@@ -417,7 +417,7 @@ test("different providers racing on a new recording share one private key and pu
   const client = env.authenticatedContext("signed-in").firestore().doc(ref.path);
   await assertFails(client.get());
   await assertFails(client.set({ s88: "replacement" }));
-  await createTrackDoc("test-long", { ...track, durationInSeconds: 115 }, { ...input, durationInSeconds: 115 });
+  await createTrackDoc("test-long", { ...track, durationInSeconds: 115 });
   assert.equal((await indexedRecording(input)).id, a.id);
   assert.equal((await indexedRecording({ ...variant, durationInSeconds: 116 })).id, "test-long");
 });

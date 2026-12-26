@@ -6,16 +6,16 @@ import { logger } from "firebase-functions";
 import { createTrackScorer } from "@/shared/utils/trackMatch";
 
 import { getTrackDoc } from "./getTrackDoc";
-import { indexedRecording, nearbySeconds } from "./recordingIndex";
+import { indexedRecording, nearbySeconds, providerSearch } from "./recordingIndex";
 
 const fields = TrackSummarySchema.pick({ title: true, artists: true, durationInSeconds: true });
 
 // A cache miss may mean the media player rounded the same track differently.
 // Check the full document before reusing a summary. Never issue an unbounded catalog scan.
-export async function existingRecording(input: TrackSearch, titleKey = input.title) {
+async function existingRecording(input: TrackSearch) {
   const seconds = nearbySeconds(input.durationInSeconds);
   const matches = await admin.firestore().collection("trackSummaries")
-    .where("durationInSeconds", "in", seconds).where("title", "==", titleKey).limit(12).get();
+    .where("durationInSeconds", "in", seconds).where("title", "==", input.title).limit(12).get();
   const score = createTrackScorer(input, 2);
   const rankCandidates = (docs: typeof matches.docs) => docs.flatMap(doc => {
     const parsed = fields.safeParse(doc.data());
@@ -43,8 +43,12 @@ export async function existingRecording(input: TrackSearch, titleKey = input.tit
   return score(title, artists, durationInSeconds) >= 1 ? stored : null;
 }
 
+export async function findRecording(input: TrackSearch) {
+  return await indexedRecording(input) ?? existingRecording(input);
+}
+
 export async function resolveTrack(input: TrackSearch) {
-  const stored = await indexedRecording(input) ?? await existingRecording(input);
+  const stored = await findRecording(input);
   if (stored) return { stored, metadata: null };
 
   // A normal empty result and an outage have different meanings. In particular,
@@ -56,5 +60,13 @@ export async function resolveTrack(input: TrackSearch) {
     if (status !== 0) logger.warn("Spotify catalog unavailable", { status: status ?? "unknown" });
     return undefined;
   });
-  return { metadata, stored: metadata ? await getTrackDoc({ trackId: metadata.id }) : null };
+  if (!metadata) return { metadata, stored: null };
+  const byId = await getTrackDoc({ trackId: metadata.id });
+  if (byId) return { metadata, stored: byId };
+  // The catalog can correct the player's title, artist or duration. Recheck
+  // before fetching lyrics so recovery does not create a second public track.
+  const verified = providerSearch(metadata);
+  const changed = input.title !== verified.title || input.artist !== verified.artist ||
+    input.durationInSeconds !== verified.durationInSeconds;
+  return { metadata, stored: changed ? await findRecording(verified) : null };
 }

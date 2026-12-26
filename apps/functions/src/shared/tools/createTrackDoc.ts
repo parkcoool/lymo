@@ -1,11 +1,14 @@
 import { TrackSchema, type Track } from "@lymo/schemas/doc";
-import type { TrackSearch } from "@lymo/schemas/functions";
+import { ERROR_CODES } from "@lymo/schemas/error";
 import admin from "firebase-admin";
 
-import { indexedRecording, recordingRef, sameRecording } from "./recordingIndex";
+import KnownError from "@/shared/errors/KnownError";
+
+import { indexedRecording, providerSearch, recordingRef } from "./recordingIndex";
 import { trackSummary } from "./trackSummary";
 
-export async function createTrackDoc(trackId: string, candidate: Track, input: TrackSearch) {
+export async function createTrackDoc(trackId: string, candidate: Track) {
+  const input = providerSearch(candidate);
   const db = admin.firestore();
   const trackRef = db.collection("tracks").doc(trackId);
   const summaryRef = db.collection("trackSummaries").doc(trackId);
@@ -14,14 +17,14 @@ export async function createTrackDoc(trackId: string, candidate: Track, input: T
     const indexed = await indexedRecording(input, tx);
     if (indexed) return indexed;
     const existing = (await tx.get(trackRef)).data();
-    const track = existing ? TrackSchema.parse(existing) : candidate;
+    const parsed = TrackSchema.safeParse(existing ?? candidate);
+    if (!parsed.success) throw new KnownError(ERROR_CODES.TRACK_LOOKUP_FAILED);
+    const track = parsed.data;
     if (!existing) tx.create(trackRef, track);
     tx.set(summaryRef, trackSummary(track));
-    // The index only links exact recordings. Do not promote a fuzzy match.
-    if (sameRecording(input, track)) {
-      const second = Math.round(track.durationInSeconds);
-      tx.set(recordingRef(input), { ["s" + second]: trackId }, { merge: true });
-    }
+    // Index the provider's verified fields, never the raw player query.
+    const second = Math.round(track.durationInSeconds);
+    tx.set(recordingRef(providerSearch(track)), { ["s" + second]: trackId }, { merge: true });
     return { id: trackId, data: track };
   });
 }

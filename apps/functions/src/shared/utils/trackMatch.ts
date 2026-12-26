@@ -55,6 +55,14 @@ function credits(names: string | string[], guest: string | undefined, official: 
   return { ordered: parts.join("\n"), members: [...parts].sort().join("\n"), parts, guests: [...guests] };
 }
 
+// Indexing can group alternate credit separators. The lookup still verifies the
+// complete stored recording, including the guest and the edition, before reuse.
+export function recordingIdentity(input: TrackSearch) {
+  const { title, guest } = titleParts(input.title);
+  const { members } = credits(input.artist, guest, []);
+  return [title, members] as const;
+}
+
 type Credits = ReturnType<typeof credits>;
 
 function subset(a: string[], b: string[]) {

@@ -8,6 +8,7 @@ import { createTrackDoc } from "@/shared/tools/createTrackDoc";
 import { getTrackDoc } from "@/shared/tools/getTrackDoc";
 
 import { createRetrieveTrackCacheDoc } from "./createRetrieveTrackCacheDoc";
+import { providerSearch } from "./recordingIndex";
 
 type Metadata = NonNullable<Awaited<ReturnType<typeof import("./resolveTrack").resolveTrack>>["metadata"]>;
 
@@ -38,7 +39,7 @@ export async function getOrCreateTrack(input: RetrieveTrackInput): Promise<{ id:
   if ("trackId" in input) throw new KnownError(ERROR_CODES.TRACK_NOT_FOUND);
 
   // Stored tracks need only Firestore. No model registration on the fast path.
-  const { resolveTrack, existingRecording } = await import("./resolveTrack.js");
+  const { resolveTrack, findRecording } = await import("./resolveTrack.js");
   const { stored, metadata } = await resolveTrack(input);
   if (stored) {
     await createRetrieveTrackCacheDoc({ ...input, trackId: stored.id });
@@ -52,8 +53,8 @@ export async function getOrCreateTrack(input: RetrieveTrackInput): Promise<{ id:
   });
   // Players frequently uppercase titles or collapse whitespace. Query the original
   // provider spelling too, so a fallback does not split existing likes and stories.
-  if (fields.title !== input.title) {
-    const original = await existingRecording(input, fields.title);
+  if (metadata === undefined) {
+    const original = await findRecording(providerSearch(fields));
     if (original) {
       await createRetrieveTrackCacheDoc({ ...input, trackId: original.id });
       return original;
@@ -66,7 +67,7 @@ export async function getOrCreateTrack(input: RetrieveTrackInput): Promise<{ id:
     stats: { favoriteCount: 0, viewCount: 0 },
     storyCount: 0,
   });
-  const saved = await createTrackDoc(trackId, candidate, input);
+  const saved = await createTrackDoc(trackId, candidate);
   await createRetrieveTrackCacheDoc({ ...input, trackId: saved.id });
   return saved;
 }

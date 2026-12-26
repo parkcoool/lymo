@@ -188,3 +188,52 @@ test("a common legacy title finds the matching artist beyond the first twelve re
   assert.equal((await resolveTrack(query)).stored.id, "saved");
   assert.equal(never.mock.callCount(), 0);
 });
+
+const { createTrackDoc } = require(base + "shared/tools/createTrackDoc");
+const { indexedRecording } = require(base + "shared/tools/recordingIndex");
+function recording(durationInSeconds, artists = ["Choir"]) {
+  return {
+    title: "Room", artists, durationInSeconds, album: null, albumArt: "",
+    publishedAt: null, createdAt: "2026-01-01", storyCount: 1, stats: { viewCount: 2, favoriteCount: 1 },
+    lyrics: { lrclib: [{ start: 0, end: durationInSeconds, text: "예시" }] },
+  };
+}
+
+test("trusted catalog length corrects an imprecise player before any new lyrics request", async t => {
+  const data = fakeStore(t);
+  await createTrackDoc("lrclib-first", recording(200));
+  const spotify = require(base + "integrations/spotify/client");
+  t.mock.method(spotify, "searchTracks", async () => [{
+    id: "catalog-second", name: "Room", duration_ms: 200000,
+    album: { name: "Fixture", images: [] }, artists: [{ name: "Choir" }],
+  }]);
+  const never = t.mock.method(globalThis, "fetch", () => assert.fail("Unexpected external request"));
+  const reply = await retrieveTrack({ title: "Room", artist: "Choir", durationInSeconds: 203 });
+  assert.equal(reply.data.id, "lrclib-first");
+  assert.equal(data.has("tracks/catalog-second"), false);
+  assert.equal(never.mock.callCount(), 0);
+});
+
+test("equivalent artist separators use the same recording, but an equal-distance tie stays unresolved", async t => {
+  const data = fakeStore(t);
+  await createTrackDoc("lrclib-first", recording(200, ["Alpha & Beta"]));
+  const hit = await createTrackDoc("catalog-second", recording(200, ["Alpha", "Beta"]));
+  assert.equal(hit.id, "lrclib-first");
+  assert.equal(data.has("tracks/catalog-second"), false);
+  await createTrackDoc("longer", recording(204, ["Alpha", "Beta"]));
+  const query = { title: "Room", artist: "Alpha, Beta", durationInSeconds: 202 };
+  assert.equal(await indexedRecording(query), null);
+  assert.equal((await indexedRecording({ ...query, durationInSeconds: 203 })).id, "longer");
+});
+
+test("an invalid legacy body does not stop a fresh search", async t => {
+  const data = fakeStore(t);
+  data.set("trackSummaries/broken", recording(200));
+  data.set("tracks/broken", { ...recording(200), lyrics: null });
+  const spotify = require(base + "integrations/spotify/client");
+  t.mock.method(globalThis, "fetch", () => assert.fail("Unexpected external request"));
+  const call = t.mock.method(spotify, "searchTracks", async () => []);
+  const reply = await retrieveTrack({ title: "Room", artist: "Choir", durationInSeconds: 200 });
+  assert.equal(reply.error, "EXTERNAL_TRACK_NOT_FOUND");
+  assert.equal(call.mock.callCount(), 1);
+});
