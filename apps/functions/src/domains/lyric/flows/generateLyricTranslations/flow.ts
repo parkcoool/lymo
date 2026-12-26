@@ -23,7 +23,11 @@ const japaneseTiming = "Respect the timing even if it changes the expected story
 function needsTranslation(text: string, language: "ko" | "en") {
   // Count evidence after taking out repeated kana sounds. Two different
   // refrains on one line should not turn it into a required translation.
-  const phrase = text.normalize("NFKC").replace(/([\p{Script=Hiragana}\p{Script=Katakana}]{1,3})\1{2,}/gu, "");
+  // Limit this to common vocables. Repetition in a phrase such as
+  // もっともっともっと遠くへ行こう carries meaning and is not noise.
+  const normalized = text.normalize("NFKC");
+  const phrase = /\p{Script=Han}/u.test(normalized) ? normalized
+    : normalized.replace(/([ラリルレロナらりるれろな]{1,3})\1{2,}/gu, "");
   const cjk = phrase.match(/[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/gu) ?? [];
   // A short aside such as "(Oh)" does not erase a complete sentence.
   if (cjk.length >= 8 && new Set(cjk).size >= 6 &&
