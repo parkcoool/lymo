@@ -1,0 +1,170 @@
+"""Exercise the real Lymo development client on a disposable demo emulator."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+import time
+import xml.etree.ElementTree as ET
+
+HERE = Path(__file__).resolve().parent
+APP = "com.parkcool.lymoapp"
+FIXTURE = "test.lymo.session"
+LISTENER = APP + "/expo.modules.medianotificationlistener.MediaNotificationListenerService"
+URL = "lymoapp://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A8081"
+
+
+def run(*args, timeout=40):
+    return subprocess.check_output(args, timeout=timeout, text=True).strip()
+
+
+def adb(*args):
+    return run("adb", "-s", serial, *args)
+
+
+def shell(*args):
+    return adb("shell", *args)
+
+
+def check_install(apk):
+    if not re.fullmatch(r"emulator-\d+", serial) or shell("getprop", "ro.kernel.qemu") != "1":
+        raise SystemExit("Only a disposable Android emulator is supported.")
+    if not shell("run-as", APP, "pwd").endswith("/" + APP):
+        raise SystemExit("Install the debug APK first.")
+    tools = Path(os.environ["ANDROID_HOME"]) / "build-tools" / os.getenv("ANDROID_BUILD_TOOLS", "36.0.0")
+    resources = run(tools / "aapt2", "dump", "resources", apk)
+    if not re.search(r'string/project_id\s+\(\) "demo-lymo"', resources):
+        raise SystemExit("Expected the demo-lymo project.")
+    base = shell("pm", "path", APP).splitlines()[0].removeprefix("package:")
+    with apk.open("rb") as stream:
+        digest = hashlib.sha256()
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    if shell("sha256sum", base).split()[0] != digest.hexdigest():
+        raise SystemExit("The emulator must already be running the supplied demo APK.")
+    if shell("pm", "list", "packages", FIXTURE):
+        raise SystemExit("Use a clean emulator without the media fixture.")
+
+
+def nodes():
+    raw = adb("exec-out", "uiautomator", "dump", "/dev/tty")
+    if "</hierarchy>" not in raw:
+        return []
+    root = ET.fromstring(raw.split("</hierarchy>")[0] + "</hierarchy>")
+    return [n for n in root.iter("node") if n.get("package") == APP]
+
+
+def wait_for(label, *, tap=False, alternatives=()):
+    deadline = time.monotonic() + 45
+    while time.monotonic() < deadline:
+        screen = nodes()
+        for value in (label, *alternatives):
+            matches = [n for n in screen if value in (n.get("text"), n.get("content-desc"))
+                       and n.get("enabled") == "true"]
+            if not matches:
+                continue
+            if tap:
+                choices = [n for n in matches if n.get("clickable") == "true"] or matches
+                if len(choices) != 1:
+                    raise RuntimeError("Ambiguous target: " + value)
+                x, y, right, bottom = map(int, re.findall(r"\d+", choices[0].get("bounds")))
+                shell("input", "tap", str((x + right) // 2), str((y + bottom) // 2))
+            return value
+    raise RuntimeError("Expected Lymo control or text: " + label)
+
+
+def stats():
+    return json.loads(run("node", HERE / "stats.mjs"))
+
+
+def expect_count(field, count):
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        if stats()[field] == count:
+            return
+        time.sleep(0.3)
+    raise RuntimeError(f"Expected {field} = {count} in the demo database")
+
+
+def start():
+    shell("am", "force-stop", APP)
+    shell("am", "start", "-W", "-a", "android.intent.action.VIEW", "-d", URL, APP)
+
+
+def clock(position, paused=True):
+    shell("am", "start", "-W", "-n", FIXTURE + "/.SessionActivity",
+          "--ei", "position", str(position), "--ez", "paused", str(paused).lower())
+
+
+def sync_menu():
+    wait_for("달빛 산책, 예시 가수", tap=True)
+    wait_for("설정 열기", tap=True)
+    wait_for("곡 별 가사 싱크", tap=True)
+
+
+def exercise():
+    before = stats()
+    clock(0)
+    start()
+    sync_menu()
+    wait_for("가사를 원래대로 하이라이트")
+    wait_for("가사를 0.1초 앞당기기", tap=True)
+    wait_for("가사를 0.1초 빠르게 하이라이트")
+    start()
+    sync_menu()
+    wait_for("가사를 0.1초 빠르게 하이라이트")
+    wait_for("원래대로", tap=True)
+    wait_for("가사를 원래대로 하이라이트")
+    print("PASS  Lyric offset across app restart and reset", flush=True)
+
+    start()
+    wait_for("달빛 산책, 예시 가수", tap=True)
+    wait_for("좋아요", tap=True)
+    wait_for("좋아요 취소")
+    expect_count("favoriteCount", before["favoriteCount"] + 1)
+    wait_for("좋아요 취소", tap=True)
+    wait_for("좋아요")
+    expect_count("favoriteCount", before["favoriteCount"])
+    print("PASS  Favorite, undo and server totals", flush=True)
+
+    wait_for("뒤로 가기", tap=True)
+    wait_for("기기와 연동하기", tap=True)
+    choice = wait_for("알림 없이 연동", alternatives=("설정 열기",))
+    if choice == "알림 없이 연동":
+        wait_for(choice, tap=True)
+    wait_for("돌려받을 수 있게 잠시 빌려주다")
+    clock(8000, paused=False)
+    wait_for("이모지 반응", tap=True)
+    wait_for("🔥 반응 보내기", tap=True)
+    expect_count("reactions", before["reactions"] + 1)
+    clock(31000)
+    wait_for("물 건너 창문 하나가 빛나")
+    if any(n.get("content-desc") == "이모지 반응" for n in nodes()):
+        raise RuntimeError("Reaction button is still active after pause")
+    print("PASS  Device session, lyrics, reaction, seek and pause", flush=True)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 3:
+        raise SystemExit("Usage: python3 tests/android/smoke.py emulator-PORT path/to/app-debug.apk")
+    serial = sys.argv[1]
+    check_install(Path(sys.argv[2]))
+    if "tcp:8081 tcp:8081" not in adb("reverse", "--list"):
+        raise SystemExit("Forward Metro first: adb -s " + serial + " reverse tcp:8081 tcp:8081")
+    granted = LISTENER in shell("settings", "get", "secure", "enabled_notification_listeners").split(":")
+    with tempfile.TemporaryDirectory() as tmp:
+        fixture = Path(tmp).resolve() / "session.apk"
+        run("bash", HERE / "build-session.sh", fixture)
+        adb("install", "--no-incremental", str(fixture))
+        try:
+            if not granted:
+                shell("cmd", "notification", "allow_listener", LISTENER)
+            exercise()
+        finally:
+            shell("am", "force-stop", APP)
+            if not granted:
+                shell("cmd", "notification", "disallow_listener", LISTENER)
+            adb("uninstall", FIXTURE)
