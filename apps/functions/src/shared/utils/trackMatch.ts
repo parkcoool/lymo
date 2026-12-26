@@ -113,11 +113,24 @@ function symbolCredits(names: string | string[], guest?: string) {
   return symbolsInCredits(names, guest).join("\n");
 }
 
+// Keep the edition delimiter independent of spaces around it. Only a
+// recording label counts: "f(x)" and "Deliver" are not live editions.
+const catalogEdition = /\b(?:live|remix|mix|version|ver|acoustic|instrumental|radio|edit|remaster(?:ed)?|sped up|slowed|karaoke|demo|extended|reprise|mono|stereo|original|cover|unplugged)\b|버전|라이브|리믹스|어쿠스틱|리마스터/iu;
+
+function editionStart(label: string) {
+  const dash = label.search(/\s[-–—]\s/u);
+  const limit = dash < 0 ? label.length : dash;
+  for (const match of label.slice(0, limit).matchAll(/[([]([^()[\]]+)[)\]]/gu)) {
+    if (match.index > 0 && catalogEdition.test(match[1])) return match.index;
+  }
+  return limit;
+}
+
 // A nested pair can belong to the artist, as in "feat. f(x)" or
 // "(feat. (G)I-DLE)". For a delimited credit scan to its matching close.
 // An inline credit instead ends before a separate edition label.
 function splitPrintedCredit(raw: string) {
-  const prefix = /([([]|\s+[-–—]\s+|\s+)\s*(?:feat(?:uring)?|ft)\.?\s+/iu.exec(raw);
+  const prefix = /([([]|\s[-–—]\s|\s)\s?(?:feat(?:uring)?|ft)\.?\s/iu.exec(raw);
   if (!prefix) return;
   const start = prefix.index + prefix[0].length;
   const wrapper = prefix[1];
@@ -136,8 +149,7 @@ function splitPrintedCredit(raw: string) {
     }
     if (depth) return;
   } else {
-    const edition = raw.slice(start).search(/\s+(?:[-–—]\s+|[([](?=[^()[\]]*(?:live|remix|version|acoustic|instrumental|버전|라이브|리믹스|ver\b)))/iu);
-    if (edition >= 0) end = after = start + edition;
+    end = after = start + editionStart(raw.slice(start));
   }
   const guest = raw.slice(start, end).trim();
   const bare = (raw.slice(0, prefix.index) + " " + raw.slice(after)).replace(/\s+/gu, " ").trim();
@@ -147,7 +159,7 @@ function splitPrintedCredit(raw: string) {
 // Search is deliberately more permissive than automatic session matching:
 // the printed title and a credit-free spelling are both searchable.
 export function catalogCredits(title: string, artists: string[]) {
-  const raw = title.normalize("NFKC").trim();
+  const raw = title.normalize("NFKC").trim().replace(/\s+/gu, " ");
   const { bare, guest } = splitPrintedCredit(raw) ?? {};
   const names = new Set(symbolsInCredits(artists, guest));
   if (guest) names.add(guest);

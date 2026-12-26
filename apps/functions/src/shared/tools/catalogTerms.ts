@@ -127,7 +127,11 @@ export function catalogQuery(query: string) {
 
 export function catalogTerms(title: string, artists: string[]) {
   const terms = new Set<string>();
-  const labels = [title, ...artists.slice(0, 8)].map(label => label.slice(0, 240));
+  // Parse complete credits first. Truncating a long title early can cut off
+  // the closing parenthesis and lose the short title and its exact keys.
+  const parsed = catalogCredits(title, artists.slice(0, 8));
+  const limit = (label: string) => normalize(label).slice(0, 240).replace(/[\uD800-\uDBFF]$/u, "");
+  const labels = [title, ...artists.slice(0, 8)].map(limit);
   const add = (text: string, pair?: [string, string]) => {
     const { literal, first, last, words, exact } = labelKeys(text);
     // Separate compound symbol keys from single-label keys. A literal
@@ -154,9 +158,10 @@ export function catalogTerms(title: string, artists: string[]) {
   for (const label of labels) add(label);
   // Providers often collapse multiple credits into a single label. Reserve
   // exact entries for symbol-only artists before spending the prefix budget.
-  const { titles, guests } = catalogCredits(labels[0], labels.slice(1));
+  const guests = parsed.guests.map(limit);
+  const titles = parsed.titles.map(limit);
   for (const guest of guests) add(guest);
-  const credits = new Set([...guests, labels.slice(1).join(" ").slice(0, 240), ...labels.slice(1)]);
+  const credits = new Set([...labels.slice(1), ...guests, limit(labels.slice(1).join(" "))]);
   for (const name of titles) {
     add(name);
     for (const artist of credits) {
