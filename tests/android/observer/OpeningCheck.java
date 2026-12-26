@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.Instrumentation;
 import android.graphics.Rect;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.view.accessibility.AccessibilityNodeInfo;
 
 /** Sample without waiting for an idle window. The loading skeleton is animated. */
@@ -15,9 +16,14 @@ public final class OpeningCheck extends Instrumentation {
         start();
     }
 
+    private int visited;
+    private int matched;
+
     private boolean visible(AccessibilityNodeInfo node, Rect screen) {
         if (node == null) return false;
+        visited++;
         if (PREVIEW.equals(String.valueOf(node.getText())) || PREVIEW.equals(String.valueOf(node.getContentDescription()))) {
+            matched++;
             Rect bounds = new Rect();
             node.getBoundsInScreen(bounds);
             return node.isVisibleToUser() && !bounds.isEmpty() && screen.contains(bounds)
@@ -30,15 +36,26 @@ public final class OpeningCheck extends Instrumentation {
     }
 
     @Override public void onStart() {
-        AccessibilityNodeInfo root = getUiAutomation().getRootInActiveWindow();
-        boolean visible = false;
-        if (root != null && "com.parkcool.lymoapp".equals(String.valueOf(root.getPackageName()))) {
+        int frames = 0;
+        int samples = 0;
+        int windows = 0;
+        long end = SystemClock.elapsedRealtime() + 2500;
+        do {
+            SystemClock.sleep(180);
+            AccessibilityNodeInfo root = getUiAutomation().getRootInActiveWindow();
+            samples++;
+            if (root == null || !"com.parkcool.lymoapp".equals(String.valueOf(root.getPackageName()))) continue;
+            windows++;
             Rect screen = new Rect();
             root.getBoundsInScreen(screen);
-            visible = visible(root, screen);
-        }
+            if (visible(root, screen)) frames++;
+        } while (frames < 2 && SystemClock.elapsedRealtime() < end);
         Bundle result = new Bundle();
-        result.putBoolean("openingVisible", visible);
-        finish(visible ? Activity.RESULT_OK : Activity.RESULT_CANCELED, result);
+        result.putInt("samples", samples);
+        result.putInt("windows", windows);
+        result.putInt("visited", visited);
+        result.putInt("matched", matched);
+        result.putBoolean("openingVisible", frames == 2);
+        finish(frames == 2 ? Activity.RESULT_OK : Activity.RESULT_CANCELED, result);
     }
 }

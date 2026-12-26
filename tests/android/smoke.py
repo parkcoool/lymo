@@ -170,8 +170,9 @@ def exercise_opening(queued):
             expected = "queued" if queued else "published"
             if fixture.stdout.readline().strip() != expected:
                 raise RuntimeError("Unexpected opening state")
-            time.sleep(1.5)
-            # uiautomator dump waits for an idle screen and misses animated previews.
+            # Capture two visible samples. A single accessibility snapshot may
+            # miss a frame change, while uiautomator dump waits for animations.
+            time.sleep(1.2)
             result = shell("am", "instrument", "-w", OBSERVER + "/.OpeningCheck")
             elapsed = time.monotonic() - begin
             if "openingVisible=true" not in result or elapsed >= 9:
