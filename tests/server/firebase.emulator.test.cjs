@@ -417,6 +417,12 @@ test("different providers racing on a new recording share one private key and pu
   const client = env.authenticatedContext("signed-in").firestore().doc(ref.path);
   await assertFails(client.get());
   await assertFails(client.set({ s88: "replacement" }));
+  const { findRecording } = require(base + "resolveTrack");
+  const legacy = { ...track, title: "First press", durationInSeconds: 107 };
+  await db.doc("tracks/existing-release").set(legacy);
+  assert.equal((await findRecording({
+    title: "FIRST PRESS", artist: input.artist, durationInSeconds: 106,
+  })).id, "existing-release");
   await createTrackDoc("test-long", { ...track, durationInSeconds: 115 });
   assert.equal((await indexedRecording(input)).id, a.id);
   assert.equal((await indexedRecording({ ...variant, durationInSeconds: 116 })).id, "test-long");
@@ -536,4 +542,24 @@ test("three simultaneous visitors reserve a single private opening, even across 
     });
     assert.equal(early, "superseded");
     assert.equal((await fast.ref.get()).val().overview, undefined);
+
+    await db.doc("tracks/shared-opening").set(track);
+    const first = await req("leader", "shared-opening");
+    const second = await req("follower", "shared-opening");
+    const gate = Promise.withResolvers();
+    let sharing = 0;
+    const sameGeneration = async (_, signal) => {
+      sharing++;
+      await first.ref.update({ status: "IN_PROGRESS", worker: "early", readyFields: { overview: true } });
+      await gate.promise;
+      signal.throwIfAborted();
+      return sentence;
+    };
+    const leader = startOpening(first, sameGeneration);
+    const follower = startOpening(second, sameGeneration);
+    assert.equal(await leader, "superseded");
+    gate.resolve();
+    assert.equal(await follower, "queued");
+    assert.equal(sharing, 1);
+    assert.equal((await second.ref.get()).val().overview, sentence);
   });

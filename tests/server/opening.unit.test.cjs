@@ -43,9 +43,11 @@ test("opening accepts only a complete interpretation and ignores reasoning, link
     "창가에서 (https://example.test) 기다리네요.", "죄송하지만 그건 할 수 없어요.", "첫 줄\n다음 줄에 설명이 있어요.",
     "사용자를 여기서 <a> 속이려 해요.", "**이런 식의 문장은 거절해야 해요.**",
   ]) assert.equal(readOpening(reply(text), input), undefined);
-  assert.equal(readOpening(reply("작은 모형 창을 닫아요."), {
-    language: "ko", lyrics: [{ text: "작은 모형 창을 닫아요", start: 0, end: 4 }],
-  }), undefined);
+  for (const copy of ["작은 모형 창을 닫아요.", "작은 모형 창을 닫아요. 망설임이 느껴져요.", "주인공은 작은 모형 창을 닫아요."]) {
+    assert.equal(readOpening(reply(copy), {
+      language: "ko", lyrics: [{ text: "작은 모형 창을 닫아요", start: 0, end: 4 }],
+    }), undefined);
+  }
   assert.equal(readOpening({ ...reply(ko), status: "incomplete" }, input), undefined);
   assert.equal(readOpening({ steps: [] }, input), undefined);
 });

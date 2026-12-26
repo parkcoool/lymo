@@ -31,11 +31,20 @@ function fakeStore(t) {
       return this;
     },
     limit(max) { this.max = max; return this; },
+    select(...fields) {
+      assert.equal(name, "tracks");
+      assert.deepEqual(fields, ["title", "artists", "durationInSeconds"]);
+      this.fields = fields;
+      return this;
+    },
     async get() {
       const docs = Array.from(data.entries()).filter(([path, value]) => path.startsWith(name + "/") &&
         this.conditions.every(([key, op, v]) => op === "in" ? v.includes(value[key]) :
           op === "array-contains" ? value[key].includes(v) : op === "==" && value[key] === v));
-      return { docs: docs.slice(0, this.max).map(([path, value]) => ({ id: path.split("/")[1], data: () => value })) };
+      return { docs: docs.slice(0, this.max).map(([path, value]) => ({
+        id: path.split("/")[1],
+        data: () => this.fields ? Object.fromEntries(this.fields.map(k => [k, value[k]])) : value,
+      })) };
     },
   }));
   t.mock.method(db, "runTransaction", fn => fn({
@@ -69,7 +78,7 @@ test("direct matching needs complete title, recording, artist, bounded timing an
   assert.equal(chooseDirectTrack([candidate], { ...input, artist: "EXAMPLE" }).id, match.id);
 });
 
-test("a one-second difference reuses a verified summary without contacting providers", async t => {
+test("a one-second difference reuses a verified recording without contacting providers", async t => {
   const data = fakeStore(t);
   const never = t.mock.method(globalThis, "fetch", () => assert.fail("Unexpected external request"));
   const { id, fields, lyrics } = chooseDirectTrack([candidate], input);
@@ -182,7 +191,11 @@ test("a common legacy title finds the matching artist beyond the first twelve re
   const query = { ...input, title: "A common title" };
   const { fields, lyrics } = chooseDirectTrack([{ ...candidate, name: query.title, artistName: query.artist }], query);
   const summary = { ...fields, stats: { viewCount: 50, favoriteCount: 3 }, storyCount: 1, createdAt: "2026-01-01" };
-  for (let i = 0; i < 14; i++) data.set("trackSummaries/other-" + i, { ...summary, artists: ["Different " + i] });
+  for (let i = 0; i < 14; i++) {
+    const other = { ...summary, artists: ["Different " + i] };
+    data.set("trackSummaries/other-" + i, other);
+    data.set("tracks/other-" + i, { ...other, lyrics: { lrclib: lyrics } });
+  }
   data.set("trackSummaries/saved", summary);
   data.set("tracks/saved", { ...summary, lyrics: { lrclib: lyrics } });
   const never = t.mock.method(globalThis, "fetch", () => assert.fail("No external call"));
@@ -251,7 +264,7 @@ test("the order of catalog artist arrays and joined credit labels never splits t
   }
 });
 
-test("a tie stays unresolved even when a case-sensitive summary query would select a single title", async t => {
+test("a tie stays unresolved even when a case-sensitive title query would select a single title", async t => {
   fakeStore(t);
   const { findRecording } = require(base + "shared/tools/resolveTrack");
   await createTrackDoc("one", recording(200));
@@ -321,7 +334,7 @@ test("legacy artist and title pages resolve an index tie by the closest valid re
   assert.equal((await findRecording({ ...query, durationInSeconds: 201 })).id, "closer");
 });
 
-test("a crowded private index cannot trigger more summary reads", async t => {
+test("a crowded private index cannot trigger more track queries", async t => {
   const data = fakeStore(t);
   const { findRecording } = require(base + "shared/tools/resolveTrack");
   const { recordingRef } = require(base + "shared/tools/recordingIndex");
@@ -357,4 +370,29 @@ test("a stale legacy summary cannot outrank a closer confirmed recording", async
   assert.equal(await findRecording(query), null);
   data.set("tracks/legacy", recording(200));
   assert.equal((await findRecording(query)).id, "legacy");
+});
+
+test("a joined credit can move to the guest part of a title in either insertion order", async t => {
+  const data = fakeStore(t);
+  const joined = recording(200, ["Alpha x Beta"]);
+  const guest = { ...recording(200, ["Alpha"]), title: "Room (feat. Beta)" };
+  for (const first of [true, false]) {
+    data.clear();
+    await createTrackDoc("first", first ? joined : guest);
+    const saved = await createTrackDoc("second", first ? guest : joined);
+    assert.equal(saved.id, "first");
+    assert.equal(data.has("tracks/second"), false);
+  }
+});
+
+test("legacy lookup projects source fields so an understated summary cannot hide the closest track", async t => {
+  const data = fakeStore(t);
+  const { findRecording } = require(base + "shared/tools/resolveTrack");
+  await createTrackDoc("short", recording(200));
+  await createTrackDoc("long", recording(204));
+  data.set("trackSummaries/middle", recording(201));
+  data.set("tracks/middle", recording(201));
+  data.set("trackSummaries/best", recording(200));
+  data.set("tracks/best", recording(202));
+  assert.equal((await findRecording({ title: "Room", artist: "Choir", durationInSeconds: 202 })).id, "best");
 });

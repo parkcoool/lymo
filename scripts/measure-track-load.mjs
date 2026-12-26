@@ -14,7 +14,7 @@ function sample() {
       const db = require("firebase-admin").firestore();
       db.collection = () => ({
         doc: () => ({ get: async () => ({ data: () => undefined }), set: async () => {} }),
-        where() { return this; }, limit() { return this; }, get: async () => ({ docs: [] }),
+        where() { return this; }, select() { return this; }, limit() { return this; }, get: async () => ({ docs: [] }),
       });
       db.runTransaction = fn => fn({ get: ref => ref.get(), create() {}, set() {} });
       const input = { title: "First Light", artist: "Fixture", durationInSeconds: 60 };

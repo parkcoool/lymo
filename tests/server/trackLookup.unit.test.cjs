@@ -51,6 +51,7 @@ test("a metadata miss loads only the catalog client and returns a known error in
     doc: () => ({ get: async () => ({ data: () => undefined }) }),
     where() { return this; },
     limit() { return this; },
+    select() { return this; },
     get: async () => ({ docs: [] }),
   }));
   const network = t.mock.method(globalThis, "fetch", async () => assert.fail("Unexpected external request"));

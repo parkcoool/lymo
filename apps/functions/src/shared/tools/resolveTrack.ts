@@ -9,16 +9,18 @@ import { indexedRecording, type IndexResult, nearbySeconds, providerSearch, reco
 const fields = TrackSummarySchema.pick({ title: true, artists: true, durationInSeconds: true });
 
 // A cache miss may mean the media player rounded the same track differently.
-// Check the full document before reusing a summary. Never issue an unbounded catalog scan.
+// Project only identifying fields from the source documents. A denormalized
+// home summary can still be stale when this request arrives.
 async function existingRecording(input: TrackSearch, indexed: IndexResult) {
   const tiedRank = indexed?.kind === "tie" ? indexed.rank : 0;
   const seconds = nearbySeconds(input.durationInSeconds);
   // A case-sensitive title search alone can omit the better legacy recording.
   // Limit both server-side queries and combine their candidates before ranking.
-  const summaries = () => admin.firestore().collection("trackSummaries").where("durationInSeconds", "in", seconds);
+  const recordings = () => admin.firestore().collection("tracks").where("durationInSeconds", "in", seconds)
+    .select("title", "artists", "durationInSeconds");
   const [matches, credited] = await Promise.all([
-    summaries().where("title", "==", input.title).limit(12).get(),
-    summaries().where("artists", "array-contains", input.artist).limit(12).get(),
+    recordings().where("title", "==", input.title).limit(12).get(),
+    recordings().where("artists", "array-contains", input.artist).limit(12).get(),
   ]);
   const score = recordingScorer(input);
   const ranks = new Map<string, number>();
@@ -30,8 +32,8 @@ async function existingRecording(input: TrackSearch, indexed: IndexResult) {
     const rank = score(title, artists, durationInSeconds);
     if (rank >= 1 && rank > tiedRank) ranks.set(doc.id, rank);
   }
-  // A stale summary may overstate its recording's score. Keep the verified
-  // index match in contention and fall through when a better-looking body is stale.
+  // Recheck the body before reuse in case it was deleted or changed during lookup.
+  // Keep any verified index match in contention if a higher-ranked body is invalid.
   const known = indexed?.kind === "match" ? indexed : null;
   if (known) ranks.delete(known.id);
   let best = known ? { id: known.id, data: known.data } : null;
@@ -54,7 +56,7 @@ export async function findRecording(input: TrackSearch) {
   const indexed = await indexedRecording(input);
   if (indexed?.kind === "overflow") return null;
   if (indexed?.kind === "match" && indexed.rank === 2) return { id: indexed.id, data: indexed.data };
-  // Older summaries can contain a better match than either tied recording.
+  // A legacy track may match more closely than either tied recording.
   return existingRecording(input, indexed);
 }
 

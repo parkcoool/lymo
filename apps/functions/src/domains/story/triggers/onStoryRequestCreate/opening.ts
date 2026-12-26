@@ -83,19 +83,39 @@ async function prepareOpening(request: OpeningRequest, storyId: string, signal: 
 
 // Coalesce overlapping requests on the same instance. Only the public song data
 // is shared. Each caller still checks and writes its own active RTDB attempt.
-const inFlight = new Map<string, ReturnType<typeof prepareOpening>>();
+interface SharedOpening {
+  controller: AbortController;
+  pending: ReturnType<typeof prepareOpening>;
+  readers: number;
+}
+const inFlight = new Map<string, SharedOpening>();
+
+function joinOpening(request: OpeningRequest, storyId: string, signal: AbortSignal, generate: typeof generateOpening) {
+  let shared = inFlight.get(storyId);
+  if (!shared) {
+    const controller = new AbortController();
+    const pending = prepareOpening(request, storyId, controller.signal, generate);
+    shared = { controller, pending, readers: 0 };
+    inFlight.set(storyId, shared);
+    const clear = () => { if (inFlight.get(storyId) === shared) inFlight.delete(storyId); };
+    void pending.then(clear, clear);
+  }
+  const entry = shared;
+  entry.readers++;
+  signal.addEventListener("abort", () => {
+    // An earlier translation only releases that reader, never a different
+    // listener who still needs this same one-shot model response.
+    if (--entry.readers === 0) {
+      if (inFlight.get(storyId) === entry) inFlight.delete(storyId);
+      entry.controller.abort();
+    }
+  }, { once: true });
+  return entry.pending;
+}
 
 async function tryOpening(request: OpeningRequest, signal: AbortSignal, generate: typeof generateOpening) {
   const storyId = documentKey(request.trackId, request.language, "bot");
-  let pending = inFlight.get(storyId);
-  if (!pending) {
-    pending = prepareOpening(request, storyId, signal, generate);
-    inFlight.set(storyId, pending);
-    const clear = () => { if (inFlight.get(storyId) === pending) inFlight.delete(storyId); };
-    signal.addEventListener("abort", clear, { once: true });
-    void pending.then(clear, clear);
-  }
-  const result = await pending;
+  const result = await joinOpening(request, storyId, signal, generate);
   if (typeof result === "string") return result;
   signal.throwIfAborted();
   return publishOpening(request, result.fields, storyId, result.overview, signal);
