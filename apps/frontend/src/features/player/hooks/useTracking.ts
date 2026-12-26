@@ -21,8 +21,7 @@ export default function useTracking<Item>(activeIndex: number, opening: Opening 
   const [hold, setHold] = useState<"opening" | "details" | null>(
     waiting || opening === "readable" ? "opening" : null
   );
-  const [touching, setTouching] = useState(false);
-  const following = tracking && !hold && active && !touching;
+  const following = tracking && !hold && active;
   const remaining = useRef<{ waiting: boolean; ms: number } | undefined>(undefined);
   useEffect(() => {
     if (hold !== "opening") return;
@@ -86,19 +85,24 @@ export default function useTracking<Item>(activeIndex: number, opening: Opening 
     };
   }, [following, scrollToActive]);
 
-  // Only the native gesture stream owns contact. A delayed ScrollView
-  // begin-drag event can arrive after cancellation and has no matching end.
-  const handleContactStart = useCallback(() => setTouching(true), []);
-  const handleContactEnd = useCallback(() => setTouching(false), []);
+  // A plain tap must neither restart the first follow delay nor scroll a
+  // second time. Only an actual drag can pause automatic tracking.
+  const contact = useRef(false);
+  const [dragging, setDragging] = useState(false);
+  const handleContactStart = useCallback(() => { contact.current = true; }, []);
+  const handleContactEnd = useCallback(() => {
+    contact.current = false;
+    setDragging(false);
+  }, []);
   useEffect(() => {
     if (!active) handleContactEnd();
   }, [active, handleContactEnd]);
   const isVisible = activeIndex >= visible.first && activeIndex <= visible.last;
   useEffect(() => {
-    if (tracking || !isVisible || !active || touching) return;
+    if (tracking || !isVisible || !active || dragging) return;
     const timer = setTimeout(() => setTracking(true), 700);
     return () => clearTimeout(timer);
-  }, [active, isVisible, touching, tracking]);
+  }, [active, dragging, isVisible, tracking]);
 
   const handleExpand = () => {
     if (hold === "opening") setHold("details");
@@ -108,6 +112,8 @@ export default function useTracking<Item>(activeIndex: number, opening: Opening 
     setTracking(true);
   };
   const handleDrag = () => {
+    // A late ScrollView event after native cancellation has no matching end.
+    setDragging(contact.current);
     setHold(null);
     setTracking(false);
     scrollTarget.current = -1;

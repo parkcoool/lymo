@@ -1087,3 +1087,37 @@ test("an Android cancel ahead of a delayed list drag does not block the next fol
   player.tick(700);
   assert.deepEqual(player.scrolls, [0]);
 });
+
+test("a cancelled contact does not realign a followed lyric before the list drag arrives", t => {
+  const player = trackingPlayer(t, "none");
+  player.tick(700);
+  assert.deepEqual(player.scrolls, [0]);
+  player.view.handleContactStart();
+  player.tick(40);
+  player.view.handleContactEnd();
+  player.tick(20);
+  assert.deepEqual(player.scrolls, [0]);
+  player.view.handleDrag();
+  player.update("none", 4);
+  player.tick(5000);
+  assert.deepEqual(player.scrolls, [0]);
+  assert.equal(player.view.showMoveToCurrent, true);
+});
+
+test("a tap without a drag does not restart the 700ms follow delay or realign the list", t => {
+  const player = trackingPlayer(t, "none");
+  player.tick(500);
+  player.view.handleContactStart();
+  player.tick(0);
+  player.tick(100);
+  player.view.handleContactEnd();
+  player.tick(0);
+  player.tick(100);
+  assert.deepEqual(player.scrolls, [0]);
+  player.update("none", 1);
+  player.view.handleContactStart();
+  player.tick(40);
+  player.view.handleContactEnd();
+  player.tick(20);
+  assert.deepEqual(player.scrolls, [0, 1]);
+});
