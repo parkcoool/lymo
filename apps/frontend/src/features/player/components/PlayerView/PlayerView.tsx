@@ -49,6 +49,7 @@ import PlaybackReactions from "./PlaybackReactions";
 import ReportStory, { type ReportTarget } from "./ReportStory";
 import SampleControls, { useSample } from "./SampleControls";
 import { styles } from "./styles";
+import TrackNotes from "./TrackNotes";
 
 interface PlayerViewProps {
   track?: { id: string; data: Track };
@@ -64,7 +65,7 @@ interface PlayerViewProps {
   sample?: boolean;
 }
 
-type Menu = "settings" | "reading" | "find" | number | ReportTarget;
+type Menu = "album" | "settings" | "reading" | "find" | number | ReportTarget;
 
 export default function PlayerView({
   track, story, deviceMedia, isCompleted = true, overviewReady = isCompleted, generation,
@@ -102,6 +103,7 @@ export default function PlayerView({
     }
   }, []);
   const close = () => setMenu(undefined);
+  const showAlbum = useCallback(() => setMenu("album"), []);
   const showLine = useCallback((index: number) => setMenu(index), []);
   const timed = track?.data.lyricsTiming !== "plain";
   const delay = useTimestampDelayInSeconds(track?.id);
@@ -236,6 +238,7 @@ export default function PlayerView({
     <View style={styles.wrapper}>
       <HeaderConfig backgroundColor={compact ? colors.background : background} title={header} trackId={timed && !emptyLyrics && !track?.id.startsWith("choice-") ? track?.id : undefined}
         language={target} position={position} sample={sample} settingsOpen={menu === "settings"} onSettingsChange={open => setMenu(open ? "settings" : undefined)}
+        album={compact && title && track ? { image: cover?.image, uri: cover?.inline, onPress: showAlbum } : undefined}
         onReport={reportWhole && (() => reportWhole("settings"))}
         onDisplay={() => setMenu("reading")} onFind={rows.length ? () => setMenu("find") : undefined}
       />
@@ -277,7 +280,7 @@ export default function PlayerView({
             <View style={styles.topContent}>
               <Intro title={title} artists={track?.data.artists ?? (deviceMedia ? [deviceMedia.artist] : undefined)}
                 album={track?.data.album ?? deviceMedia?.album} image={cover?.image} inline={cover?.inline} coverColor={background}
-                sample={sample} publishedAt={track?.data.publishedAt}>
+                sample={sample} publishedAt={track?.data.publishedAt} onDetails={track ? showAlbum : undefined}>
                 {story && isCompleted && !sample && <Favorite storyId={story.id} favoriteCount={story.data.stats.favoriteCount} />}
               </Intro>
               {!sample && !story && !generation && !overviewReady &&
@@ -338,6 +341,9 @@ export default function PlayerView({
       }} />}
       {typeof menu === "object" && <ReportStory target={menu} onClose={close}
         onBack={menu.back === undefined ? undefined : () => setMenu(menu.back)} />}
+      {menu === "album" && track && <TrackNotes track={track.data} story={story} sample={sample} tint={background}
+        image={cover?.image} uri={cover?.inline} ready={overviewReady || !!generation?.requestFailed}
+        onClose={close} onSearch={() => { close(); findVersion(); }} />}
       {menu === "reading" && <ReadingOptions onClose={close} />}
       {menu === "find" && <LineFinder rows={rows} onClose={close} onMove={goTo} />}
       {detailIndex !== undefined && card && rows[detailIndex] && <LineDetails line={detailIndex}

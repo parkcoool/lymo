@@ -17,12 +17,13 @@ interface OverviewProps {
   ready?: boolean;
   onExpand?: () => void;
   ai?: boolean;
+  initiallyExpanded?: boolean;
 }
 
 const collapsedLines = 3;
 
-export default function Overview({ overview, facts, ready = true, onExpand, ai }: OverviewProps) {
-  const [expanded, setExpanded] = useState(false);
+export default function Overview({ overview, facts, ready = true, onExpand, ai, initiallyExpanded = false }: OverviewProps) {
+  const [expanded, setExpanded] = useState(initiallyExpanded);
   const [long, setLong] = useState(false);
   const { setting } = useSettingStore();
   const text = overview?.trim();
