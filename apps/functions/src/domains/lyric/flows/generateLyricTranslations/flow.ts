@@ -28,12 +28,13 @@ function needsTranslation(text: string, language: "ko" | "en") {
   const normalized = text.normalize("NFKC");
   const phrase = /\p{Script=Han}/u.test(normalized) ? normalized
     : normalized
-      // Keep repeated kana inside words. A leading run of three can
-      // straddle two words (パパパンがたべたい), so require four at
-      // the start of a phrase, or three at the end.
+      // A leading run of three can straddle words (パパパンがたべたい).
+      // Multi-syllable refrains can be attached to either end of a phrase.
       .replace(/(?<![\p{L}\p{M}])([\p{Script=Katakana}\p{Script=Hiragana}])\1{3,}ー*/gu, "")
-      .replace(/([\p{Script=Katakana}\p{Script=Hiragana}])\1{2,}ー*(?![\p{L}\p{M}])/gu, "")
-      .replace(/([ラリルレロナパらりるれろなぱ]{2,3})\1{2,}ー*(?![\p{L}\p{M}])/gu, "");
+      .replace(/(?<![\p{L}\p{M}])([ラリルレロナパらりるれろなぱ]{2,3})\1{2,}ー*/gu, "")
+      .replace(/([ラリルレロナパらりるれろなぱ]{2,3})\1{2,}ー*(?![\p{L}\p{M}])/gu, "")
+      // Keep the final vowel of the word when the singer sustains it.
+      .replace(/([\p{Script=Katakana}\p{Script=Hiragana}])\1{2,}ー*(?![\p{L}\p{M}])/gu, "$1");
   const cjk = phrase.match(/[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/gu) ?? [];
   // A short aside such as "(Oh)" does not erase a complete sentence.
   if (cjk.length >= 8 && new Set(cjk).size >= 6 &&
