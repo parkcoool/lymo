@@ -14,3 +14,16 @@ test("Functions discovery publishes all endpoints without starting AI or telemet
   assert.equal(require.cache[require.resolve("genkit")], undefined);
   assert.equal(require.cache[require.resolve("@genkit-ai/firebase")], undefined);
 });
+
+test("the separate development entry registers all eight Genkit flows", async () => {
+  process.env.FUNCTIONS_EMULATOR = "true";
+  process.env.GCLOUD_PROJECT = "demo-lymo";
+  const { ai } = require("../../apps/functions/lib/apps/functions/src/genkit.dev.js");
+  const actions = await ai.registry.listActions();
+  assert.deepEqual(Object.keys(actions).filter((key) => key.startsWith("/flow/")).sort(), [
+    "/flow/generateLyricsTranslationsFlow", "/flow/generateSectionBreaksFlow",
+    "/flow/generateSectionNotesFlow", "/flow/generateTrackInsightFlow",
+    "/flow/generateTrackOverviewFlow", "/flow/generateWordNotesFlow",
+    "/flow/retrieveTrack", "/flow/retrieveTrackNoti",
+  ]);
+});
