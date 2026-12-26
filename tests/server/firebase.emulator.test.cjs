@@ -180,10 +180,13 @@ test("Firebase rules and callables preserve owner boundaries and server-owned st
     const artists = [ref === matchesSymbol ? "!!!" : "Ordinary"];
     return ref.set({ ...summary, title: "Sunrise", artists, searchTerms: catalogTerms("Sunrise", artists) });
   }));
-  for (const query of ["Sunrise !!!", "！！！ Sunrise", "!!! Sun", "！ ！！ Sunrise", "Sunrise ！！ ！"]) {
+  for (const query of ["Sunrise !!!", "！！！ Sunrise", "!!! Sun", "！ ！！ Sunrise", "Sunrise ！！ ！", "Sunrise - !!!", "!!! — Sunrise"]) {
     const items = (await invoke("searchCatalog", { query, catalogOnly: true }, user)).result.items;
     assert.deepEqual(items.map(item => item.trackId), [matchesSymbol.id]);
   }
+  await matchesSymbol.update({ searchTerms: ["#!!!", "sunrise"] });
+  const legacy = (await invoke("searchCatalog", { query: "!!! Sunrise", catalogOnly: true }, user)).result;
+  assert.deepEqual(legacy.items.map(item => item.trackId), [matchesSymbol.id]);
   await Promise.all([...crowded, matchesSymbol, symbol].map(ref => ref.delete()));
   const search = (await invoke("searchCatalog", { query: "FIX artist" }, user)).result;
   assert.equal(search.items[0].trackId, trackId);

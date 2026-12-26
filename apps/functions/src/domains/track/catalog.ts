@@ -21,10 +21,10 @@ const HOUR = 3_600_000;
 async function savedItems(query: string): Promise<CatalogItem[]> {
   const search = catalogQuery(query);
   const summary = admin.firestore().collection("trackSummaries");
-  const queryFor = (term: string) => summary.where("searchTerms", "array-contains", term)
+  const queryFor = (terms: string[]) => summary.where("searchTerms", "array-contains-any", terms)
     .select("title", "artists", "album", "albumArt", "durationInSeconds", "lyricsTiming", "lineCount", "firstLineAt");
-  const exact = queryFor(search.exact).limit(20).get();
-  const broad = search.prefix ? queryFor(search.prefix).limit(40) : undefined;
+  const exact = queryFor(search.exacts).limit(20).get();
+  const broad = search.prefixes.length ? queryFor(search.prefixes).limit(40) : undefined;
   const [matches, first] = await Promise.all([exact, broad?.get()]);
   const cards = new Map<string, CatalogItem>();
   const append = (docs: typeof matches.docs) => {

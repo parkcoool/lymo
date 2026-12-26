@@ -34,39 +34,80 @@ function labelKeys(text: string) {
   return { literal, words, first, last, exact };
 }
 
+const symbolPair = (a: string, b: string) => "@" + JSON.stringify([a, b]);
+
+function pairKeys(text: string) {
+  const parts = normalize(text).trim().split(/\s+/u);
+  const keys: string[] = [];
+  for (let i = 1; i < parts.length; i++) {
+    const a = symbolKey(parts.slice(0, i).join(""));
+    const b = symbolKey(parts.slice(i).join(""));
+    if (a && b) keys.push(symbolPair(a, b));
+  }
+  return keys;
+}
+
 export function catalogQuery(query: string) {
-  const { words, literal, first, last, exact } = labelKeys(query);
+  // Treat a stand-alone dash inside a query as a potential separator. Keep
+  // both spellings so an actual dash in a title or band name remains valid.
+  const stripped = query.trim().replace(/\s+[-–—]\s+/gu, " ");
+  const variants = [...new Set([stripped, query.trim()])].map(label => {
+    const keys = labelKeys(label);
+    const pairs = keys.literal ? pairKeys(label) : [];
+    return { ...keys, pairs };
+  });
+  const { words, literal, first, last } = variants[0];
+  const exacts = variants.flatMap(v => v.pairs.length ? v.pairs : [v.exact]);
+  const exact = exacts[0];
   const longest = words.reduce((best, word) => word.length > best.length ? word : best, "");
   const edge = first ?? last;
   const prefix = literal ? (literal !== exact ? literal : undefined)
     : edge ? "^" + edge : Array.from(longest).slice(0, 12).join("");
+  const prefixes = new Set<string>();
+  if (prefix) prefixes.add(prefix);
+  for (const v of variants) {
+    const side = v.first ?? v.last;
+    if (v.literal && v.pairs.length) prefixes.add(v.literal);
+    if (side) {
+      prefixes.add("^" + side);
+      prefixes.add(side); // Older summaries have only the literal key.
+    }
+  }
   const matches = (title: string, artists: string[]) => {
     const names = [title, ...artists];
-    if (literal) return names.some(name => symbolKey(name) === literal) ||
-      (exact !== literal && catalogTerms(title, artists).includes(exact));
+    const indexed = catalogTerms(title, artists);
+    if (exacts.some(key => indexed.includes(key))) return true;
+    if (literal) return variants.some(v => names.some(name => symbolKey(name) === v.literal));
     if (edge) {
       const symbols = names.flatMap(name => {
         const keys = labelKeys(name);
         return [keys.literal, keys.first, keys.last];
       });
-      if ((first && !symbols.includes(first)) || (last && !symbols.includes(last))) return false;
+      if (!variants.some(v => (!v.first || symbols.includes(v.first)) && (!v.last || symbols.includes(v.last)))) return false;
     }
     const text = catalogWords(names.join(" ")).join("");
-    return words.length > 0 && (words.every(word => text.includes(word)) || catalogTerms(title, artists).includes(exact));
+    return words.length > 0 && words.every(word => text.includes(word));
   };
-  return { exact, prefix, hasSymbol: !!(literal || edge), matches };
+  return { exact, prefix, exacts: [...new Set(exacts)].slice(0, 30),
+    prefixes: [...prefixes], hasSymbol: !!(literal || edge), matches };
 }
 
 export function catalogTerms(title: string, artists: string[]) {
   const terms = new Set<string>();
   const labels = [title, ...artists.slice(0, 8)].map(label => label.slice(0, 240));
-  const add = (text: string, pair: boolean) => {
+  const add = (text: string, pair?: [string, string]) => {
     const { literal, first, last, words, exact } = labelKeys(text);
     // Separate compound symbol keys from single-label keys. A literal
     // punctuation character must never act as a field delimiter.
     if (literal) {
-      terms.add(pair ? "@" + literal : literal);
-      if (!pair) terms.add("^" + literal);
+      if (pair) {
+        const a = symbolKey(pair[0]);
+        const b = symbolKey(pair[1]);
+        if (a && b) terms.add(symbolPair(a, b));
+      } else {
+        terms.add(literal);
+        terms.add("^" + literal);
+      }
     } else {
       if (first) terms.add("^" + first);
       if (last) terms.add("^" + last);
@@ -74,11 +115,11 @@ export function catalogTerms(title: string, artists: string[]) {
       if (words.length) terms.add("=" + words.join(""));
     }
   };
-  for (const label of labels) add(label, false);
+  for (const label of labels) add(label);
   for (const artist of [labels.slice(1).join(" ").slice(0, 240), ...labels.slice(1)]) {
     if (!artist) continue;
-    add(labels[0] + " " + artist, true);
-    add(artist + " " + labels[0], true);
+    add(labels[0] + " " + artist, [labels[0], artist]);
+    add(artist + " " + labels[0], [artist, labels[0]]);
   }
   const words = labels.flatMap(label => {
     const parts = catalogWords(label);
