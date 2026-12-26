@@ -110,3 +110,66 @@ test("denied catalog search falls back once, saves the returned data and serves 
   assert.equal((await retrieveTrack(other)).error, "TRACK_LOOKUP_FAILED");
   assert.equal(Array.from(store.keys()).filter(k => k.startsWith("tracks/")).length, 1);
 });
+
+test("a provider title with canonical spacing and case reuses the published recording", async t => {
+  const store = fakeStore(t);
+  const canonical = { ...candidate, name: "Home Again" };
+  const request = { ...input, title: "HOME   AGAIN" };
+  const { fields, lyrics } = chooseDirectTrack([canonical], request);
+  const summary = { ...fields, stats: { viewCount: 8, favoriteCount: 2 }, storyCount: 3, createdAt: "2026-01-01" };
+  store.set("trackSummaries/existing", summary);
+  store.set("tracks/existing", { ...summary, lyrics: { lrclib: lyrics } });
+  t.mock.method(globalThis, "fetch", async url => {
+    if (new URL(url).hostname === "lrclib.net") return Response.json([canonical]);
+    return new Response(null, { status: 403 });
+  });
+  const reply = await retrieveTrack(request);
+  assert.equal(reply.data.id, "existing");
+  assert.equal(reply.data.data.stats.favoriteCount, 2);
+  assert.equal(reply.data.data.storyCount, 3);
+  assert.deepEqual(await retrieveTrack(request), reply);
+  assert.equal(Array.from(store.keys()).filter(k => k.startsWith("tracks/")).length, 1);
+});
+
+test("one retry for a temporary lyrics failure and no retry on a normal miss or a 429", async t => {
+  const { searchDirectTrack } = require(base + "integrations/lrclib/tools/searchLRCLib");
+  let status = 503;
+  const fetch = t.mock.method(globalThis, "fetch", async () => {
+    if (status === 200) return Response.json([candidate]);
+    const response = new Response(null, { status });
+    status = 200;
+    return response;
+  });
+  assert.equal((await searchDirectTrack(input)).fields.title, candidate.name);
+  assert.equal(fetch.mock.callCount(), 2);
+  assert.equal(await searchDirectTrack({ ...input, title: "missing" }), null);
+  assert.equal(fetch.mock.callCount(), 3);
+  status = 429;
+  await assert.rejects(searchDirectTrack(input), /429/);
+  assert.equal(fetch.mock.callCount(), 4);
+});
+
+test("concurrent catalog rejections keep the longest requested cooldown", async t => {
+  const path = require.resolve(base + "integrations/spotify/client");
+  const saved = require.cache[path];
+  delete require.cache[path];
+  const { searchTracks } = require(path);
+  t.after(() => { require.cache[path] = saved; });
+  let time = 0;
+  t.mock.method(Date, "now", () => time);
+  let calls = 0;
+  t.mock.method(globalThis, "fetch", async url => {
+    if (new URL(url).hostname === "accounts.spotify.com") return Response.json({ access_token: "fixture", expires_in: 3600 });
+    calls += 1;
+    if (calls > 2) return Response.json({ tracks: { items: [] } });
+    return new Response(null, { status: 429, headers: { "retry-after": calls === 1 ? "120" : "10" } });
+  });
+  const responses = await Promise.allSettled([searchTracks("one"), searchTracks("two")]);
+  assert.deepEqual(responses.map(r => r.reason.status), [429, 429]);
+  time = 11_000;
+  await assert.rejects(searchTracks("three"), e => e.status === 0);
+  assert.equal(calls, 2);
+  time = 120_000;
+  assert.deepEqual(await searchTracks("four"), []);
+  assert.equal(calls, 3);
+});

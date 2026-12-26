@@ -38,7 +38,7 @@ export async function getOrCreateTrack(input: RetrieveTrackInput): Promise<{ id:
   if ("trackId" in input) throw new KnownError(ERROR_CODES.TRACK_NOT_FOUND);
 
   // Stored tracks need only Firestore. No model registration on the fast path.
-  const { resolveTrack } = await import("./resolveTrack.js");
+  const { resolveTrack, existingRecording } = await import("./resolveTrack.js");
   const { stored, metadata } = await resolveTrack(input);
   if (stored) {
     await createRetrieveTrackCacheDoc({ ...input, trackId: stored.id });
@@ -50,6 +50,15 @@ export async function getOrCreateTrack(input: RetrieveTrackInput): Promise<{ id:
     logger.warn("Synchronized lyrics lookup unavailable");
     throw new KnownError(ERROR_CODES.TRACK_LOOKUP_FAILED);
   });
+  // Players frequently uppercase titles or collapse whitespace. Query the original
+  // provider spelling too, so a fallback does not split existing likes and stories.
+  if (fields.title !== input.title) {
+    const original = await existingRecording(input, fields.title);
+    if (original) {
+      await createRetrieveTrackCacheDoc({ ...input, trackId: original.id });
+      return original;
+    }
+  }
   const candidate = TrackSchema.parse({
     ...fields,
     lyrics: { lrclib: lyrics },

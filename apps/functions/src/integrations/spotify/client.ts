@@ -20,7 +20,7 @@ async function checkStatus(response: Response) {
   if (response.status === 403 || response.status === 429) {
     const seconds = Number(response.headers.get("retry-after"));
     const delay = Number.isFinite(seconds) && seconds > 0 ? seconds : 300;
-    blockedUntil = Date.now() + delay * 1_000;
+    blockedUntil = Math.max(blockedUntil, Date.now() + delay * 1_000);
   }
   await response.body?.cancel();
   throw new SpotifyUnavailable(response.status);

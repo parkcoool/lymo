@@ -1,3 +1,5 @@
+import { setTimeout as wait } from "node:timers/promises";
+
 import type { TrackSearch } from "@lymo/schemas/functions";
 import { z } from "genkit";
 
@@ -56,19 +58,35 @@ export const searchLRCLib = ai.defineTool(
   }
 );
 
-async function fetchCandidates(title: string, artist: string) {
-  const url = new URL("https://lrclib.net/api/search");
-  url.search = new URLSearchParams({ track_name: title, artist_name: artist }).toString();
+class TemporaryFailure extends Error {}
+
+async function fetchPage(url: URL) {
   const response = await fetch(url, {
     headers: { "User-Agent": "Lymo (com.parkcool.lymoapp)" },
-    signal: AbortSignal.timeout(5_000),
+    signal: AbortSignal.timeout(3_000),
     redirect: "error",
   });
   if (!response.ok) {
     await response.body?.cancel();
+    if (response.status >= 500 || response.status === 408) throw new TemporaryFailure();
     throw new Error(`LRCLib search failed: ${response.status}`);
   }
   return readJsonResponse(response, MAX_RESPONSE_BYTES);
+}
+
+async function fetchCandidates(title: string, artist: string) {
+  const url = new URL("https://lrclib.net/api/search");
+  url.search = new URLSearchParams({ track_name: title, artist_name: artist }).toString();
+  try {
+    return await fetchPage(url);
+  } catch (error) {
+    // Retry transient failures once on the server. A second failure can still use
+    // the existing app's localized message instead of an opaque internal error.
+    if (!(error instanceof TemporaryFailure || error instanceof TypeError ||
+      (error instanceof Error && error.name === "TimeoutError"))) throw error;
+    await wait(250);
+    return fetchPage(url);
+  }
 }
 
 function label(value: string) {
