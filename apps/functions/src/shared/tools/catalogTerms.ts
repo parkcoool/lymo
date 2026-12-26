@@ -1,0 +1,26 @@
+// Only public track labels are indexed. Split a query into the same words on
+// both sides so searches with an artist before or after the title agree.
+export function catalogWords(text: string) {
+  return text.normalize("NFKC").toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
+}
+
+export function catalogTerms(title: string, artists: string[]) {
+  const terms = new Set<string>();
+  const words = [title, ...artists.slice(0, 8)].flatMap(label => {
+    const parts = catalogWords(label.slice(0, 240));
+    return [...parts, parts.join("")];
+  });
+  // Bound the number of Firestore entries per public summary and avoid
+  // splitting surrogate pairs in a prefix.
+  for (const word of words) {
+    if (!word) continue;
+    terms.add(word);
+    let prefix = "";
+    for (const ch of Array.from(word).slice(0, 12)) {
+      prefix += ch;
+      terms.add(prefix);
+    }
+    if (terms.size >= 180) break;
+  }
+  return [...terms].slice(0, 192);
+}

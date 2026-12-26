@@ -6,9 +6,9 @@ test("Functions discovery publishes all endpoints without starting AI or telemet
   process.env.GCLOUD_PROJECT = "demo-lymo";
   const handlers = require("../../apps/functions");
   assert.deepEqual(Object.keys(handlers).sort(), [
-    "backfillTrackSummaries", "cleanExpiredServerData", "createReaction", "maintainStoryRequests",
+    "backfillTrackSummaries", "cleanExpiredServerData", "createReaction", "listFavorites", "maintainStoryRequests", "openCatalogTrack",
     "processStoryRequest", "recordStoryView", "requestStory", "retrieveTrackNotiV2",
-    "retrieveTrackV2", "setFavorite", "syncTrackSummary",
+    "retrieveTrackV2", "searchCatalog", "setFavorite", "syncTrackSummary",
   ]);
   for (const handler of Object.values(handlers)) assert.equal(typeof handler, "function");
   assert.equal(require.cache[require.resolve("genkit")], undefined);

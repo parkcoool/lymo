@@ -51,7 +51,7 @@ async function existingRecording(input: TrackSearch, indexed: IndexResult) {
   for (const [trackId, estimated] of [...ranks].sort((a, b) => b[1] - a[1])) {
     if (estimated < bestRank) break;
     const stored = await getTrackDoc({ trackId });
-    if (!stored) continue;
+    if (!stored || stored.data.lyricsTiming === "plain") continue;
     const { title, artists, durationInSeconds } = stored.data;
     const rank = score(title, artists, durationInSeconds);
     if (rank < 1 || rank < bestRank) continue;

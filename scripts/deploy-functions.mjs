@@ -13,7 +13,7 @@ const { values: { project, prepare, list } } = parseArgs({ options });
 const initial = ["retrieveTrackV2", "retrieveTrackNotiV2", "backfillTrackSummaries", "syncTrackSummary"];
 const endpoints = [
   ...initial, "requestStory", "processStoryRequest", "setFavorite", "recordStoryView", "createReaction",
-  "maintainStoryRequests", "cleanExpiredServerData",
+  "maintainStoryRequests", "cleanExpiredServerData", "listFavorites", "searchCatalog", "openCatalogTrack",
 ];
 const targets = (prepare ? initial : endpoints).map(name => "functions:default:" + name).join(",");
 

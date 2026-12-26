@@ -106,3 +106,50 @@ export const CreateReactionInputSchema = z.discriminatedUnion("type", [
 export const CreateReactionOutputSchema = z.object({ bucketId: z.string(), bucket: BucketSchema });
 export type CreateReactionInput = z.infer<typeof CreateReactionInputSchema>;
 export type CreateReactionOutput = z.infer<typeof CreateReactionOutputSchema>;
+
+// Search returns metadata only. The server checks the selected provider record
+// again before writing any text, and a submitted recording never changes an alias.
+export const CatalogSearchInputSchema = z.object({
+  query: z.string().trim().min(1).max(120).refine(value => !/[\p{Cc}\p{Cf}]/u.test(value)),
+  catalogOnly: z.boolean().optional(),
+}).strict();
+export type CatalogSearchInput = z.infer<typeof CatalogSearchInputSchema>;
+export const CatalogSelectionSchema = z.object({
+  providerId: z.number().int().positive().safe(),
+  fingerprint: z.string().regex(/^[a-f0-9]{64}$/),
+}).strict();
+export type CatalogSelection = z.infer<typeof CatalogSelectionSchema>;
+const CatalogMetadataSchema = z.object({
+  title: z.string(),
+  artists: z.string().array(),
+  album: z.string().nullable(),
+  albumArt: z.string(),
+  durationInSeconds: z.number(),
+  timed: z.boolean(),
+});
+export const CatalogItemSchema = z.discriminatedUnion("source", [
+  CatalogMetadataSchema.extend({ source: z.literal("saved"), trackId: TrackIdSchema }),
+  CatalogMetadataSchema.extend({ source: z.literal("lrclib"), selection: CatalogSelectionSchema }),
+]);
+export type CatalogItem = z.infer<typeof CatalogItemSchema>;
+export const CatalogSearchOutputSchema = z.object({
+  items: CatalogItemSchema.array(),
+  providerUnavailable: z.boolean(),
+});
+export type CatalogSearchOutput = z.infer<typeof CatalogSearchOutputSchema>;
+export type CatalogSelectionOutput = { trackId: string; timed: boolean };
+
+export const FavoritePageInputSchema = z.object({ after: StoryIdSchema.optional() }).strict();
+export type FavoritePageInput = z.infer<typeof FavoritePageInputSchema>;
+export interface FavoriteItem {
+  storyId: string;
+  trackId: string;
+  title: string;
+  artists: string[];
+  albumArt: string;
+  language: z.infer<typeof LanguageSchema>;
+}
+export interface FavoritePage {
+  items: FavoriteItem[];
+  next: string | null;
+}

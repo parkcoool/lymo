@@ -1,12 +1,12 @@
 import { setTimeout as wait } from "node:timers/promises";
 
-import type { TrackSearch } from "@lymo/schemas/functions";
+import type { CatalogItem, TrackSearch } from "@lymo/schemas/functions";
 import { z } from "zod";
 
 import { isDemoFunctionsEmulator } from "@/config/firebaseRuntime";
 import { documentKey } from "@/shared/http/callable";
 import { readJsonResponse } from "@/shared/http/readJsonResponse";
-import { recordingLabel as label } from "@/shared/tools/recordingIndex";
+import { recordingLabel as label, recordingScorer } from "@/shared/tools/recordingIndex";
 import parseLyrics from "@/shared/utils/parseLyrics";
 import { createTrackScorer } from "@/shared/utils/trackMatch";
 
@@ -34,11 +34,14 @@ export const SearchLRCLibOutputSchema = z
   .nullable();
 
 const CandidateSchema = z.object({
+  id: z.number().int().positive().safe().optional(),
   name: z.string().trim().min(1).max(500),
   artistName: z.string().trim().min(1).max(500),
   albumName: z.string(),
   duration: z.number().finite(),
   syncedLyrics: z.string().nullable(),
+  plainLyrics: z.string().nullish(),
+  instrumental: z.boolean().optional(),
 });
 const MAX_RESPONSE_BYTES = 1_000_000;
 
@@ -51,7 +54,7 @@ class TemporaryFailure extends Error {}
 
 async function fetchPage(url: URL) {
   const response = await fetch(url, {
-    headers: { "User-Agent": "Lymo (com.parkcool.lymoapp)" },
+    headers: { "User-Agent": "Lymo/1.1.0 (https://play.google.com/store/apps/details?id=com.parkcool.lymoapp)" },
     signal: AbortSignal.timeout(3_000),
     redirect: "error",
   });
@@ -85,49 +88,111 @@ function validatedLines(text: string, duration: number) {
   return lyrics;
 }
 
-// With no independent catalog match, keep all credits and version labels intact.
-// Neither a fuzzy title match nor the untrusted phone input can populate a public track.
-export function chooseDirectTrack(candidates: unknown, input: TrackSearch) {
-  if (!Array.isArray(candidates) || candidates.length > 500) throw new Error("Unexpected LRCLib search response");
-  const title = label(input.title);
-  const artist = label(input.artist);
-  const exact = candidates.flatMap(item => {
-    const parsed = CandidateSchema.safeParse(item);
-    if (!parsed.success) return [];
-    const c = parsed.data;
-    if (label(c.name) !== title || label(c.artistName) !== artist ||
-        c.name.length > 200 || c.artistName.length > 200 || c.albumName.length > 500 ||
-        c.duration < 1 || c.duration > 3600 || Math.abs(c.duration - input.durationInSeconds) > 2) return [];
-    if (!c.syncedLyrics || c.syncedLyrics.length > 40_000) return [];
-    const album = c.albumName.trim();
-    return [{ ...c, text: c.syncedLyrics, album: album && label(album) !== "null" ? album : null }];
-  });
-  const difference = (seconds: number) => Math.abs(input.durationInSeconds - seconds);
-  exact.sort((a, b) => difference(a.duration) - difference(b.duration) ||
-    Number(!!b.album) - Number(!!a.album) || a.duration - b.duration);
-  for (const result of exact) {
-    const duration = Math.round(result.duration);
-    const lyrics = validatedLines(result.text, duration);
-    if (!lyrics) continue;
-    return {
-      id: "lrclib-" + documentKey(title, artist, duration),
-      fields: {
-        title: result.name,
-        artists: [result.artistName],
-        album: result.album,
-        albumArt: "",
-        publishedAt: null,
-        durationInSeconds: duration,
-      },
-      lyrics,
-    };
+// Read-only results never receive invented timestamps. A plain-text track
+// has its own id and is not indexed as a synchronized recording.
+function readCandidate(item: unknown, allowPlain: boolean) {
+  const parsed = CandidateSchema.safeParse(item);
+  if (!parsed.success) return null;
+  const c = parsed.data;
+  if (c.instrumental || c.name.length > 200 || c.artistName.length > 200 || c.albumName.length > 500 ||
+    c.duration < 1 || c.duration > 3600 || /[\p{Cc}]/u.test(c.name + c.artistName + c.albumName)) return null;
+  const duration = Math.round(c.duration);
+  let lyrics = c.syncedLyrics && c.syncedLyrics.length <= 40_000
+    ? validatedLines(c.syncedLyrics, duration) : null;
+  const timed = !!lyrics;
+  if (!lyrics && allowPlain && c.plainLyrics && c.plainLyrics.length <= 20_000) {
+    const lines = c.plainLyrics.split(/\r?\n/u).map(line => line.trim()).filter(Boolean);
+    if (lines.length && lines.length <= 300 && lines.join("").length <= 18_000) {
+      lyrics = lines.map(text => ({ text, start: 0, end: 0 }));
+    }
   }
-  return null;
+  if (!lyrics) return null;
+  const album = c.albumName.trim();
+  return {
+    providerId: c.id, timed, seconds: c.duration,
+    id: timed ? "lrclib-" + documentKey(label(c.name), label(c.artistName), duration) : "plain-" + c.id,
+    fields: {
+      title: c.name, artists: [c.artistName],
+      album: album && label(album) !== "null" ? album : null,
+      albumArt: "", publishedAt: null, durationInSeconds: duration,
+      ...(!timed && { lyricsTiming: "plain" as const }),
+    },
+    lyrics,
+  };
+}
+
+function records(candidates: unknown) {
+  if (!Array.isArray(candidates) || candidates.length > 500) throw new Error("Unexpected LRCLib search response");
+  return candidates;
+}
+
+// Automatic matches require complete credits and version labels. The scorer
+// accepts punctuation, width and featuring variations only in its exact tier.
+export function chooseDirectTrack(candidates: unknown, input: TrackSearch) {
+  const score = recordingScorer(input);
+  const matches = records(candidates).flatMap(item => {
+    const match = readCandidate(item, false);
+    if (!match) return [];
+    const { title, artists } = match.fields;
+    const rank = score(title, artists, match.seconds);
+    if (rank < 1) return [];
+    const same = label(input.title) === label(title) && label(input.artist) === label(artists[0]);
+    return [{ match, rank: rank + Number(same) }];
+  }).sort((a, b) => b.rank - a.rank || Number(!!b.match.fields.album) - Number(!!a.match.fields.album));
+  const best = matches[0];
+  if (!best) return null;
+  // Equal evidence for genuinely different results requires a listener choice.
+  if (matches.some(other => other.rank === best.rank && (other.match.id !== best.match.id ||
+    JSON.stringify(other.match.lyrics) !== JSON.stringify(best.match.lyrics)))) return null;
+  return best.match;
 }
 
 export async function searchDirectTrack(input: TrackSearch) {
   if (isDemoFunctionsEmulator) return null;
-  return chooseDirectTrack(await fetchCandidates(input.title, input.artist), input);
+  const first = chooseDirectTrack(await fetchCandidates(input.title, input.artist), input);
+  if (first) return first;
+  // Credit punctuation often differs across catalogs. Only broaden the query,
+  // never the final comparison, and never retry a rejected or timed-out search.
+  const shortArtist = input.artist.split(/(?:\s+(?:feat(?:uring)?|ft)\.?\s+|[,、;]|\s+[&×]\s+)/iu)[0].trim();
+  const shortTitle = input.title.replace(/\s*[(\[]\s*(?:feat(?:uring)?|ft)\.?\s+[^()\[\]]+[)\]]/iu, "").trim();
+  if (!shortArtist || !shortTitle || (shortArtist === input.artist && shortTitle === input.title)) return null;
+  await wait(220);
+  return chooseDirectTrack(await fetchCandidates(shortTitle, shortArtist), input);
+}
+
+function manualItem(match: NonNullable<ReturnType<typeof readCandidate>>): CatalogItem | undefined {
+  if (!match.providerId) return;
+  const { title, artists, album, albumArt, durationInSeconds } = match.fields;
+  const fingerprint = documentKey(match.providerId, title, artists[0], album ?? "", durationInSeconds, Number(match.timed));
+  return {
+    source: "lrclib", title, artists, album, albumArt, durationInSeconds, timed: match.timed,
+    selection: { providerId: match.providerId, fingerprint },
+  };
+}
+
+export function catalogChoices(candidates: unknown) {
+  return records(candidates).flatMap(item => {
+    const match = readCandidate(item, true);
+    const choice = match && manualItem(match);
+    return choice ? [choice] : [];
+  }).slice(0, 20);
+}
+
+export async function searchCatalogProvider(query: string): Promise<CatalogItem[]> {
+  if (isDemoFunctionsEmulator) return [];
+  const url = new URL("https://lrclib.net/api/search");
+  url.searchParams.set("q", query);
+  return catalogChoices(await fetchPage(url));
+}
+
+export async function fetchSelection(providerId: number, fingerprint: string) {
+  if (isDemoFunctionsEmulator || !Number.isSafeInteger(providerId) || providerId <= 0) return null;
+  const data = await fetchPage(new URL("https://lrclib.net/api/get/" + providerId));
+  const match = readCandidate(data, true);
+  if (!match || match.providerId !== providerId) return null;
+  const item = manualItem(match);
+  if (item?.source !== "lrclib" || item.selection.fingerprint !== fingerprint) return null;
+  return match;
 }
 
 export function chooseSyncedLyrics(candidates: unknown, input: z.infer<typeof SearchLRCLibInputSchema>) {

@@ -78,6 +78,7 @@ export const TrackSummarySchema = z.object({
     viewCount: z.number(),
   }),
   storyCount: z.number(),
+  lyricsTiming: z.literal("plain").optional(),
 
   scores: z
     .object({

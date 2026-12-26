@@ -18,14 +18,14 @@ import {
 
 const SUMMARY_FIELDS = [
   "title", "artists", "album", "albumArt", "durationInSeconds", "publishedAt",
-  "createdAt", "stats", "storyCount", "scores",
+  "createdAt", "stats", "storyCount", "scores", "lyricsTiming",
 ] as const;
 const PAGE_SIZE = 100;
 const PAGES_PER_RUN = 10;
 
 export const backfillTrackSummaries = onSchedule("every 5 minutes", async () => {
   const db = admin.firestore();
-  const stateRef = db.collection("maintenance").doc("trackSummariesV1");
+  const stateRef = db.collection("maintenance").doc("trackSummariesV2");
   for (let page = 0; page < PAGES_PER_RUN; page++) {
     const done = await db.runTransaction(async (tx) => {
       const state = (await tx.get(stateRef)).data();

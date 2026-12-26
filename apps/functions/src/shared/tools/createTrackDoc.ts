@@ -14,7 +14,7 @@ export async function createTrackDoc(trackId: string, candidate: Track) {
   const summaryRef = db.collection("trackSummaries").doc(trackId);
 
   return db.runTransaction(async (tx) => {
-    const indexed = await indexedRecording(input, tx);
+    const indexed = candidate.lyricsTiming === "plain" ? null : await indexedRecording(input, tx);
     if (indexed?.kind === "match") return { id: indexed.id, data: indexed.data };
     const existing = (await tx.get(trackRef)).data();
     const parsed = TrackSchema.safeParse(existing ?? candidate);
@@ -22,6 +22,7 @@ export async function createTrackDoc(trackId: string, candidate: Track) {
     const track = parsed.data;
     if (!existing) tx.create(trackRef, track);
     tx.set(summaryRef, trackSummary(track));
+    if (track.lyricsTiming === "plain") return { id: trackId, data: track };
     // Index the provider's verified fields, never the raw player query.
     const second = Math.round(track.durationInSeconds);
     // Two recordings can share a duration and credits but swap guest roles.

@@ -156,13 +156,22 @@ test("Firebase rules and callables preserve owner boundaries and server-owned st
     signal: AbortSignal.timeout(15_000),
   });
   assert.ok(backfill.ok, await backfill.clone().text());
-  const backfillState = (await db.doc("maintenance/trackSummariesV1").get()).data();
+  const backfillState = (await db.doc("maintenance/trackSummariesV2").get()).data();
   assert.equal(backfillState?.complete, true);
   assert.equal(backfillState?.skippedCount, 0);
   const summary = (await summaryRef.get()).data();
   assert.equal(Object.hasOwn(summary, "lyrics"), false);
   assert.deepEqual(summary.stats, fixtureTrack.stats);
   assert.equal(summary.storyCount, 3);
+  assert.ok(summary.searchTerms.includes("fixt"));
+  const search = (await invoke("searchCatalog", { query: "FIX artist" }, user)).result;
+  assert.equal(search.items[0].trackId, trackId);
+  assert.equal(search.items[0].timed, true);
+  assert.equal("lyrics" in search.items[0], false);
+  assert.equal((await invoke("searchCatalog", { query: "xxx" }, user)).result.items.length, 0);
+  assert.equal((await invoke("searchCatalog", { query: "Fixture" })).error.status, "UNAUTHENTICATED");
+  assert.equal((await invoke("searchCatalog", { query: " " }, user)).error.status, "INVALID_ARGUMENT");
+  assert.equal((await invoke("openCatalogTrack", { providerId: 123, fingerprint: "0".repeat(64) }, user)).error.status, "NOT_FOUND");
   await assertSucceeds(ownerFirestore.doc(summaryRef.path).get());
   await assertFails(publicContext.firestore().doc(summaryRef.path).get());
 
@@ -289,8 +298,16 @@ test("Firebase rules and callables preserve owner boundaries and server-owned st
   assert.equal((await summaryRef.get()).data().stats.favoriteCount, 5);
   await assertSucceeds(ownerFirestore.doc(favoriteRef.path).get());
   await assertFails(otherContext.firestore().doc(favoriteRef.path).get());
+  const page = (await invoke("listFavorites", {}, user)).result;
+  assert.deepEqual(page.items, [{ storyId, trackId, title: "Fixture", artists: ["Fixture artist"], language: "ko", albumArt: "" }]);
+  assert.equal(page.next, null);
+  assert.deepEqual((await invoke("listFavorites", {}, other)).result.items, []);
+  assert.equal((await invoke("listFavorites", { userId: user.localId }, other)).error.status, "INVALID_ARGUMENT");
+  assert.equal((await invoke("listFavorites", { after: storyId }, other)).error.status, "FAILED_PRECONDITION");
+  assert.equal((await invoke("listFavorites", {})).error.status, "UNAUTHENTICATED");
   assert.equal((await invoke("setFavorite", { storyId, favorite: false }, user)).result.favoriteCount, 4);
   assert.equal((await summaryRef.get()).data().stats.favoriteCount, 4);
+  assert.deepEqual((await invoke("listFavorites", {}, user)).result.items, []);
 
   const views = await Promise.all([
     invoke("recordStoryView", { storyId }, user),
