@@ -275,3 +275,40 @@ test("resolving a previously saved translation keeps different revisions and rem
   assert.equal(removed.clips.length, 1);
   assert.equal(updateShelf(removed, { type: "removeClip", clip: next.clips[0] }), removed);
 });
+
+const { availableCards, startRound, answerCard } = moduleAt("entities/library/review");
+
+test("review includes only the selected notes with an answer and keeps its originals intact", () => {
+  const a = Object.freeze({ ...clip, kind: "word", text: "walk", meaning: "걷다" });
+  const b = Object.freeze({ ...clip, kind: "word", text: "walk", meaning: "산책" });
+  const cards = availableCards([data, a, { ...clip, meaning: " " }, b, { ...data, viewedAt: 1 }]);
+  assert.deepEqual(Array.from(cards), [a, b]);
+  let state = startRound(Object.freeze(cards));
+  assert.equal(answerCard(state, "again"), state);
+  assert.equal(answerCard(state, "remembered"), state);
+  state = answerCard(state, "show");
+  assert.equal(answerCard(state, "repeat"), state);
+  state = answerCard(state, "again");
+  assert.equal(state.revealed, false);
+  assert.equal(state.index, 1);
+  assert.equal(answerCard(state, "again"), state);
+  state = answerCard(answerCard(state, "show"), "remembered");
+  assert.equal(state.index, 2);
+  assert.equal(answerCard(state, "show"), state);
+  state = answerCard(state, "repeat");
+  assert.deepEqual(Array.from(state.cards), [a]);
+  assert.equal(state.index, 0);
+  assert.equal(state.again.length, 0);
+  assert.equal(state.revealed, false);
+});
+
+test("a completed round can be started again without deleting known cards", () => {
+  let state = startRound([clip]);
+  state = answerCard(answerCard(state, "show"), "remembered");
+  assert.equal(state.index, 1);
+  assert.equal(state.again.length, 0);
+  const replay = answerCard(state, "repeat");
+  assert.equal(replay.cards[0], clip);
+  assert.equal(replay.index, 0);
+  assert.equal(replay.revealed, false);
+});

@@ -8,6 +8,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { callable } from "@/core/functions";
 import { useUserStore } from "@/entities/auth/model/userStore";
 import { openEntry, sampleId } from "@/entities/library/openEntry";
+import { availableCards } from "@/entities/library/review";
 import { clipKey, visitKey, type Clip, type Visit } from "@/entities/library/shelf";
 import { useShelf } from "@/entities/library/ShelfProvider";
 import Glyph from "@/shared/components/Glyph";
@@ -21,6 +22,7 @@ import { colors } from "@/shared/constants/colors";
 import { face } from "@/shared/constants/type";
 import usePlayerQueriesEnabled from "@/shared/hooks/usePlayerQueriesEnabled";
 
+import Practice from "./Practice";
 import ReadingCard from "./ReadingCard";
 
 const listFavorites = callable<FavoritePageInput, FavoritePage>("listFavorites");
@@ -84,6 +86,7 @@ export default function LibraryPage() {
     const body = "kind" in item ? item.text + " " + item.meaning : "";
     return normalize([item.title, ...item.artists, body].join(" ")).includes(query);
   });
+  const cards = availableCards(visible);
   const clear = () => {
     if (category === "favorite") return;
     const name = category === "recent" ? "최근 기록" : "저장한 " + labels[category];
@@ -148,9 +151,11 @@ export default function LibraryPage() {
           {!!search && <Remove label="검색어 지우기" onPress={() => setSearch("")} />}
         </View>}
         {!isFavorite && !!entries.length && <View style={styles.toolbar}>
-          <Text style={styles.track}>{entries.length}개 · 이 기기에 저장됨</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel={labels[category] + " 전체 삭제"} style={styles.clear}
-            onPress={clear}><Text style={styles.helper}>전체 삭제</Text></Pressable>
+          {uid && active && !!cards.length
+            ? <Practice key={uid} cards={cards} />
+            : <Text style={styles.track}>{query ? "검색 결과 " + visible.length + "개" : entries.length + "개 · 이 기기에 저장됨"}</Text>}
+          {!query && <Pressable accessibilityRole="button" accessibilityLabel={labels[category] + " 전체 삭제"} style={styles.clear}
+            onPress={clear}><Text style={styles.helper}>전체 삭제</Text></Pressable>}
         </View>}
       </>}
       ListEmptyComponent={empty()}
@@ -168,7 +173,7 @@ const styles = StyleSheet.create({
   switcher: { marginHorizontal: 22, marginBottom: 6 },
   list: { paddingHorizontal: 22, paddingBottom: 36 },
   empty: { transform: [{ rotate: "-7deg" }], marginBottom: 25 },
-  toolbar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  toolbar: { flexDirection: "row", flexWrap: "wrap", minHeight: 48, alignItems: "center", justifyContent: "space-between" },
   helper: { fontSize: 14, fontFamily: face.medium, letterSpacing: -0.3, color: colors.onSurfaceSubtle },
   clear: { minHeight: 46, justifyContent: "center", paddingLeft: 10 },
   remove: { marginRight: -12, width: 48, minHeight: 48, alignItems: "center", justifyContent: "center" },
