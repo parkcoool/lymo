@@ -64,7 +64,9 @@ try {
         ...(isPlain && {
           overview: "비 오는 날의 창문마다 다른 오후를 떠올려요.",
           sectionBreaks: Array.from({ length: 15 }, (_, index) => (index + 1) * 8 - 1),
-          sectionNotes: Array.from({ length: 16 }, (_, index) => (index + 1) + "번째 풍경을 다시 떠올립니다."),
+          sectionNotes: Array.from({ length: 16 }, (_, index) => index === 15
+            ? "한 줄 위의 해설이 화면보다 길어도 노래의 첫 줄을 찾을 수 있어야 해요. ".repeat(18)
+            : (index + 1) + "번째 풍경을 다시 떠올립니다."),
           lyricTranslations: plain.map((_, index) => ko ? (index + 1) + "번째 유리창에 오후의 비가 맺혀" : null),
           wordNotes: [],
         }),

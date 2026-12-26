@@ -152,6 +152,18 @@ def long_track():
     print("PASS  Long track resize, idle layout and restored reader anchor", flush=True)
     tap("가사에서 찾기")
     tap("가사 검색")
+    smoke.shell("input", "text", "121")
+    tap("121, Window 121", prefix=True)
+    first = "Window 121 holds the afternoon rain and all the colors we left on the bus"
+    smoke.wait_for(first, selected=True)
+    for _ in range(2):
+        tap("읽기 설정")
+        tap("문단 이해하기")
+        press_back()
+        smoke.wait_for(first, selected=True)
+    print("PASS  First line after a taller-than-screen note survives hiding and showing annotations", flush=True)
+    tap("가사에서 찾기")
+    tap("가사 검색")
     smoke.shell("input", "text", "128")
     tap("128, Window 128", prefix=True)
     smoke.wait_for("Window 128 holds the afternoon rain", selected=True)

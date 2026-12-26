@@ -934,6 +934,7 @@ function trackingPlayer(t, opening = "waiting", indices) {
     scrolls, unmount, get view() { return view; },
     tick(ms) { now += ms; t.mock.timers.tick(ms); render(); },
     focus(focused) { active = focused; render(); },
+    layout(next) { indices = next; render(); },
     settings(open) { covered = open; render(); },
     windowFocus(value) { windowFocused = value; render(); },
     update(value, active = index) { opening = value; index = active; render(); },
@@ -982,8 +983,17 @@ test("the player scrolls to the lyric itself and counts neither tall annotations
   };
   visible(3);
   assert.equal(player.view.firstVisible, undefined);
+  assert.equal(player.view.currentIsAbove, true);
   visible(3, 4, 5);
   assert.equal(player.view.firstVisible, 2);
+  player.view.handleDrag();
+  player.layout([0, 1, 2]);
+  assert.equal(player.view.firstVisible, undefined);
+  assert.deepEqual(player.scrolls, [1, 4, 2]);
+  visible(1);
+  assert.equal(player.view.firstVisible, 1);
+  player.layout(indices);
+  assert.equal(player.view.firstVisible, 0);
   player.unmount();
 });
 

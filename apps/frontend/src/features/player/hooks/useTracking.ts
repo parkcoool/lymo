@@ -47,16 +47,25 @@ export default function useTracking(activeIndex: number, opening: Opening = "non
     };
   }, [active, hold, opening, waiting]);
 
-  const [visible, setVisible] = useState({ first: 0, last: -1 });
+  const [visibleRows, setVisibleRows] = useState<number[]>([]);
   const retryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const scrollTarget = useRef(-1);
 
   const handleViewableItemsChanged = useCallback(({ viewableItems }: { viewableItems: ViewToken<ReaderItem>[] }) => {
-    const indices = viewableItems.flatMap(({ index, item }) => index === null || item === null || item?.kind === "note" ? [] : [item?.line ?? index]);
-    const first = indices.length ? Math.min(...indices) : 0;
-    const last = indices.length ? Math.max(...indices) : -1;
-    setVisible((old) => old.first === first && old.last === last ? old : { first, last });
+    const rows = viewableItems.flatMap(({ index }) => index === null ? [] : [index]);
+    setVisibleRows(old => rows.length === old.length && rows.every((row, i) => old[i] === row) ? old : rows);
   }, []);
+
+  // FlashList reports row numbers only when the range changes. Re-map the
+  // same rows locally when notes appear or disappear. Forcing a synchronous
+  // re-measure can ask the list for layouts it has already discarded.
+  const firstRow = visibleRows.length ? Math.min(...visibleRows) : -1;
+  const visibleLines = lineIndices
+    ? visibleRows.map(index => lineIndices.indexOf(index)).filter(line => line >= 0) : visibleRows;
+  const topNote = firstRow >= 0 && lineIndices && !lineIndices.includes(firstRow)
+    ? lineIndices.indexOf(firstRow + 1) : -1;
+  const first = visibleLines.length ? Math.min(...visibleLines) : Math.max(0, topNote);
+  const last = visibleLines.length ? Math.max(...visibleLines) : -1;
 
   // FlashList measures variable-height lines and resolves distant targets itself.
   // On the very first frame the list can still be waiting for a measured viewport.
@@ -89,6 +98,22 @@ export default function useTracking(activeIndex: number, opening: Opening = "non
     };
   }, [following, scrollToActive]);
 
+  const priorLayout = useRef({ lineIndices, topNote });
+  useEffect(() => {
+    const previous = priorLayout.current;
+    priorLayout.current = { lineIndices, topNote };
+    const list = listRef.current;
+    if (!list || previous.lineIndices === lineIndices || !lineIndices) return;
+    const line = previous.topNote;
+    // If the first visible key itself was removed, anchor to its lyric.
+    // Leave a still-visible title or overview alone.
+    if (!following && line >= 0 && line < lineIndices.length &&
+      lineIndices[line] === (line === 0 ? 0 : lineIndices[line - 1] + 1) &&
+      (line > 0 || list.getAbsoluteLastScrollOffset() >= list.getFirstItemOffset())) {
+      jumpToLine(line, false);
+    }
+  }, [following, jumpToLine, lineIndices, topNote]);
+
   // A plain tap must neither restart the first follow delay nor scroll a
   // second time. Only an actual drag can pause automatic tracking.
   const contact = useRef(false);
@@ -108,7 +133,7 @@ export default function useTracking(activeIndex: number, opening: Opening = "non
   }, [active, handleContactEnd]);
   const userScrolled = useRef(false);
   const hasCurrent = activeIndex >= 0;
-  const isVisible = activeIndex >= visible.first && activeIndex <= visible.last;
+  const isVisible = activeIndex >= first && activeIndex <= last;
   useEffect(() => {
     // The first visible page may be far from the current line on a mid-song
     // launch. Only hold there if the listener has actually browsed away.
@@ -142,7 +167,7 @@ export default function useTracking(activeIndex: number, opening: Opening = "non
   return {
     listRef,
     jumpToLine,
-    firstVisible: visible.last >= 0 ? visible.first : undefined,
+    firstVisible: last >= 0 ? first : undefined,
     following,
     handleViewableItemsChanged,
     handleMoveToCurrent,
@@ -151,6 +176,6 @@ export default function useTracking(activeIndex: number, opening: Opening = "non
     handleContactEnd,
     handleExpand,
     showMoveToCurrent: !following && activeIndex >= 0 && !isVisible,
-    currentIsAbove: activeIndex < visible.first,
+    currentIsAbove: activeIndex < first,
   };
 }
