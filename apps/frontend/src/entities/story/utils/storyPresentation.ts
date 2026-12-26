@@ -96,7 +96,8 @@ export function reportVersion(story: PlayableStoryFields, stored: boolean, openi
     if (!review?.openingVersion) return;
     return { stage: "opening", version: review.openingVersion, requestId: review.requestId };
   }
-  if (review?.previewVersion && (line === undefined || review.lineMask?.[line] === "1")) {
+  if (review?.previewVersion) {
+    if (line !== undefined && review.lineMask?.[line] !== "1") return;
     return { stage: "preview", version: review.previewVersion, requestId: review.requestId };
   }
   if (stored) return { stage: "saved", version: story.updatedAt };

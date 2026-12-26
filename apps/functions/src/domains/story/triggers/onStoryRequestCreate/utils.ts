@@ -106,7 +106,8 @@ function previewLines(progress: StoryProgressFields, lineCount: number) {
   let section = 0;
   return Array.from({ length: lineCount }, (_, line) => {
     if (line > breaks[section]) section++;
-    return progress.lyricTranslations?.[line] || words.has(line) || sections?.[section] ? "1" : "0";
+    const note = sections?.[section];
+    return progress.lyricTranslations?.[line] || words.has(line) || (note && note !== "null") ? "1" : "0";
   }).join("");
 }
 

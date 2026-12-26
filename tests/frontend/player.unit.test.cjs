@@ -915,6 +915,8 @@ test("preview reports follow the shown generation and a published line, never st
   assert.equal(mergeStoryProgress(previous, getStoryPreview(base, 2, "r")).data.lyricTranslations, undefined);
   assert.equal(reportVersion(merged.data, false, true), undefined);
   assert.equal(reportVersion(merged.data, false, false, 1), undefined);
+  assert.equal(reportVersion({ ...merged.data, updatedAt: "old" }, true, false, 1), undefined);
+  assert.equal(reportVersion({ ...merged.data, review: { previewVersion: "new" } }, true, false, 0), undefined);
   assert.equal(reportVersion(merged.data, false, false, 0).version, "new");
   assert.equal(reportVersion(previous.data, false, false, 0), undefined);
   assert.equal(reportVersion(previous.data, false, false, 1).version, "old");

@@ -134,7 +134,7 @@ for (const first of ["opening", "worker"]) {
     assert.equal(ref.val().overviewFull, "상세 해석");
     assert.deepEqual(ref.val().review, { ...proof, previewVersion: "shared", lineMask: "0000" });
     await publishPreview(request, "story", fields, {
-      sectionBreaks: [2], sectionNotes: [null, "끝"], lyricTranslations: { 1: "번역" },
+      sectionBreaks: [2], sectionNotes: ["null", "끝"], lyricTranslations: { 1: "번역" },
       wordNotes: [{ lyricIndex: 2, word: "test", note: "확인" }],
     }, 3, "shared", 4);
     assert.equal(await publish(ref), "superseded");
