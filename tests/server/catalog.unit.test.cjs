@@ -7,7 +7,7 @@ const base = "../../apps/functions/lib/apps/functions/src/";
 require(base + "config/firebase");
 const { chooseDirectTrack, catalogChoices, fetchSelection, searchDirectTrack } =
   require(base + "integrations/lrclib/tools/searchLRCLib");
-const { catalogTerms } = require(base + "shared/tools/catalogTerms");
+const { catalogTerms, symbolKey } = require(base + "shared/tools/catalogTerms");
 const { mergeResults } = require(base + "domains/track/catalog");
 const { CatalogSearchInputSchema, CatalogSelectionSchema } =
   require("../../apps/functions/lib/packages/schemas/src/functions");
@@ -111,6 +111,15 @@ test("public search tokens are bounded and normalize case, width, spacing and Ha
   assert.equal(CatalogSearchInputSchema.safeParse({ query: " hello " }).data.query, "hello");
   for (const query of [" ", "x".repeat(121), "a\nb"]) assert.equal(CatalogSearchInputSchema.safeParse({ query }).success, false);
   assert.equal(CatalogSelectionSchema.safeParse({ providerId: 147, fingerprint: "f".repeat(64), lyrics: "no" }).success, false);
+});
+
+test("symbol-only artists and tracks keep exact keys without colliding with ordinary punctuation", () => {
+  const terms = catalogTerms("＋", ["!!!", "❤️", "캔디!"]);
+  for (const label of ["+", "！ ！！", "❤"]) assert.ok(terms.includes(symbolKey(label)));
+  assert.equal(symbolKey("캔디!"), undefined);
+  assert.equal(symbolKey("   "), undefined);
+  assert.ok(!terms.includes(symbolKey("!")));
+  assert.ok(!catalogTerms("one + two", ["x!"]).includes(symbolKey("+")));
 });
 
 test("a provider removal is distinct from temporary service failure", async t => {

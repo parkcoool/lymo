@@ -167,6 +167,14 @@ test("Firebase rules and callables preserve owner boundaries and server-owned st
   assert.equal(summary.lineCount, 2);
   assert.equal(summary.storyCount, 3);
   assert.ok(summary.searchTerms.includes("fixt"));
+  const { catalogTerms } = require("../../apps/functions/lib/apps/functions/src/shared/tools/catalogTerms");
+  const symbol = db.doc("trackSummaries/symbol-only-label");
+  await symbol.set({ ...summary, title: "+", artists: ["!!!"], searchTerms: catalogTerms("+", ["!!!"]) });
+  for (const query of ["＋", "!!!", "!"]) {
+    const items = (await invoke("searchCatalog", { query, catalogOnly: true }, user)).result.items;
+    assert.deepEqual(items.map(item => item.trackId), query === "!" ? [] : [symbol.id]);
+  }
+  await symbol.delete();
   const search = (await invoke("searchCatalog", { query: "FIX artist" }, user)).result;
   assert.equal(search.items[0].trackId, trackId);
   assert.equal(search.items[0].timed, true);

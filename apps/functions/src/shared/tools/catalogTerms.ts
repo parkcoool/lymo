@@ -4,11 +4,22 @@ export function catalogWords(text: string) {
   return text.normalize("NFKC").toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
 }
 
+// Keep exact keys for titles and artists made entirely of symbols.
+// Treat width and emoji presentation variants as the same label.
+export function symbolKey(label: string) {
+  const normalized = label.normalize("NFKC").replace(/[\s\uFE0E\uFE0F]/gu, "");
+  return normalized.length <= 240 && /^[\p{P}\p{S}]+$/u.test(normalized) ? "#" + normalized : undefined;
+}
+
 export function catalogTerms(title: string, artists: string[]) {
   const titleKey = catalogWords(title.slice(0, 240)).join("");
   // Full-title and artist combinations still find a recording when the
   // most common word alone fills many pages.
   const terms = new Set<string>(["=" + titleKey]);
+  for (const value of [title, ...artists.slice(0, 8)]) {
+    const symbol = symbolKey(value);
+    if (symbol) terms.add(symbol);
+  }
   for (const artist of [artists.slice(0, 8).join(" "), ...artists.slice(0, 8)]) {
     const artistKey = catalogWords(artist.slice(0, 240)).join("");
     terms.add("=" + titleKey + artistKey);
