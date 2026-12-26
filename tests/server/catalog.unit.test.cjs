@@ -7,7 +7,7 @@ const base = "../../apps/functions/lib/apps/functions/src/";
 require(base + "config/firebase");
 const { chooseDirectTrack, catalogChoices, fetchSelection, searchDirectTrack } =
   require(base + "integrations/lrclib/tools/searchLRCLib");
-const { catalogTerms, symbolKey } = require(base + "shared/tools/catalogTerms");
+const { catalogTerms, catalogQuery, symbolKey } = require(base + "shared/tools/catalogTerms");
 const { mergeResults } = require(base + "domains/track/catalog");
 const { CatalogSearchInputSchema, CatalogSelectionSchema } =
   require("../../apps/functions/lib/packages/schemas/src/functions");
@@ -120,6 +120,25 @@ test("symbol-only artists and tracks keep exact keys without colliding with ordi
   assert.equal(symbolKey("   "), undefined);
   assert.ok(!terms.includes(symbolKey("!")));
   assert.ok(!catalogTerms("one + two", ["x!"]).includes(symbolKey("+")));
+});
+
+test("standalone symbol labels stay selective on either side of a compound search", () => {
+  for (const [title, artist, query] of [
+    ["Sunrise", "!!!", "！！！ Sunrise"], ["Sunrise", "!!!", "Sunrise !!!"],
+    ["＋", "Sandy Bay", "+ sandy bay"], ["＋", "Sandy Bay", "Sandy Bay +"],
+    ["＋", "!!!", "!!! +"], ["❤️", "!!!", "❤ !!!"],
+  ]) {
+    const search = catalogQuery(query);
+    assert.equal(search.hasSymbol, true);
+    assert.ok(catalogTerms(title, [artist]).includes(search.exact));
+    assert.equal(search.matches(title, [artist]), true);
+    assert.equal(search.matches(title, ["Another artist"]), false);
+  }
+  assert.equal(catalogQuery("!!! sun").matches("Sunrise", ["!!!"]), true);
+  assert.equal(catalogQuery("!!! sun").matches("Sunrise!!!", ["Sandy"]), false);
+  assert.equal(catalogQuery("One + Two").matches("One + Two", ["Sandy"]), true);
+  assert.equal(catalogQuery("One - Two").hasSymbol, false);
+  assert.equal(catalogQuery("！ ！！").matches("Sunrise", ["!!!"]), true);
 });
 
 test("a provider removal is distinct from temporary service failure", async t => {

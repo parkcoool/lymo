@@ -13,34 +13,26 @@ import { HttpsError, onCall } from "firebase-functions/https";
 
 import { fetchSelection, searchCatalogProvider } from "@/integrations/lrclib/tools/searchLRCLib";
 import { authenticatedInput, enforceAppCheck, takeQuota } from "@/shared/http/callable";
-import { catalogTerms, catalogWords, symbolKey } from "@/shared/tools/catalogTerms";
+import { catalogQuery } from "@/shared/tools/catalogTerms";
 import { createSelectedTrack } from "@/shared/tools/createTrackDoc";
 
 const HOUR = 3_600_000;
 
 async function savedItems(query: string): Promise<CatalogItem[]> {
-  const words = catalogWords(query);
-  const symbol = symbolKey(query);
-  if (!words.length && !symbol) return [];
-  const longest = words.reduce((best, word) => word.length > best.length ? word : best, "");
-  const prefix = Array.from(longest).slice(0, 12).join("");
+  const search = catalogQuery(query);
   const summary = admin.firestore().collection("trackSummaries");
   const queryFor = (term: string) => summary.where("searchTerms", "array-contains", term)
     .select("title", "artists", "album", "albumArt", "durationInSeconds", "lyricsTiming", "lineCount", "firstLineAt");
-  const exact = queryFor(symbol ?? ("=" + words.join(""))).limit(20).get();
-  const broad = queryFor(prefix).limit(40);
-  const [matches, first] = await Promise.all([exact, symbol ? undefined : broad.get()]);
+  const exact = queryFor(search.exact).limit(20).get();
+  const broad = search.prefix ? queryFor(search.prefix).limit(40) : undefined;
+  const [matches, first] = await Promise.all([exact, broad?.get()]);
   const cards = new Map<string, CatalogItem>();
   const append = (docs: typeof matches.docs) => {
     for (const doc of docs) {
       const parsed = cardFields.safeParse(doc.data());
       if (cards.has(doc.id) || !parsed.success || !TrackIdSchema.safeParse(doc.id).success) continue;
       const { title, artists, album, albumArt, durationInSeconds, lyricsTiming } = parsed.data;
-      const text = catalogWords([title, ...artists].join(" ")).join("");
-      if (symbol) {
-        if (![title, ...artists].some(name => symbolKey(name) === symbol)) continue;
-      } else if (!words.every(word => text.includes(word)) &&
-        !catalogTerms(title, artists).includes("=" + words.join(""))) continue;
+      if (!search.matches(title, artists)) continue;
       const { lineCount, firstLineAt } = doc.data();
       const hasTiming = lyricsTiming !== "plain" && Number.isFinite(firstLineAt) && firstLineAt >= 0;
       cards.set(doc.id, {
@@ -54,7 +46,7 @@ async function savedItems(query: string): Promise<CatalogItem[]> {
   let page = first;
   for (let i = 0; page && i < 4; i++) {
     append(page.docs);
-    if (cards.size >= 20 || page.size < 40 || i === 3) break;
+    if (!broad || cards.size >= 20 || page.size < 40 || i === 3) break;
     page = await broad.startAfter(page.docs[page.size - 1]).get();
   }
   return [...cards.values()].slice(0, 20);
@@ -93,8 +85,10 @@ export const searchCatalog = onCall({ enforceAppCheck }, async (request): Promis
       providerUnavailable: true, localOnly: !!input.catalogOnly, outcome: "error" });
     throw new HttpsError("unavailable", "곡 목록을 불러오지 못했어요.");
   }
+  const search = catalogQuery(query);
   const items = mergeResults(saved.status === "fulfilled" ? saved.value : [],
-    provider.status === "fulfilled" ? provider.value : []);
+    provider.status === "fulfilled" ? provider.value.filter(item =>
+      !search.hasSymbol || search.matches(item.title, item.artists)) : []);
   const providerUnavailable = provider.status === "rejected" || saved.status === "rejected";
   logger.info("Catalog search", {
     elapsedMs: Date.now() - started, resultCount: items.length, providerUnavailable,
