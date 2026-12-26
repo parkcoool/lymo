@@ -177,3 +177,29 @@ test("a complete band label can be the primary artist of a collaboration", () =>
   assert.equal(chooseSpotifyTrack([collab], { ...query, artist: name }), collab);
   assert.equal(chooseSyncedLyrics([{ ...lyrics, artistName: name }], { ...input, artists: [name, "Lake"] }).artist, name);
 });
+
+test("a long common version label never substitutes for a matching base title", () => {
+  const search = { ...input, title: "One (feat. Lake) - Acoustic" };
+  const wrong = { ...lyrics, name: "Two - Acoustic" };
+  const right = { ...lyrics, name: "One - Acoustic", duration: 91.9 };
+  assert.equal(chooseSyncedLyrics([wrong, right], search).title, right.name);
+  assert.equal(chooseSyncedLyrics([wrong], search), null);
+  assert.equal(chooseSpotifyTrack([{ ...track, name: "Two - Acoustic" }], { ...query, title: search.title }), null);
+});
+
+test("band names stay intact when a guest is omitted but one credit cannot mask another", () => {
+  const band = "North, Moon & Sun";
+  const result = { ...track, artists: [{ name: band }] };
+  const request = { ...query, artist: band, title: query.title + " (feat. Lake)" };
+  assert.equal(chooseSpotifyTrack([result], request), result);
+  const song = { ...input, artists: ["Alice", "Bob"], title: "Home (feat. Bob)" };
+  const other = { ...lyrics, artistName: "Alice Bob", name: "Home (feat. Carol)" };
+  assert.equal(chooseSyncedLyrics([other], song), null);
+});
+
+test("music apps may use different separators for the same collaborators", () => {
+  const duo = { ...track, artists: [{ name: "Alice" }, { name: "Bob" }] };
+  for (const artist of ["Alice x Bob", "Bob × Alice", "Alice & Bob", "Alice, Bob", "Alice Bob"]) {
+    assert.equal(chooseSpotifyTrack([duo], { ...query, artist }), duo);
+  }
+});

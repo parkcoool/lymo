@@ -18,20 +18,24 @@ function titleParts(text: string) {
   const title = normalize(raw.replace(credit, " ")).replace(/\bver\b/g, "version").replace(/\bpt\b/g, "part");
   return {
     title,
+    base: normalize(title.replace(recording, " ")) || title,
     guest,
     version: (title.match(recording) ?? []).map(value => value.trim()).join(" "),
   };
 }
 
-// Spotify supplies an array with real artist boundaries. Only split free-form media metadata.
-function credits(names: string | string[], guest?: string) {
-  const split = (text: string) => text.split(/[,;、]|\s&\s|\b(?:feat(?:uring)?|ft)\.?\s+/i);
-  const primary = Array.isArray(names) ? names : split(names);
-  const combined = [...primary, ...(guest ? split(guest) : [])];
-  const parts = [...new Set(combined.map(normalize).filter(Boolean))];
-  const lead = normalize(primary[0] ?? "");
-  const label = normalize(Array.isArray(names) ? names.join(" ") : names);
-  return { ordered: parts.join(" "), members: [...parts].sort().join("\n"), parts, lead, label };
+// Spotify provides complete names. Only split a free-form label after checking for a band
+// whose official name includes a comma or an ampersand.
+function credits(names: string | string[], guest: string | undefined, official: string[]) {
+  const split = (label: string) => {
+    const normalized = normalize(label);
+    if (official.includes(normalized)) return [normalized];
+    if (official.join(" ") === normalized) return official;
+    return label.split(/[,;、]|\s(?:&|x|×)\s|\b(?:feat(?:uring)?|ft)\.?\s+/i).map(normalize);
+  };
+  const primary = Array.isArray(names) ? names.map(normalize) : split(names);
+  const parts = [...new Set([...primary, ...(guest ? split(guest) : [])].filter(Boolean))];
+  return { ordered: parts.join("\n"), members: [...parts].sort().join("\n"), parts };
 }
 
 type Credits = ReturnType<typeof credits>;
@@ -40,12 +44,9 @@ function compareCredits(wanted: Credits, other: Credits) {
   if (!wanted.ordered || !other.ordered) return -1;
   if (wanted.ordered === other.ordered) return 1;
   if (wanted.members === other.members) return 0.99;
-  // A media app can omit collaborators. Do not replace an explicit guest with a different one.
+  // Missing guests are acceptable only with the same lead. Conflicting collaborators are not.
   const subset = (a: Credits, b: Credits) => a.parts.every(name => b.parts.includes(name));
-  // A complete display name may itself contain commas or an ampersand.
-  if (wanted.label === other.lead && wanted.ordered === wanted.label) return 0.9;
-  if (other.label === wanted.lead && other.ordered === other.label) return 0.9;
-  if (wanted.lead === other.lead && (subset(wanted, other) || subset(other, wanted))) return 0.9;
+  if (wanted.parts[0] === other.parts[0] && (subset(wanted, other) || subset(other, wanted))) return 0.9;
   if (wanted.parts.length > 1 || other.parts.length > 1) return -1;
   return calculateSimilarity(wanted.ordered, other.ordered);
 }
@@ -53,15 +54,27 @@ function compareCredits(wanted: Credits, other: Credits) {
 // Scores are for ranking candidates from the same query. A negative score rules a candidate out.
 export function createTrackScorer(query: TrackSearch, tolerance: number, expectedArtists?: string[]) {
   const wanted = titleParts(query.title);
-  const artist = credits(expectedArtists ?? query.artist, wanted.guest);
+  const original = expectedArtists?.map(normalize);
   return (name: string, artists: string | string[], duration: number) => {
     const difference = Math.abs(duration - query.durationInSeconds);
     if (difference > tolerance) return -1;
     const candidate = titleParts(name);
     if (!candidate.title || candidate.version !== wanted.version) return -1;
-    const titleScore = calculateSimilarity(candidate.title, wanted.title);
+    // A long edition label should not outweigh a mismatch in the song's own name.
+    const titleScore = Math.min(
+      calculateSimilarity(candidate.base, wanted.base),
+      calculateSimilarity(candidate.title, wanted.title)
+    );
     if (titleScore < 0.72) return -1;
-    const artistScore = compareCredits(artist, credits(artists, candidate.guest));
+    const official = original ?? (Array.isArray(artists) ? artists.map(normalize) : []);
+    if (wanted.guest && candidate.guest &&
+      credits(wanted.guest, undefined, official).members !== credits(candidate.guest, undefined, official).members) {
+      return -1;
+    }
+    const artistScore = compareCredits(
+      credits(expectedArtists ?? query.artist, wanted.guest, official),
+      credits(artists, candidate.guest, official)
+    );
     if (artistScore < 0.7) return -1;
     // Duration is rounded to seconds. Put unambiguous matches ahead of partial credits.
     const exact = candidate.title === wanted.title && artistScore >= 0.99;
