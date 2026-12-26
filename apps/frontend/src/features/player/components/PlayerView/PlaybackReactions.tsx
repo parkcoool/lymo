@@ -28,6 +28,7 @@ export default function PlaybackReactions({ storyId, bucketIndex, getReactionTim
       <Emojis items={items} />
       {bucketIndex !== undefined && (
         <ReactionTrigger
+          bucketIndex={bucketIndex}
           isPending={isPending}
           onReact={(emoji) => {
             const seconds = getReactionTime();
