@@ -68,7 +68,7 @@ export default function SearchPage() {
   const [opening, setOpening] = useState<string>();
   const [failure, setFailure] = useState<string>();
   const request = useRef(0);
-  const pendingSearch = useRef<{ term: string; catalogOnly: boolean; uid?: string } | undefined>(undefined);
+  const pendingSearch = useRef<{ term: string; catalogOnly: boolean; uid?: string; refresh?: boolean } | undefined>(undefined);
   const input = useRef<TextInput>(null);
   const uid = user?.uid;
   const enabled = !!term && !!uid && active;
@@ -81,13 +81,14 @@ export default function SearchPage() {
   useEffect(() => {
     request.current++;
     setOpening(undefined);
+    if (pendingSearch.current?.uid && pendingSearch.current.uid !== uid) pendingSearch.current = undefined;
   }, [uid]);
 
   // Observe only user submissions. Query functions also run in the background
   // and skip fresh cache hits when going from one term back to another.
   useEffect(() => {
     const pending = pendingSearch.current;
-    if (!pending || !enabled || pending.term !== term || pending.catalogOnly !== catalogOnly) return;
+    if (!pending || pending.refresh || !enabled || pending.term !== term || pending.catalogOnly !== catalogOnly) return;
     if (pending.uid && pending.uid !== uid) {
       pendingSearch.current = undefined;
       return;
@@ -117,10 +118,12 @@ export default function SearchPage() {
     setFailure(undefined);
     if (term === text.trim()) {
       if (enabled && !results.isFetching) {
-        pendingSearch.current = undefined;
-        const id = ++request.current;
+        const pending = { term, catalogOnly, uid, refresh: true };
+        pendingSearch.current = pending;
         void results.refetch().then(response => {
-          if (id === request.current) recordSearch(response.isError ? undefined : response.data);
+          if (pendingSearch.current !== pending) return;
+          pendingSearch.current = undefined;
+          recordSearch(response.isError ? undefined : response.data);
         });
       }
     } else {
@@ -139,6 +142,10 @@ export default function SearchPage() {
 
   const choose = async (item: CatalogItem) => {
     if (opening || !active || !uid) return;
+    const pending = pendingSearch.current;
+    if (pending && pending.term === term && pending.catalogOnly === catalogOnly && (!pending.uid || pending.uid === uid)) {
+      localActivity("matched");
+    }
     pendingSearch.current = undefined;
     const id = ++request.current;
     setOpening(itemKey(item));

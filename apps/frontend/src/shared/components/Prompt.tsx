@@ -18,7 +18,8 @@ interface PromptAction {
 }
 
 const listeners = new Set<() => void>();
-const queue: PromptAction[] = [];
+const queue: (PromptAction & { id: number })[] = [];
+let sequence = 0;
 function current() { return queue[0]; }
 function subscribe(listener: () => void) {
   listeners.add(listener);
@@ -27,7 +28,7 @@ function subscribe(listener: () => void) {
 
 export function showPrompt(request: PromptAction) {
   if (queue.some(item => item.title === request.title && item.message === request.message)) return;
-  queue.push(request);
+  queue.push({ ...request, id: ++sequence });
   listeners.forEach(listener => listener());
 }
 
@@ -46,12 +47,12 @@ export default function PromptHost() {
     listeners.forEach(listener => listener());
     if (accepted) request.onConfirm?.();
   };
-  return <Sheet onClose={() => finish()} title={request.title}>
+  return <Sheet key={request.id} onClose={() => finish()} title={request.title}>
     <ScrollView contentContainerStyle={styles.body}>
       {request.message && <Text textBreakStrategy="balanced" style={styles.message}>{request.message}</Text>}
       {request.tone === "connect" && <View style={styles.tip}>
         <Glyph name="shield" size={22} color={colors.accent} />
-        <Text textBreakStrategy="balanced" style={styles.copy}>개인 알림의 본문은 읽지 않아요. 직접 검색할 때는 권한이 필요 없어요.</Text>
+        <Text textBreakStrategy="balanced" style={styles.copy}>{"개인 알림은 읽지 않아요.\n권한 없이도 직접 검색할 수 있어요."}</Text>
       </View>}
       <Pressable accessibilityRole="button" onPress={() => finish(true)}
         style={({ pressed }) => [styles.confirm, remove && styles.remove, pressed && styles.pressed]}>

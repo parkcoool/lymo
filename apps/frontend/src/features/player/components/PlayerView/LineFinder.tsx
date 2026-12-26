@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
+import { useReadingResult } from "@/entities/activity/ReadingActivity";
 import type { LyricRow } from "@/entities/player/ui/Lyrics/Lyrics";
 import Glyph from "@/shared/components/Glyph";
 import Sheet from "@/shared/components/Sheet";
@@ -16,6 +17,7 @@ export default function LineFinder({ rows, onMove, onClose }: {
   const term = normalize(input);
   const results = rows.flatMap(({ lyric }, index) => !term || String(index + 1) === term ||
     normalize(lyric.text).includes(term) || normalize(lyric.translation ?? "").includes(term) ? [{ index, lyric }] : []);
+  useReadingResult(false, results.some(({ lyric }) => !!lyric.translation?.trim()), false, false);
   return <Sheet title="가사에서 찾기" tall onClose={onClose}>
     <View style={styles.form}>
       <Glyph name="search" size={21} color={colors.onSurfaceSubtle} />

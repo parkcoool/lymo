@@ -28,13 +28,13 @@ export function ReadingActivity({ children }: { children: ReactNode }) {
   return <Reader.Provider value={reading}>{children}</Reader.Provider>;
 }
 
-export function useRecognitionResult(result?: "identified" | "unknown" | "lookupError") {
+export function useRecognitionResult(result: "identified" | "unknown" | "lookupError" | undefined, errors: number) {
   const reading = useContext(Reader);
   const focused = useWindowFocus();
   const active = usePlayerQueriesEnabled() && focused;
   useEffect(() => {
     if (active && result) reading?.identify(result);
-  }, [active, reading, result]);
+  }, [active, reading, result, errors]);
   return reading?.retryRecognition;
 }
 

@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { I18nManager, Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 
 import { colors } from "@/shared/constants/colors";
@@ -10,13 +10,14 @@ export default function TabStrip<T extends string>({ labels, value, onSelect }: 
 }) {
   const keys = Object.keys(labels) as T[];
   const index = Math.max(0, keys.indexOf(value));
+  const direction = I18nManager.isRTL ? -1 : 1;
   const width = useSharedValue(0);
   const position = useSharedValue(index);
   useEffect(() => {
     position.value = withTiming(index, { duration: 210, easing: Easing.out(Easing.cubic) });
   }, [position, index]);
   const underline = useAnimatedStyle(() => ({
-    width: width.value, transform: [{ translateX: position.value * width.value }],
+    width: width.value, transform: [{ translateX: direction * position.value * width.value }],
   }));
   return <View style={styles.row} accessibilityRole="tablist"
     onLayout={event => { width.value = event.nativeEvent.layout.width / Math.max(keys.length, 1); }}>
@@ -41,5 +42,5 @@ const styles = StyleSheet.create({
     lineHeight: 22, letterSpacing: -0.4, textAlign: "center" },
   selected: { color: colors.onBackground, fontFamily: face.bold },
   underline: { position: "absolute", bottom: -0.6, height: 2.5, borderRadius: 3,
-    backgroundColor: colors.accent, left: 0 },
+    backgroundColor: colors.accent, start: 0 },
 });

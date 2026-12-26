@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { localActivity } from "@/entities/activity/activityStore";
+import { useReadingResult } from "@/entities/activity/ReadingActivity";
 import { clipKey, clipLimit, type AlbumCard, type Clip } from "@/entities/library/shelf";
 import { useShelf } from "@/entities/library/ShelfProvider";
 import type { LyricRow } from "@/entities/player/ui/Lyrics/Lyrics";
@@ -20,6 +21,7 @@ export default function LineDetails({ line, card, row, note, onClose, allowWord 
   const { ready, error, retry, savingFailed, shelf, dispatch } = useShelf();
   const [notice, setNotice] = useState<string>();
   const { text, translation, wordNotes } = row.lyric;
+  useReadingResult(false, !!(translation?.trim() || wordNotes?.length || (note && note !== "null")), false, false);
   const latin = /^[\p{Script=Latin}\s\p{P}\p{N}]+$/u.test(text);
 
   const save = (kind: Clip["kind"], original: string, meaning: string) => {

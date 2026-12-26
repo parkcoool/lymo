@@ -12,10 +12,10 @@ import FromManual from "./FromManual";
 export default function FromDevice(deviceMedia: DeviceMedia) {
   const { title, artist, durationInSeconds } = deviceMedia;
   const { isSynced } = useSyncStore();
-  const { data: track, error, isFetching, refetch } = useRetrieveTrack({ title, artist, durationInSeconds });
+  const { data: track, error, errorUpdateCount, isFetching, refetch } = useRetrieveTrack({ title, artist, durationInSeconds });
 
   const miss = error instanceof KnownError && ["EXTERNAL_TRACK_NOT_FOUND", "EXTERNAL_LYRICS_NOT_FOUND", "LYRICS_NOT_FOUND"].includes(error.code);
-  const retryRecognition = useRecognitionResult(track ? "identified" : error && !isFetching ? miss ? "unknown" : "lookupError" : undefined);
+  const retryRecognition = useRecognitionResult(track ? "identified" : error && !isFetching ? miss ? "unknown" : "lookupError" : undefined, errorUpdateCount);
 
   if (!track && error) {
     return (

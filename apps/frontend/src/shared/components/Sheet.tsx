@@ -1,7 +1,9 @@
 import { useMemo, type ReactNode } from "react";
-import { Modal, PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { scheduleOnRN } from "react-native-worklets";
 
 import { colors } from "@/shared/constants/colors";
 import { face } from "@/shared/constants/type";
@@ -13,36 +15,35 @@ export default function Sheet({ title, onClose, children, tall = false }: {
 }) {
   const { top, bottom } = useSafeAreaInsets();
   const drag = useSharedValue(0);
-  const handle = useMemo(() => {
-    const restore = () => { drag.value = withTiming(0, { duration: 160, easing: Easing.out(Easing.quad) }); };
-    return PanResponder.create({
-      onMoveShouldSetPanResponder: (_, gesture) => gesture.dy > 8 && gesture.dy > Math.abs(gesture.dx),
-      onPanResponderMove: (_, gesture) => { drag.value = Math.max(0, gesture.dy); },
-      onPanResponderTerminate: restore,
-      onPanResponderRelease: (_, gesture) => {
-        if (gesture.dy > 68 || (gesture.dy > 14 && gesture.vy > 0.7)) onClose();
-        else restore();
-      },
-    });
-  }, [drag, onClose]);
+  const handle = useMemo(() => Gesture.Pan().activeOffsetY(8).failOffsetX([-32, 32])
+    .onUpdate(event => { drag.value = Math.max(0, event.translationY); })
+    .onFinalize((event, success) => {
+      if (success && (event.translationY > 68 || (event.translationY > 14 && event.velocityY > 700))) {
+        scheduleOnRN(onClose);
+      } else {
+        drag.value = withTiming(0, { duration: 160, easing: Easing.out(Easing.quad) });
+      }
+    }), [drag, onClose]);
   const sheetPosition = useAnimatedStyle(() => ({ transform: [{ translateY: drag.value }] }));
   return (
     <Modal visible transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
-      <View style={[styles.backdrop, { paddingTop: top + 14 }]}>
+      <GestureHandlerRootView style={[styles.backdrop, { paddingTop: top + 14 }]}>
         <Pressable style={StyleSheet.absoluteFill} accessible={false} onPress={onClose} />
         <Animated.View accessibilityViewIsModal style={[styles.sheet, tall && styles.tall, sheetPosition, { paddingBottom: bottom + 10 }]}>
-          <View {...handle.panHandlers}>
-            <View style={styles.handle} />
-            <View style={styles.top}>
-              <Text style={styles.title} accessibilityRole="header">{title}</Text>
-              <Pressable accessibilityRole="button" accessibilityLabel="닫기" style={styles.close} onPress={onClose}>
-                <Glyph name="close" size={24} color={colors.white} />
-              </Pressable>
+          <GestureDetector gesture={handle}>
+            <View collapsable={false}>
+              <View style={styles.handle} />
+              <View style={styles.top}>
+                <Text style={styles.title} accessibilityRole="header">{title}</Text>
+                <Pressable accessibilityRole="button" accessibilityLabel="닫기" style={styles.close} onPress={onClose}>
+                  <Glyph name="close" size={24} color={colors.white} />
+                </Pressable>
+              </View>
             </View>
-          </View>
+          </GestureDetector>
           {children}
         </Animated.View>
-      </View>
+      </GestureHandlerRootView>
     </Modal>
   );
 }
