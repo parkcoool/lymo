@@ -11,4 +11,5 @@ export {
 export { retrieveTrackV2 } from "./domains/track";
 export { retrieveTrackNotiV2 } from "./domains/notification";
 export { searchCatalog, openCatalogTrack } from "./domains/track/catalog";
+export { reportStory } from "./domains/social/reportStory";
 export { listFavorites } from "./domains/social/listFavorites";

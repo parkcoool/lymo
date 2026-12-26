@@ -89,6 +89,17 @@ export const SetFavoriteOutputSchema = z.object({ favorite: z.boolean(), favorit
 export type SetFavoriteInput = z.infer<typeof SetFavoriteInputSchema>;
 export type SetFavoriteOutput = z.infer<typeof SetFavoriteOutputSchema>;
 
+// A fixed category and optional zero-based position. No free text or user ID.
+export const ReportStoryInputSchema = z.object({
+  storyId: StoryIdSchema,
+  trackId: TrackIdSchema,
+  language: LanguageSchema,
+  reason: z.enum(["unsafe", "translation", "context", "source", "version"]),
+  line: z.number().int().min(0).max(299).optional(),
+}).strict();
+export type ReportStoryInput = z.infer<typeof ReportStoryInputSchema>;
+export type ReportStoryOutput = { accepted: true };
+
 export const RecordStoryViewInputSchema = z.object({ storyId: StoryIdSchema }).strict();
 export const RecordStoryViewOutputSchema = z.object({ viewCount: z.number() });
 export type RecordStoryViewInput = z.infer<typeof RecordStoryViewInputSchema>;

@@ -144,7 +144,7 @@ export const cleanExpiredServerData = onSchedule("every 5 minutes", async () => 
   const db = admin.firestore();
   const cutoff = new Date();
   const collections = [
-    "callableQuotas", "recentStoryViews", "storyGenerationJobs", "storyCompletionReceipts", "notificationJobs",
+    "callableQuotas", "recentStoryViews", "storyGenerationJobs", "storyCompletionReceipts", "notificationJobs", "storyReports",
   ];
   await Promise.all(collections.map(async (collection) => {
     const candidates = await db.collection(collection).where("expiresAt", "<=", cutoff).limit(300).get();

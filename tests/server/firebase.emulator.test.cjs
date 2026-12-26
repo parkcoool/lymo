@@ -357,6 +357,75 @@ test("Firebase rules and callables preserve owner boundaries and server-owned st
   assert.deepEqual(sparse.result, { bucketId: "2", bucket: { start: 10, end: 15, counts: { "🔥": 1 } } });
 });
 
+test("AI flags are private, bounded, idempotent and available during generation", { timeout: 50_000 }, async t => {
+  assert.match(process.env.FIRESTORE_EMULATOR_HOST ?? "", /^(?:127\.0\.0\.1|localhost|0\.0\.0\.0):8080$/);
+  const { cleanExpiredServerData } = require("../../apps/functions/lib/apps/functions/src/domains/maintenance/scheduled");
+  const { documentKey } = require("../../apps/functions/lib/apps/functions/src/shared/http/callable");
+  const env = await initializeTestEnvironment({ projectId, firestore: { rules: readFileSync("firestore.rules", "utf8") } });
+  const app = initializeApp({ projectId, databaseURL });
+  t.after(async () => {
+    await env.cleanup();
+    await deleteApp(app);
+  });
+  const db = getFirestore(app);
+  const [user, other] = await Promise.all([anonUser(), anonUser()]);
+  const trackId = "flag-track";
+  const storyId = "flag-story";
+  const track = db.doc("tracks/" + trackId);
+  const story = db.doc("stories/" + storyId);
+  const input = { trackId, storyId, language: "ko", line: 0, reason: "translation" };
+  const call = (data, owner = user) => invoke("reportStory", data, owner);
+  const flags = db.collection("storyReports");
+  assert.equal((await call(input, null)).error.status, "UNAUTHENTICATED");
+  assert.equal((await call(input)).error.status, "NOT_FOUND");
+  for (const extra of [{ reason: "free" }, { line: -1 }, { line: 300 }, { line: 0.5 }, { text: "private" },
+    { userId: "private" }, { trackId: "../" }, { extra: {} }]) {
+    assert.equal((await call({ ...input, ...extra })).error.status, "INVALID_ARGUMENT");
+  }
+  await track.set({ title: "Local", artists: [], album: null, albumArt: "", durationInSeconds: 10, publishedAt: null,
+    createdAt: new Date().toISOString(), storyCount: 1, stats: { favoriteCount: 0, viewCount: 0 },
+    lyrics: { lrclib: [{ start: 0, end: 10, text: "private text" }] } });
+  const fields = { trackId, language: "ko", lyricsProvider: "lrclib", userId: "author" };
+  await story.set(fields);
+  assert.equal((await call(input)).error.status, "NOT_FOUND");
+  await story.update({ userId: "bot" });
+  assert.equal((await call({ ...input, language: "en" })).error.status, "NOT_FOUND");
+  assert.equal((await call({ ...input, line: 1 })).error.status, "INVALID_ARGUMENT");
+  const responses = await Promise.all([call(input), call(input), call(input, other)]);
+  for (const res of responses) assert.deepEqual(res.result, { accepted: true });
+  const match = await flags.where("storyId", "==", storyId).get();
+  assert.equal(match.size, 1);
+  const doc = match.docs[0];
+  const { createdAt, expiresAt, ...publicFields } = doc.data();
+  assert.deepEqual(publicFields, input);
+  assert.equal(expiresAt.toMillis() - createdAt.toMillis(), 30 * 86400_000);
+  assert.deepEqual((await call(input)).result, { accepted: true });
+  assert.deepEqual((await doc.ref.get()).data(), doc.data());
+  for (const ctx of [env.authenticatedContext(user.localId), env.authenticatedContext(other.localId), env.unauthenticatedContext()]) {
+    const direct = ctx.firestore().doc(doc.ref.path);
+    await assertFails(direct.get());
+    await assertFails(direct.set({ storyId }));
+    await assertFails(direct.delete());
+  }
+  const previewId = documentKey(trackId, "ko", "bot");
+  const preview = { storyId: previewId, trackId, language: "ko", reason: "unsafe" };
+  assert.equal((await call(preview)).error.status, "NOT_FOUND");
+  const claim = db.doc("storyOpeningClaims/" + previewId);
+  await claim.set({ createdAt: new Date() });
+  assert.deepEqual((await call(preview)).result, { accepted: true });
+  await claim.delete();
+  const job = db.doc("storyGenerationJobs/" + previewId);
+  await job.set({ expiresAt: new Date(Date.now() + 86400000) });
+  assert.deepEqual((await call({ ...preview, reason: "context" })).result, { accepted: true });
+  await job.delete();
+  await doc.ref.update({ expiresAt: new Date(0) });
+  await cleanExpiredServerData.run({});
+  assert.equal((await doc.ref.get()).exists, false);
+  assert.equal((await flags.where("storyId", "==", previewId).get()).size, 2);
+  assert.equal((await story.get()).data().userId, "bot");
+  await Promise.all([story.delete(), track.delete()]);
+});
+
 test("overlapping insight jobs share a reply, recover failed leases and expire privately", { timeout: 60_000 }, async t => {
   assert.match(process.env.FIRESTORE_EMULATOR_HOST ?? "", /^(?:127\.0\.0\.1|localhost|0\.0\.0\.0):8080$/);
   const { shareInsight, insightRequestKey } = require(

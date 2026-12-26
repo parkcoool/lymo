@@ -7,7 +7,7 @@ test("Functions discovery publishes all endpoints without starting AI or telemet
   const handlers = require("../../apps/functions");
   assert.deepEqual(Object.keys(handlers).sort(), [
     "backfillTrackSummaries", "cleanExpiredServerData", "createReaction", "listFavorites", "maintainStoryRequests", "openCatalogTrack",
-    "processStoryRequest", "recordStoryView", "requestStory", "retrieveTrackNotiV2",
+    "processStoryRequest", "recordStoryView", "reportStory", "requestStory", "retrieveTrackNotiV2",
     "retrieveTrackV2", "searchCatalog", "setFavorite", "syncTrackSummary",
   ]);
   for (const handler of Object.values(handlers)) assert.equal(typeof handler, "function");
