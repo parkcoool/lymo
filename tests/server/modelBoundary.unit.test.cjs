@@ -72,6 +72,20 @@ test("translation retries malformed output and keeps mixed-language lines at the
   assert.deepEqual(JSON.parse(request.prompt).lyrics, before.lyrics.map(({ text }, index) => ({ index, text })));
 });
 
+test("a vocal refrain is allowed to have no translation but a foreign passage is retried", async () => {
+  for (const [language, text] of [["ko", "Ooh ooh ooh ooh"], ["en", "우우우 우우 우우 워어"]]) {
+    modelReplies.push(JSON.stringify([{ index: 0, text: null }]));
+    const input = { config: { language }, lyrics: [{ start: 0, end: 2, text }] };
+    assert.deepEqual(await generateLyricsTranslationsFlow(input), [null]);
+  }
+  modelReplies.push(JSON.stringify([{ index: 0, text: null }]),
+    JSON.stringify([{ index: 0, text: "비가 그치고 함께 걸었어" }]));
+  assert.deepEqual(await generateLyricsTranslationsFlow({
+    lyrics: [{ start: 0, end: 2, text: "When rain stopped we walked together" }], config: { language: "ko" },
+  }), ["비가 그치고 함께 걸었어"]);
+  assert.equal(modelReplies.length, 0);
+});
+
 test("Genkit story streaming publishes the same validated word notes as its final output", async () => {
   const notes = [{ lyricIndex: 0, word: "backstory", note: "곡의 배경 이야기" }];
   modelReplies.push(JSON.stringify(notes));

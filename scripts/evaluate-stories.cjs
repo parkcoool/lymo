@@ -45,6 +45,7 @@ async function evaluate(fixture) {
     result.checks = {
       allLines: lyricTranslations.length === lyrics.length,
       sections: sectionBreaks.length + 1 === sectionNotes.length && result.story.sectionNotesStatus === "READY",
+      glossaryCompleted: result.story.generation.wordNotes?.skipped !== true,
       exactWords: wordNotes.every(({ lyricIndex, word }) => lyrics[lyricIndex]?.text.includes(word)),
       noInventedFacts: Object.values(result.story.generation).every(stage => !stage.groundedFacts?.length),
       targetLanguage: fixture.language === "ko" ? /[가-힣]/u.test(result.story.overview) : /[a-z]/i.test(result.story.overview),

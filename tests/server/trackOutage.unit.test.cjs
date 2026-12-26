@@ -31,6 +31,7 @@ function fakeStore(t) {
       return this;
     },
     limit(max) { this.max = max; return this; },
+    startAfter(doc) { this.after = doc.id; return this; },
     select(...fields) {
       assert.ok(name === "tracks" || name === "trackSummaries");
       assert.deepEqual(fields, ["title", "artists", "durationInSeconds"]);
@@ -46,7 +47,8 @@ function fakeStore(t) {
       }
       const docs = Array.from(data.entries()).filter(([path, value]) => path.startsWith(name + "/") &&
         this.conditions.every(args => matches(value, ...args)));
-      return { docs: docs.slice(0, this.max).map(([path, value]) => ({
+      const start = this.after ? docs.findIndex(([path]) => path === name + "/" + this.after) + 1 : 0;
+      return { docs: docs.slice(start, start + this.max).map(([path, value]) => ({
         id: path.split("/")[1],
         data: () => this.fields ? Object.fromEntries(this.fields.map(k => [k, value[k]])) : value,
       })) };
@@ -417,6 +419,10 @@ test("a prior home spelling can locate an unindexed track only after verifying i
   const data = fakeStore(t);
   const { findRecording } = require(base + "shared/tools/resolveTrack");
   const query = { title: "Room", artist: "Choir", durationInSeconds: 200 };
+  for (let i = 0; i < 15; i++) {
+    data.set("tracks/choice-" + i, recording(200));
+    data.set("trackSummaries/choice-" + i, recording(200));
+  }
   data.set("trackSummaries/legacy", recording(200));
   data.set("tracks/legacy", { ...recording(200, ["CHOIR"]), title: "ROOM" });
   assert.equal((await findRecording(query)).id, "legacy");

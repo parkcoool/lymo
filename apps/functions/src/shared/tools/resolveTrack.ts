@@ -15,27 +15,38 @@ const fields = TrackSummarySchema.pick({ title: true, artists: true, durationInS
 async function existingRecording(input: TrackSearch, indexed: IndexResult) {
   const tiedRank = indexed?.kind === "tie" ? indexed.rank : 0;
   const seconds = nearbySeconds(input.durationInSeconds);
-  // Read at most two pages. When a common title fills the first page, look
+  // When a common title fills the first page, look
   // for the artist separately (and vice versa). Only use the older home spelling
   // when the source labels produced no candidates.
   const byTitle = Filter.where("title", "==", input.title);
   const byArtist = Filter.where("artists", "array-contains", input.artist);
   const byEither = Filter.or(byTitle, byArtist);
-  const page = (collection: string, filter: Filter) => admin.firestore().collection(collection)
-    .where("durationInSeconds", "in", seconds).where(filter)
-    .select("title", "artists", "durationInSeconds").limit(12).get();
-  const candidates = [...(await page("tracks", byEither)).docs];
+  const page = async (collection: string, filter: Filter) => {
+    const query = admin.firestore().collection(collection)
+      .where("durationInSeconds", "in", seconds).where(filter)
+      .select("title", "artists", "durationInSeconds").limit(12);
+    // A manually selected version must not displace a legacy automatic
+    // recording. Bound extra reads in case the catalog has many editions.
+    let chunk = (await query.get()).docs;
+    const eligible = chunk.filter(doc => !doc.id.startsWith("choice-"));
+    for (let next = 1; next < 4 && chunk.length === 12 && eligible.length < 12; next++) {
+      chunk = (await query.startAfter(chunk[11]).get()).docs;
+      eligible.push(...chunk.filter(doc => !doc.id.startsWith("choice-")));
+    }
+    return eligible.slice(0, 12);
+  };
+  const candidates = await page("tracks", byEither);
   if (candidates.length === 12) {
     const sameTitle = candidates.filter(doc => doc.data().title === input.title).length;
     const extra = await page("tracks", sameTitle >= 6 ? byArtist : byTitle);
-    candidates.push(...extra.docs);
+    candidates.push(...extra);
   } else if (!indexed && !candidates.length) {
-    candidates.push(...(await page("trackSummaries", byEither)).docs);
+    candidates.push(...await page("trackSummaries", byEither));
   }
   const score = recordingScorer(input);
   const ranks = new Map<string, number>();
   for (const doc of candidates) {
-    if (doc.id.startsWith("choice-") || ranks.has(doc.id)) continue;
+    if (ranks.has(doc.id)) continue;
     const parsed = fields.safeParse(doc.data());
     if (!parsed.success || !TrackIdSchema.safeParse(doc.id).success) continue;
     const { title, artists, durationInSeconds } = parsed.data;

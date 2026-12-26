@@ -70,6 +70,9 @@ test("stored recordings come first, and timing, editions and duration remain dis
   assert.equal(mergeResults([saved], variants).length, 3);
   assert.equal(variants[1].firstLineAt, 8);
   assert.equal(variants[0].lineCount, 2);
+  const selected = { ...saved, trackId: "choice-147-" + match.selection.fingerprint };
+  assert.deepEqual(mergeResults([selected], variants), [selected, variants[1]]);
+  assert.deepEqual(mergeResults([{ ...saved, trackId: "choice-147-other" }], [match]).length, 2);
 });
 
 test("automatic fallback reconciles featuring fields and punctuation, never guesses a different edition", () => {

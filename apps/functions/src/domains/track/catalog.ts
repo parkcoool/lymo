@@ -13,7 +13,7 @@ import { HttpsError, onCall } from "firebase-functions/https";
 
 import { fetchSelection, searchCatalogProvider } from "@/integrations/lrclib/tools/searchLRCLib";
 import { authenticatedInput, enforceAppCheck, takeQuota } from "@/shared/http/callable";
-import { catalogWords } from "@/shared/tools/catalogTerms";
+import { catalogTerms, catalogWords } from "@/shared/tools/catalogTerms";
 import { createSelectedTrack } from "@/shared/tools/createTrackDoc";
 
 const HOUR = 3_600_000;
@@ -36,7 +36,8 @@ async function savedItems(query: string): Promise<CatalogItem[]> {
       if (cards.has(doc.id) || !parsed.success || !TrackIdSchema.safeParse(doc.id).success) continue;
       const { title, artists, album, albumArt, durationInSeconds, lyricsTiming } = parsed.data;
       const text = catalogWords([title, ...artists].join(" ")).join("");
-      if (!words.every(word => text.includes(word))) continue;
+      if (!words.every(word => text.includes(word)) &&
+        !catalogTerms(title, artists).includes("=" + words.join(""))) continue;
       cards.set(doc.id, {
         source: "saved", trackId: doc.id, title, artists, album, albumArt: thumbnail(albumArt),
         durationInSeconds, timed: lyricsTiming !== "plain",
@@ -64,7 +65,8 @@ function thumbnail(value: string) {
 export function mergeResults(saved: CatalogItem[], provider: CatalogItem[]) {
   const seen = new Set<string>();
   return [...saved, ...provider].filter(item => {
-    const key = item.source === "saved" ? "track:" + item.trackId : "provider:" + item.selection.providerId;
+    const key = item.source === "saved" ? item.trackId :
+      `choice-${item.selection.providerId}-${item.selection.fingerprint}`;
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
