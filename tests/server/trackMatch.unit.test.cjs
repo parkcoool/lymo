@@ -203,3 +203,22 @@ test("music apps may use different separators for the same collaborators", () =>
     assert.equal(chooseSpotifyTrack([duo], { ...query, artist }), duo);
   }
 });
+
+test("explicit feature markers take precedence over punctuation or a final X inside an artist name", () => {
+  for (const lead of ["North, Moon & Sun", "Blue Star X", "지구와 달"]) {
+    const duo = { ...track, artists: [{ name: lead }, { name: "Lake" }] };
+    const single = { ...duo, artists: [{ name: lead }] };
+    const request = { ...query, artist: lead + " feat. Lake" };
+    assert.equal(chooseSpotifyTrack([single, duo], request), duo);
+    assert.equal(chooseSpotifyTrack([duo], { ...query, artist: "Lake ft. " + lead }), duo);
+  }
+});
+
+test("a guest may be listed in the artist field and omitted from only one title", () => {
+  const candidate = {
+    ...track, artists: ["Lead", "Alice", "Bob"].map(name => ({ name })), name: "Home (feat. Bob)",
+  };
+  const request = { ...query, title: "Home (feat. Alice & Bob)", artist: "Lead" };
+  assert.equal(chooseSpotifyTrack([candidate], request), candidate);
+  assert.equal(chooseSpotifyTrack([{ ...candidate, name: "Home (feat. Carol)" }], request), null);
+});

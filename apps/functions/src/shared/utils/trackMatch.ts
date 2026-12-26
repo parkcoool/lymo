@@ -27,11 +27,17 @@ function titleParts(text: string) {
 // Spotify provides complete names. Only split a free-form label after checking for a band
 // whose official name includes a comma or an ampersand.
 function credits(names: string | string[], guest: string | undefined, official: string[]) {
-  const split = (label: string) => {
+  const split = (label: string): string[] => {
     const normalized = normalize(label);
     if (official.includes(normalized)) return [normalized];
     if (official.join(" ") === normalized) return official;
-    return label.split(/[,;、]|\s(?:&|x|×)\s|\b(?:feat(?:uring)?|ft)\.?\s+/i).map(normalize);
+    // Split the unambiguous credit first. A band's punctuation and a trailing X belong
+    // to its name when the whole segment is listed as an official artist.
+    for (const separator of [/\s+(?:feat(?:uring)?|ft)\.?\s+/i, /\s+(?:x|×)\s+/i, /[,;、]|\s&\s/]) {
+      const labels = label.trim().split(separator);
+      if (labels.length > 1) return labels.flatMap(split);
+    }
+    return [normalized];
   };
   const primary = Array.isArray(names) ? names.map(normalize) : split(names);
   const parts = [...new Set([...primary, ...(guest ? split(guest) : [])].filter(Boolean))];
@@ -67,14 +73,15 @@ export function createTrackScorer(query: TrackSearch, tolerance: number, expecte
     );
     if (titleScore < 0.72) return -1;
     const official = original ?? (Array.isArray(artists) ? artists.map(normalize) : []);
-    if (wanted.guest && candidate.guest &&
+    const left = credits(expectedArtists ?? query.artist, wanted.guest, official);
+    const right = credits(artists, candidate.guest, official);
+    // Title credits can move into the structured artist list. If both versions explicitly
+    // name guests, accept that move only if the combined credits agree.
+    if (wanted.guest && candidate.guest && left.members !== right.members &&
       credits(wanted.guest, undefined, official).members !== credits(candidate.guest, undefined, official).members) {
       return -1;
     }
-    const artistScore = compareCredits(
-      credits(expectedArtists ?? query.artist, wanted.guest, official),
-      credits(artists, candidate.guest, official)
-    );
+    const artistScore = compareCredits(left, right);
     if (artistScore < 0.7) return -1;
     // Duration is rounded to seconds. Put unambiguous matches ahead of partial credits.
     const exact = candidate.title === wanted.title && artistScore >= 0.99;
