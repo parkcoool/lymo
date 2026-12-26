@@ -10,7 +10,7 @@
 - [개발 환경](development.md) 순서로 `npm ci`, `npm run verify`, `npm run test:emulator`, Android 빌드와 [가상 기기 검사](../tests/android/README.md)를 실행합니다. 기존 설치 앱도 같은 함수와 규칙을 쓸 수 있는지 살펴봅니다.
 - Firebase CLI 로그인과 `.firebaserc`의 프로젝트를 확인합니다. 아래 명령은 대상 프로젝트를 명시해야 실행됩니다. 이전 함수의 이름, 위치, 활성 리비전과 현재 규칙을 별도로 기록해 둡니다.
 - 앱은 Firebase 익명 로그인을 씁니다. 운영 Android의 [Play Integrity 기반 App Check](https://firebase.google.com/docs/app-check/android/play-integrity-provider)에 **Play 앱 서명** 인증서를 등록합니다. EAS 업로드 키와 구분합니다.
-- `SPOTIFY_CLIENT_SECRET`은 Firebase Secret Manager에서 관리합니다. 필요한 경우 `SPOTIFY_CLIENT_ID`를 환경 설정에 둡니다. `LYMO_DATABASE_REGION`은 실제 Realtime Database 위치와 맞춥니다. 기본값은 `us-central1`입니다. 별도 주소가 필요할 때만 `LYMO_DATABASE_URL`을 지정합니다.
+- `SPOTIFY_CLIENT_SECRET`은 Firebase Secret Manager에서 관리합니다. 필요한 경우 `SPOTIFY_CLIENT_ID`를 환경 설정에 둡니다. `LYMO_DATABASE_REGION`은 실제 Realtime Database 위치와 맞춥니다. 운영 기본값은 `us-central1`입니다. 배포 전 Firebase CLI가 트리거 위치를 읽을 수 있도록 `apps/functions/.env.<프로젝트 ID>`에 `LYMO_DATABASE_REGION=us-central1`처럼 실제 위치를 한 줄로 둡니다. 기존 파일의 나머지 항목은 유지합니다. GitHub 배포는 같은 이름의 저장소 변수를 읽습니다. 별도 주소가 필요할 때만 `LYMO_DATABASE_URL`을 지정합니다.
 - 모델 호출은 런타임 서비스 계정의 ADC를 사용합니다. Vertex AI API, 과금 설정과 런타임 계정의 `aiplatform.interactions.create`, `serviceusage.services.use` 권한을 확인합니다. 관리자 키와 앱 설정 파일의 실제 값은 저장소, 빌드 로그, 공유 자료에 넣지 않습니다.
 
 ## 2. 현재 서버만 갱신
@@ -31,16 +31,19 @@ npm exec -- firebase deploy --project "${FIREBASE_PROJECT_ID:?대상 Firebase �
 npm run be:deploy -- --project "${FIREBASE_PROJECT_ID:?대상 Firebase 프로젝트 ID를 설정하세요}"
 ```
 
-[배포 대상 코드](../scripts/deploy-functions.mjs)와 [함수 진입점 검사](../tests/server/entrypoint.unit.test.cjs)가 아래 11개를 대조합니다. 이전 앱용 `retrieveTrack`, `retrieveTrackNoti`, `onStoryRequestCreate`와 확장 기능은 대상에 넣지 않습니다.
+[배포 대상 코드](../scripts/deploy-functions.mjs)와 [함수 진입점 검사](../tests/server/entrypoint.unit.test.cjs)가 아래 14개를 대조합니다. 이전 앱용 `retrieveTrack`, `retrieveTrackNoti`, `onStoryRequestCreate`와 확장 기능은 대상에 넣지 않습니다.
 
 | 용도 | 이름 | 위치 |
 | --- | --- | --- |
 | 곡과 알림 | `retrieveTrackV2`, `retrieveTrackNotiV2` | `asia-northeast3` |
+| 직접 검색과 보관함 | `searchCatalog`, `openCatalogTrack`, `listFavorites` | `asia-northeast3` |
 | 해석 요청 | `requestStory` | `asia-northeast3` |
 | 해석 생성 | `processStoryRequest` | Realtime Database와 같은 위치 |
 | 사용자 동작 | `setFavorite`, `recordStoryView`, `createReaction` | `asia-northeast3` |
 | 홈 요약 | `syncTrackSummary`, `backfillTrackSummaries` | `asia-northeast3` |
 | 만료 처리 | `maintainStoryRequests`, `cleanExpiredServerData` | `asia-northeast3` |
+
+1.1.0의 좋아요 목록은 `favorites`의 사용자와 생성 시각 복합 색인이 필요합니다. [색인 정의](../firestore.indexes.json)와 운영 상태를 대조합니다. 기존 곡의 검색어, 줄 수와 첫 줄 시작 시각은 `backfillTrackSummaries`가 채웁니다. 완료 상태는 `maintenance/trackSummariesV3`에서 확인합니다. 이전 버전의 작업 상태는 유지합니다.
 
 **알림 중복 처리만 배포할 때**는 위의 전체 함수 명령 대신 아래 대상을 씁니다. `notificationJobs`를 쓰는 함수와 만료 문서를 정리하는 함수를 함께 갱신합니다. 실제 배포 뒤 5분 주기 작업의 다음 HTTP 응답과 새 리비전 이름을 대조합니다.
 

@@ -59,10 +59,14 @@ jobs:
       - name: Deploy the selected Firebase resources
         env:
           FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          LYMO_DATABASE_REGION: ${{ vars.LYMO_DATABASE_REGION || 'us-central1' }}
           DEPLOY_SCOPE: ${{ inputs.scope || 'all' }}
           AUTO_DEPLOY_PAUSED: ${{ vars.FIREBASE_PAUSE_AUTO_DEPLOY }}
         run: |
           project="${FIREBASE_PROJECT_ID:?Missing Firebase project ID}"
+          # Firebase CLI resolves the database trigger location before upload.
+          [[ "$project" =~ ^[a-z][a-z0-9-]+$ && "$LYMO_DATABASE_REGION" =~ ^[a-z]+-[a-z]+[0-9]+$ ]] || exit 1
+          printf 'LYMO_DATABASE_REGION=%s\n' "$LYMO_DATABASE_REGION" > "apps/functions/.env.$project"
           deploy() {
             npm exec -- firebase deploy --project "$project" --only "$1" --non-interactive
           }
