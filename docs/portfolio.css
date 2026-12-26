@@ -1,0 +1,257 @@
+:root {
+  --ink: #141925;
+  --night: #10131f;
+  --slate: #242a3b;
+  --paper: #f7f5ef;
+  --sea: #9cf1da;
+  --apricot: #ffbc95;
+  --teal: #146653;
+  font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+  color: var(--ink);
+  background: var(--night);
+  font-size: 17px;
+  letter-spacing: -.018em;
+  word-spacing: .025em;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+  font-variant-numeric: tabular-nums;
+}
+* { box-sizing: border-box }
+body, figure, h1, h2, h3, p, dl, dd { margin: 0 }
+img { display: block; max-width: 100%; height: auto }
+[hidden] { display: none }
+button, input { font: inherit; letter-spacing: inherit; color: inherit; cursor: pointer }
+button { background: transparent; border: 0; padding: 0 }
+a { color: inherit; text-underline-offset: .28em; text-decoration-thickness: 1px }
+:focus-visible { outline: 3px solid currentColor; outline-offset: 5px }
+em { font-style: normal; color: var(--sea) }
+.page { padding: 0 max(6vw, 24px) }
+.night { background: var(--night); color: #fff; --muted: #c2cada; --rule: #393e50; --accent: var(--sea) }
+.light { background: var(--paper); --muted: #44505c; --rule: #cfd2cf; --accent: var(--teal) }
+.sheet { max-width: 1080px; margin: auto; padding: 80px 0 100px }
+.cover { overflow: hidden; background: radial-gradient(ellipse at 82% 47%, #283053, transparent 52%), var(--night) }
+.cover .sheet { padding: 43px 0 55px }
+.mast, .section-id, .brand, .actions, footer, .contact, .timeline figcaption, .note {
+  display: flex; align-items: center; justify-content: space-between;
+}
+.brand { gap: .34em; font-size: 27px; font-weight: 760; letter-spacing: -.035em }
+.brand img { border-radius: 50% }
+.small, .section-id, .fine, .note, footer { font-size: .88rem; color: var(--muted) }
+.slash { margin: 0 .6em; color: var(--sea) }
+.lead { display: grid; grid-template-columns: 1.12fr 1fr; align-items: center; gap: 4%; margin: 42px 0 53px }
+.intro { position: relative; z-index: 1 }
+.eyebrow { color: var(--apricot); font-weight: 650; margin-bottom: 22px }
+h1 { font-size: clamp(58px, 6.2vw, 93px); line-height: 1.16; letter-spacing: -.045em; word-spacing: .075em; font-weight: 800 }
+.copy, .summary { color: var(--muted); font-size: clamp(18px, 1.55vw, 21px); line-height: 1.72 }
+.copy { margin: 32px 0; max-width: 445px }
+.actions { justify-content: flex-start; gap: 25px; flex-wrap: wrap }
+.actions a { display: inline-flex; align-items: center; gap: .5em; min-height: 48px; font-weight: 700; font-size: 16px }
+.cta { padding: .75em 1.25em; border-radius: 2em; background: var(--sea); color: var(--night); text-decoration: none }
+.cta:focus-visible { outline-color: var(--sea) }
+.anchor { text-decoration: none }
+.anchor:hover, .show-settings:hover { text-decoration: underline; text-underline-offset: 4px }
+.cta:hover { background: #c7ffef }
+.device { isolation: isolate; display: grid; place-items: center; position: relative }
+.record {
+  position: absolute;
+  z-index: -1;
+  width: 126%;
+  aspect-ratio: 1;
+  left: 15%;
+  border-radius: 50%;
+  border: 1px solid #636886;
+  background:
+    radial-gradient(circle, #10131f 0 1%, var(--apricot) 1.15% 19%, transparent 19.2%),
+    repeating-radial-gradient(circle, #afb4d81f 0 1px, transparent 1px 6px),
+    conic-gradient(from 12deg, #16182c, #414465 18%, #101420 31%, #21233d, #111524 64%, #3b4361 82%, #16182c);
+}
+.phone { border-radius: 10% / 4.5%; outline: 5px solid #222532; box-shadow: 0 20px 45px -16px #02041066 }
+.device .phone { width: clamp(226px, 22vw, 288px); outline: 6px solid #282b36; box-shadow: 0 0 0 8px #757889, 0 25px 70px #0008 }
+.meta { display: grid; grid-template-columns: 1fr 1.05fr 1fr; gap: 24px; border-top: 1px solid var(--rule); padding-top: 27px }
+.meta dt { font-size: .85rem; color: var(--muted); margin-bottom: 6px }
+.meta dd, .checks dt { font-weight: 660 }
+footer, .print { display: none }
+.section-id { border-bottom: 1px solid var(--rule); padding-bottom: 18px; color: var(--accent); font-weight: 700 }
+.section-id b { margin-left: .6em }
+.section-id span:last-child { letter-spacing: .15em; font-size: .78rem }
+h2 { margin: 44px 0 16px; font-size: clamp(36px, 4.4vw, 60px); line-height: 1.25; letter-spacing: -.04em; word-spacing: .065em }
+h2, h3, .gallery strong, .summary, .note p { text-wrap: balance }
+p, dd { text-wrap: pretty }
+.summary { max-width: 760px }
+.gallery { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 5%; margin: 65px 0 40px }
+.shot { display: block; width: min(90%, 240px); margin: 0 auto 34px; cursor: zoom-in; border-radius: 10% / 4.5% }
+.shot:focus-visible { outline-color: var(--teal); outline-offset: 11px }
+.gallery figcaption { max-width: 285px; margin: auto }
+.gallery strong, h3 { display: block; font-size: 1.28rem; letter-spacing: -.04em; line-height: 1.4 }
+.gallery p, .why p, .sequence p, .story p, .checks dd { margin-top: .56em; color: var(--muted) }
+.note { gap: 40px; border-top: 1px solid var(--rule); padding-top: 24px }
+.note p { max-width: 730px }
+.show-settings { color: var(--teal); font-weight: 700; white-space: nowrap; min-height: 44px }
+dialog { padding: 14px 20px 20px; border: 1px solid #555b6f; border-radius: 18px; color: white; background: var(--night); max-width: 94vw }
+dialog::backdrop { background: #050818db }
+dialog > div { display: flex; gap: 15px; justify-content: space-between; align-items: center; margin-bottom: 12px }
+dialog p { font-weight: 650; font-size: .88rem }
+dialog button { color: var(--sea); white-space: nowrap; padding: .4em; min-height: 44px }
+dialog img { width: min(80vw, 40vh); max-height: 80vh; object-fit: contain; margin: auto; border-radius: 12px }
+body:has(dialog[open]) { overflow: hidden }
+.study { display: grid; grid-template-columns: .9fr 1.3fr; gap: 5%; align-items: center; margin: 55px 0 30px }
+.result p { color: var(--muted); font-weight: 560; line-height: 1.45 }
+.result strong { display: block; font-size: clamp(47px, 5.3vw, 74px); font-weight: 720; letter-spacing: -.06em; line-height: 1.22; white-space: nowrap; margin-top: 10px }
+.result strong span { font-weight: 400; font-size: .66em; color: var(--muted); vertical-align: .12em }
+.result small { margin-left: .3em; font-size: .35em; color: var(--muted); letter-spacing: -.02em }
+.timeline, .comparison { background: #1d2232; padding: 24px 30px; border-radius: 18px }
+.timeline figcaption { margin-bottom: 18px }
+output { color: var(--sea); font-weight: 700 }
+.rows { --indent: 55px; position: relative; font-size: .88rem }
+.lane, .comparison > div { display: grid; grid-template-columns: var(--indent) 1fr; align-items: center; margin-top: 6px; color: var(--muted) }
+.segments { display: flex; gap: 3px }
+.segments span { flex: 1; text-align: center; background: #33394a; padding: 6px 0; border-radius: 4px }
+.segments .on { color: var(--night); background: var(--sea); font-weight: 730 }
+#bucket .on { background: var(--apricot) }
+.rail { margin: 7px 0 0 var(--indent) }
+#seek { accent-color: var(--sea); width: 100%; height: 35px; display: block; margin: 0; cursor: ew-resize }
+.ticks { display: flex; align-items: center; justify-content: space-between; color: var(--muted); font-size: .8rem }
+.fine { margin-top: 14px; max-width: 950px }
+.load { border-top: 1px solid var(--rule); padding-top: 42px; margin-top: 42px }
+.load em { color: var(--apricot) }
+.comparison > div { grid-template-columns: 75px 1fr 78px; margin: 0 }
+.comparison > div + div { margin-top: 12px }
+.comparison strong { text-align: right; color: #fff }
+.track { background: #363b4c; height: 13px; border-radius: 20px; overflow: hidden }
+.track span { display: block; height: 100%; background: #9babc4; border-radius: inherit }
+.comparison > div + div .track span { background: var(--apricot) }
+.sequence { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 5%; margin: 44px 0 }
+.sequence article { border-top: 2px solid var(--teal); padding-top: 17px }
+.sequence span { display: block; font-weight: 700; color: var(--teal); font-size: .9rem; margin-bottom: 18px }
+.story { padding: 34px 40px; background: #e3ece6; border-radius: 16px }
+.story p { max-width: 890px; color: #30423e }
+.story .stack { margin-top: 1.3em; font-weight: 720; font-size: .92rem; color: var(--teal) }
+.stack span { font-weight: 550; margin-left: .25em }
+.stack b { margin: 0 .65em; font-weight: 400 }
+.checks { margin-top: 45px }
+.checks dl { margin-top: 17px; border-bottom: 1px solid var(--rule) }
+.checks dl > div { display: grid; grid-template-columns: 130px 1fr; border-top: 1px solid var(--rule); padding: 16px 0 }
+.checks dd { margin-top: 0 }
+.contact { margin-top: 50px; gap: 24px; font-size: .95rem }
+.contact strong { margin-right: auto; font-size: 1.25rem }
+.contact a { color: var(--teal); font-weight: 660 }
+
+@media screen and (max-width: 970px) {
+  .actions { gap: 14px }
+  .sheet { padding: 55px 0 70px }
+  .lead { grid-template-columns: 1.23fr 1fr; margin-top: 55px }
+  .meta dd, .gallery p, .sequence p { font-size: .93rem }
+  .meta, .gallery, .sequence { gap: 4% }
+  .result strong { font-size: 5.45vw }
+  .shot { width: 96% }
+}
+@media screen and (max-width: 740px) {
+  .page { padding: 0 max(5vw, 20px) }
+  .cover .sheet { padding: 25px 0 34px }
+  .sheet { padding: 42px 0 56px }
+  .brand { font-size: 23px }
+  .brand img { width: 33px }
+  .small { font-size: .76rem }
+  .slash { margin: 0 .2em }
+  .lead { display: flex; flex-direction: column; gap: 52px; align-items: stretch; margin: 55px 0 48px }
+  .copy { max-width: 530px; margin: 22px 0 26px }
+  .actions a { font-size: 15px }
+  .device .phone { width: min(61vw, 255px) }
+  .record { width: min(98vw, 530px); left: 30% }
+  .meta { display: flex; flex-direction: column; gap: .7em; padding-top: 22px }
+  .meta div { display: grid; grid-template-columns: 4.8em 1fr; align-items: baseline }
+  .meta dt { margin-bottom: 0 }
+  .meta dd { font-size: .86rem }
+  h1 { font-size: clamp(45px, 11.7vw, 73px) }
+  h2 { margin-top: 30px; font-size: clamp(32px, 7.6vw, 45px) }
+  .summary, .copy { font-size: 1rem }
+  .gallery { display: flex; flex-direction: column; gap: 44px; margin-top: 45px }
+  .gallery figure { display: grid; grid-template-columns: 45% 1fr; gap: 8%; align-items: center }
+  .shot { margin: auto; width: 92% }
+  .note { flex-direction: column; gap: 8px; align-items: flex-start }
+  .study { display: flex; flex-direction: column; align-items: flex-start; margin: 32px 0 24px; gap: 20px }
+  .result strong { font-size: clamp(40px, 11.5vw, 61px) }
+  .result p br { display: none }
+  .timeline, .comparison { padding: 17px; border-radius: 12px }
+  .timeline figcaption { font-size: .88rem }
+  .rows { --indent: 38px; font-size: .77rem }
+  .comparison > div { grid-template-columns: 56px 1fr 65px; font-size: .85rem }
+  .track { height: 11px }
+  .load { padding-top: 33px }
+  .sequence { display: flex; flex-direction: column; gap: 20px; margin: 30px 0 }
+  .sequence article { display: grid; grid-template-columns: 36px 1fr; align-items: baseline; padding-top: 13px }
+  .sequence span { margin: 0 }
+  .sequence p { grid-column: 2 }
+  .story { padding: 22px }
+  .stack b { display: block; visibility: hidden; height: 4px }
+  .checks dl > div { display: block }
+  .checks dd { margin-top: .35em }
+  .contact { font-size: .9rem; gap: 14px; margin-top: 32px; flex-wrap: wrap }
+}
+@media screen and (max-width: 490px) {
+  .gallery figure { display: flex; flex-direction: column; gap: 28px }
+  .shot { width: min(72vw, 265px) }
+  .gallery figcaption { max-width: 315px }
+}
+@media screen and (max-width: 380px) {
+  .small { max-width: 125px; text-align: right }
+  .actions { flex-flow: column; align-items: flex-start; gap: 4px }
+  .timeline { padding: 13px 10px }
+  .timeline figcaption { font-size: .78rem; gap: 6px }
+  .rows { --indent: 33px; font-size: .7rem }
+  .segments { gap: 2px }
+  .meta div { grid-template-columns: 1fr }
+  .meta dt { font-size: .76rem }
+}
+@page { size: A4; margin: 0 }
+@media print {
+  :root { print-color-adjust: exact; -webkit-print-color-adjust: exact; font-size: 11.4pt; line-height: 1.62 }
+  .web, dialog { display: none !important }
+  .print { display: inline }
+  .page { width: 210mm; padding: 0 16mm; break-after: page; break-inside: avoid }
+  .page:last-child { break-after: auto }
+  .sheet, .cover .sheet { height: 296.8mm; padding: 14mm 0 10mm; display: flex; flex-direction: column }
+  .section-id { padding-bottom: 4mm }
+  .section-id, .small, .note, .fine, footer { font-size: 10pt }
+  footer { display: flex; padding-top: 4mm; margin-top: auto; border-top: 1px solid var(--rule) }
+  .brand { font-size: 21pt }
+  .brand img { width: 10mm }
+  .lead { grid-template-columns: 1.25fr 1fr; margin: 9mm 0 7mm; flex: 1; gap: 4mm }
+  .device .phone { width: 64mm }
+  .record { width: 135mm; left: 5mm }
+  .eyebrow { margin-bottom: 6mm }
+  h1 { font-size: 44pt }
+  .copy { font-size: 13pt; line-height: 1.68; margin: 8mm 0; max-width: 91mm }
+  .actions a { min-height: 0; font-size: 11pt; padding: .66em 1.1em }
+  .meta { grid-template-columns: 1fr 1.05fr 1.05fr; gap: 2mm; padding: 7mm 0 12mm; font-size: 10pt }
+  .meta dt { font-size: 9.5pt }
+  h2 { margin: 11mm 0 4mm; font-size: 28pt }
+  .summary { font-size: 12.5pt; line-height: 1.6 }
+  .gallery { gap: 6mm; margin: 14mm 0 8mm }
+  .shot { width: 51mm; margin: 0 auto 9mm }
+  .phone { outline-width: 1.25mm }
+  .gallery strong { font-size: 12.3pt }
+  .gallery p { font-size: 10.8pt; line-height: 1.55 }
+  .note { padding-top: 5mm }
+  h3 { font-size: 14.5pt }
+  .study { margin: 7mm 0 6mm; grid-template-columns: 65mm 1fr; gap: 8mm }
+  .result strong { font-size: 32pt; margin-top: 2mm }
+  .result p { font-size: 10.8pt }
+  .timeline, .comparison { padding: 5mm 6mm; border-radius: 4mm }
+  .timeline figcaption { margin-bottom: 4mm }
+  .fine { margin-top: 3mm; line-height: 1.56 }
+  .load { padding-top: 9mm; margin-top: 9mm }
+  .comparison > div + div { margin-top: 2mm }
+  .sequence { margin: 9mm 0; gap: 5mm }
+  .sequence article { padding-top: 3mm }
+  .sequence span { margin-bottom: 2mm }
+  .sequence h3 { font-size: 13pt }
+  .sequence p { font-size: 10.9pt }
+  .story { padding: 6mm 7mm; border-radius: 4mm }
+  .story .stack { margin-top: 3mm }
+  .checks { margin-top: 9mm }
+  .checks dl { margin-top: 3mm }
+  .checks dl > div { grid-template-columns: 28mm 1fr; padding: 3mm 0; font-size: 11pt }
+  .contact { margin: 7mm 0 5mm }
+}

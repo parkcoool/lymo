@@ -1,0 +1,29 @@
+name: Documentation
+
+on:
+  push:
+    branches: [archive/v1]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  docs:
+    name: Verify links and build offline portfolio
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm run docs:check
+      - run: npm run docs:portfolio
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lymo-portfolio
+          path: dist/lymo-portfolio.html
+          if-no-files-found: error
+          retention-days: 14

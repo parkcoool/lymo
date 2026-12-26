@@ -1,0 +1,103 @@
+{
+  "measuredOn": "2026-12-26",
+  "method": "scripts/measure-functions-load.mjs",
+  "warmupsPerRevision": 1,
+  "baseline": {
+    "revision": "2b7ebdf018c8bbee89223ee746f7ff8260d3b6d6",
+    "node": "v22.24.0",
+    "platform": "darwin",
+    "arch": "arm64",
+    "samples": 9,
+    "medianLoadMs": 333,
+    "medianRssMiB": 152,
+    "modules": 2621,
+    "handlers": 11,
+    "loadedGenkit": true,
+    "loadMs": [
+      439,
+      366,
+      344,
+      332,
+      330,
+      344,
+      332,
+      333,
+      330
+    ]
+  },
+  "candidate": {
+    "revision": "374b51649c5ddd2d80f3cf2b6f2c11ccc8296265",
+    "node": "v22.24.0",
+    "platform": "darwin",
+    "arch": "arm64",
+    "samples": 9,
+    "medianLoadMs": 74,
+    "medianRssMiB": 78,
+    "modules": 521,
+    "handlers": 11,
+    "loadedGenkit": false,
+    "loadMs": [
+      74,
+      73,
+      74,
+      74,
+      74,
+      74,
+      74,
+      73,
+      77
+    ]
+  },
+  "repeat": {
+    "order": [
+      "candidate",
+      "baseline"
+    ],
+    "baseline": {
+      "revision": "2b7ebdf018c8bbee89223ee746f7ff8260d3b6d6",
+      "node": "v22.24.0",
+      "platform": "darwin",
+      "arch": "arm64",
+      "samples": 9,
+      "medianLoadMs": 412,
+      "medianRssMiB": 153,
+      "modules": 2621,
+      "handlers": 11,
+      "loadedGenkit": true,
+      "loadMs": [
+        366,
+        357,
+        373,
+        368,
+        412,
+        458,
+        453,
+        429,
+        485
+      ]
+    },
+    "candidate": {
+      "revision": "639ac2e02c4e3b167cb0c6058dd7beadf2d3cfee",
+      "node": "v22.24.0",
+      "platform": "darwin",
+      "arch": "arm64",
+      "samples": 9,
+      "medianLoadMs": 78,
+      "medianRssMiB": 78,
+      "modules": 521,
+      "handlers": 11,
+      "loadedGenkit": false,
+      "loadMs": [
+        78,
+        89,
+        82,
+        87,
+        78,
+        79,
+        77,
+        78,
+        77
+      ]
+    }
+  }
+}

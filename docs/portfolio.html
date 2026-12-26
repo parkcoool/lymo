@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="박시원의 Lymo 개발 기록. 음악을 들으며 가사를 읽는 Android 앱의 재생 동기화, 해석 생성, 오류 복구와 검증 과정.">
+  <title>Lymo · 박시원 안드로이드 앱 포트폴리오</title>
+  <link rel="stylesheet" href="portfolio.css">
+</head>
+<body>
+<main>
+  <section class="page night cover" aria-labelledby="intro">
+    <div class="sheet">
+      <header class="mast">
+        <span class="brand"><img src="assets/icon.png" width="38" height="38" alt="">Lymo</span>
+        <span class="small">박시원 <span class="slash">/</span> Android 프로젝트</span>
+      </header>
+      <div class="lead">
+        <div class="intro">
+          <p class="eyebrow">음악 감상 · 가사 해석</p>
+          <h1 id="intro">듣던 노래를<br><em>한 줄씩</em> 읽다</h1>
+          <p class="copy">궁금한 표현이 나올 때마다 노래를 멈추고 검색해야 할까요? Lymo는 듣고 있는 곡의 가사를 따라가며, 단어의 뜻과 문단의 맥락을 함께 보여 줍니다.</p>
+          <div class="actions">
+            <a class="cta" href="https://play.google.com/store/apps/details?id=com.parkcool.lymoapp">Google Play에서 보기 <span aria-hidden="true">↗</span></a>
+            <a class="anchor web" href="#experience">앱 화면 보기 <span aria-hidden="true">↓</span></a>
+          </div>
+        </div>
+        <div class="device">
+          <div class="record" aria-hidden="true"></div>
+          <img class="phone" src="assets/home.png" alt="개발 앱에서 달빛 산책이 재생 중인 홈 화면">
+        </div>
+      </div>
+      <dl class="meta">
+        <div><dt>담당 범위</dt><dd>기획 · 디자인 · 앱 · 백엔드</dd></div>
+        <div><dt>앱</dt><dd>React Native · Expo · Kotlin</dd></div>
+        <div><dt>서버</dt><dd>Firebase Functions · Genkit</dd></div>
+      </dl>
+      <footer><span>박시원 · Lymo</span><span>01 / 04</span></footer>
+    </div>
+  </section>
+  <section class="page light" id="experience" aria-labelledby="tour">
+    <div class="sheet">
+      <header class="section-id"><span>01 <b>사용 경험</b></span><span>LYMO</span></header>
+      <h2 id="tour">한 단어에서 곡의 이야기까지</h2>
+      <p class="summary">노래는 쓰던 음악 앱에서 계속 재생됩니다. Lymo를 기기와 연동하면 지금 듣는 곡이 열립니다. 홈에서 다른 곡을 고를 수도 있습니다.</p>
+      <div class="gallery">
+        <figure>
+          <button class="shot" type="button" aria-label="곡 개요 화면 확대"><img class="phone" src="assets/overview.png" alt="AI 해석 표시와 곡 개요, 좋아요 버튼"></button>
+          <figcaption><strong>곡의 배경 읽기</strong><p>화자가 어디에서 어떤 마음으로 노래하는지 짧은 개요를 먼저 보여 줍니다.</p></figcaption>
+        </figure>
+        <figure>
+          <button class="shot" type="button" aria-label="번역과 단어 풀이 화면 확대"><img class="phone" src="assets/line.png" alt="두 번째 줄 아래에 번역과 단어 lend의 풀이가 표시된 화면"></button>
+          <figcaption><strong>지금 들리는 표현 이해하기</strong><p>강물에 걱정을 ‘빌려준다’는 표현을 읽으며 단어의 뜻과 문단 풀이를 함께 봅니다.</p></figcaption>
+        </figure>
+        <figure>
+          <button class="shot" type="button" aria-label="재생 중 이모지 선택 화면 확대"><img class="phone" src="assets/reaction.png" alt="다섯 번째 가사 줄이 강조되고 이모지 메뉴가 열린 화면"></button>
+          <figcaption><strong>마음에 든 순간에 반응하기</strong><p>재생 중 이모지를 누르면 그 순간을 기록합니다. 다른 사람의 반응도 같은 구간에 모입니다.</p></figcaption>
+        </figure>
+      </div>
+      <div class="note">
+        <p>개발 앱에서 직접 촬영한 화면입니다. 가상 곡 ‘달빛 산책’의 가사와 해설은 테스트용으로 작성했습니다. 예시 표지는 이미지 생성 도구로 만들었습니다.</p>
+        <button class="show-settings web" type="button" aria-label="가사 설정 화면 확대">가사 설정 보기 <span aria-hidden="true">↗</span></button>
+        <img id="prefs" hidden src="assets/settings.png" alt="곡별 가사 싱크, 번역 대상 언어, 문단 이해하기 설정">
+      </div>
+      <footer><span>박시원 · Lymo</span><span>02 / 04</span></footer>
+    </div>
+  </section>
+  <section class="page night" id="engineering" aria-labelledby="perf">
+    <div class="sheet">
+      <header class="section-id"><span>02 <b>설계와 측정</b></span><span>LYMO</span></header>
+      <h2 id="perf">가사가 그대로인데도 화면을 바꿔야 할까?</h2>
+      <article class="study">
+        <div class="result"><p>60초 모의 재생에서 <br>위치 입력과 화면 상태 수</p><strong>600 <span>→</span> <em>28</em><small>개</small></strong></div>
+        <div class="why"><h3>재생 위치와 화면 상태를 분리했습니다.</h3>
+        <p>위치는 이전과 같이 0.1초마다 읽습니다. 가사 줄, 반응 구간, 세션이나 탐색 상태가 바뀔 때만 새 값을 화면에 전달합니다. 이모지는 누른 순간의 위치를 다시 읽어 저장합니다.</p></div>
+      </article>
+      <figure class="timeline">
+        <figcaption><strong><span class="web">처음 15초를 따라가 보세요</span><span class="print">처음 15초의 가사와 반응</span></strong><output id="time" for="seek">6.4초</output></figcaption>
+        <div class="rows">
+          <div class="lane"><span>가사</span><div class="segments" id="lyric"><span>1줄</span><span>2줄</span><span class="on">3줄</span><span>4줄</span><span>5줄</span></div></div>
+          <div class="lane"><span>반응</span><div class="segments" id="bucket"><span>0~5초</span><span class="on">5~10초</span><span>10~15초</span></div></div>
+          <div class="rail"><input class="web" id="seek" type="range" min="0" max="149" step="1" value="64" aria-label="처음 15초의 재생 위치" aria-valuetext="6.4초, 3번째 줄, 5초에서 10초 구간"><div class="ticks"><span>0초</span><span>3</span><span>6</span><span>9</span><span>12</span><span>15초</span></div></div>
+        </div>
+      </figure>
+      <p class="fine">3초짜리 가사 20줄과 5초 단위 반응 12구간을 사용했습니다. 15초마다 두 경계가 겹칩니다. 처음 표시한 상태도 한 번으로 셌습니다. 실제 렌더 횟수나 배터리 사용량은 측정하지 않았습니다.</p>
+      <article class="study load">
+        <div class="result"><p>서버 함수 11개 <br>초기 로딩 시간의 중앙값</p><strong>333 <span>→</span> <em>74</em><small>ms</small></strong></div>
+        <div class="why"><h3>저장된 곡을 읽을 때는 모델 준비를 건너뜁니다.</h3>
+        <p>모든 함수가 같은 진입점을 써서, 좋아요를 처리할 때도 AI 도구를 불러오던 구조였습니다. 검색과 생성에 필요한 모듈은 해당 작업을 시작할 때 불러오도록 바꿨습니다.</p></div>
+      </article>
+      <div class="comparison" aria-label="서버 초기 로딩 비교">
+        <div><span>이전</span><div class="track"><span style="width:100%"></span></div><strong>333ms</strong></div>
+        <div><span>개선 후</span><div class="track"><span style="width:22.22%"></span></div><strong>74ms</strong></div>
+      </div>
+      <p class="fine">같은 Mac에서 Node.js 22.24.0을 매번 새로 열고 첫 1회를 제외한 각 9회의 중앙값을 비교했습니다. 메모리 사용량의 중앙값은 152MiB에서 78MiB로 줄었습니다. 네트워크와 모델 추론을 제외한 로컬 측정입니다.</p>
+      <footer><span>박시원 · Lymo</span><span>03 / 04</span></footer>
+    </div>
+  </section>
+  <section class="page light" id="reliability" aria-labelledby="care">
+    <div class="sheet">
+      <header class="section-id"><span>03 <b>오류 복구와 출시</b></span><span>LYMO</span></header>
+      <h2 id="care">응답을 놓쳐도 기록을 지키려면</h2>
+      <p class="summary">서버가 좋아요를 저장한 순간 연결이 끊기면 앱은 성공 여부를 모릅니다. 실패했다고 단정하면 사용자에게 잘못된 안내가 나가고, 다시 누르면 결과가 바뀔 수도 있습니다.</p>
+      <div class="sequence" aria-label="좋아요 저장과 결과 확인 순서">
+        <article><span>01</span><h3>최종 상태 전송</h3><p>서버에 원하는 상태를 보냅니다. 이미 저장됐다면 개수를 다시 바꾸지 않습니다.</p></article>
+        <article><span>02</span><h3>같은 계정 확인</h3><p>동시에 생긴 인증 오류는 한 번에 복구합니다. 계정이 바뀌면 이전 요청을 멈춥니다.</p></article>
+        <article><span>03</span><h3>결과 다시 읽기</h3><p>서버에서 결과를 확인합니다. 실제 실패와 아직 확인할 수 없는 상황을 나눠 안내합니다.</p></article>
+      </div>
+      <div class="story">
+        <h3>문단 해설이 실패해도 먼저 나온 번역은 남깁니다.</h3>
+        <p>곡 개요, 줄별 번역, 단어 풀이, 문단 나누기를 함께 시작합니다. 문단이 정해지면 해설을 만듭니다. 끝난 단계를 저장하기 때문에 문단 풀이가 실패해도 다른 결과를 읽고 실패한 부분만 다시 요청할 수 있습니다.</p>
+        <p class="stack">Realtime Database <span>진행 상황</span> <b aria-hidden="true">/</b> Firestore <span>완료된 해석</span></p>
+      </div>
+      <div class="checks">
+        <h3>어떻게 확인했나요?</h3>
+        <dl>
+          <div><dt>자동 검사</dt><dd>앱과 서버 단위 테스트 105개, Firebase 에뮬레이터 테스트 4개, Android 네이티브 테스트 3개를 통과했습니다.</dd></div>
+          <div><dt>재생 연동</dt><dd>무음 재생으로 가사 이동과 이모지 저장을 확인했습니다. 같은 알림 요청 3건이 겹쳐도 테스트 모델은 한 번만 실행됐습니다.</dd></div>
+          <div><dt>출시 검증</dt><dd id="release-proof">갤럭시 S25에서 Google Play로 1.0.1(69)을 받았습니다. 새 해석의 다섯 단계가 끝났고, 좋아요를 누른 뒤 취소하자 앱과 서버의 집계가 모두 돌아왔습니다.</dd></div>
+        </dl>
+      </div>
+      <div class="contact"><strong>박시원</strong><a href="https://github.com/parkcoool">GitHub ↗</a><a href="https://play.google.com/store/apps/details?id=com.parkcool.lymoapp">Google Play ↗</a></div>
+      <footer><span>박시원 · Lymo</span><span>04 / 04</span></footer>
+    </div>
+  </section>
+</main>
+<dialog aria-labelledby="caption"><div><p id="caption"></p><button type="button" id="dismiss">닫기</button></div><img id="view" alt=""></dialog>
+<script src="portfolio.js"></script>
+</body>
+</html>

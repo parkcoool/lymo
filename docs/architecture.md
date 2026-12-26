@@ -1,0 +1,124 @@
+# 재생 위치에서 해석 화면까지
+
+[문서 목록](README.md) · [AI 생성 단계](generation.md) · [운영 대응](operations.md)
+
+Lymo는 Android가 알려 주는 재생 위치와 서버가 보관한 가사의 시간 정보를 연결합니다. 음악 재생은 사용자가 쓰던 음악 앱이 맡습니다. Lymo가 읽는 것은 미디어 세션의 곡 정보와 재생 상태입니다.
+
+## 어디서 어떤 일을 하나요?
+
+```mermaid
+flowchart LR
+    Audio["Android 음악 앱"] -->|MediaSession| Native["Kotlin 모듈"]
+    Native -->|곡 정보와 현재 위치| App["React Native · Expo"]
+    Native -->|선택한 알림 기능| Noti["WorkManager"]
+    App -->|요약, 곡, 해석 읽기| FS[("Firestore")]
+    App -->|인증된 요청| API["Firebase Functions"]
+    Noti -->|인사이트 요청| API
+    API -->|곡 검색| Search["Spotify · LRCLIB"]
+    API -->|조회와 트랜잭션| FS
+    API -->|해석 접수| RT[("Realtime Database")]
+    RT -->|새 시도| Worker["해석 작업자"]
+    Worker -->|생성| AI["Genkit · Vertex AI"]
+    Worker -->|단계 저장과 결과 확정| FS
+    Worker -->|진행 상태 갱신| RT
+    RT -->|내 요청 구독| App
+```
+
+| 경계 | 책임 | 구현 |
+| --- | --- | --- |
+| Android와 음악 앱 | 현재 미디어 세션 선택, 시간 보정, 알림 작업 예약 | [Kotlin 모듈](../apps/frontend/modules/media-notification-listener/android/src/main/java/expo/modules/medianotificationlistener/) |
+| 앱 화면과 서버 상태 | 홈, 곡 선택, 가사 강조, 해석 표시와 캐시 | [화면](../apps/frontend/src/features/) · [도메인](../apps/frontend/src/entities/) |
+| 앱과 서버 양쪽 | 요청, 응답, 문서와 진행 상태의 형식 | [공통 스키마](../packages/schemas/src/) |
+| 사용자가 호출하는 작업 | 로그인과 App Check 확인, 입력 검사, 호출 제한 | [공통 처리](../apps/functions/src/shared/http/callable.ts) · [함수 목록](../apps/functions/src/index.ts) |
+| 진행 상태와 결과 | 요청자별 진행 상황은 Realtime Database, 공유할 해석과 집계는 Firestore | [해석 작업자](../apps/functions/src/domains/story/triggers/onStoryRequestCreate/) |
+
+## 두 가지 진입 경로
+
+**홈에서 곡을 누르면** [FromManual](../apps/frontend/src/features/player/components/PlayerPage/FromManual.tsx)이 곡 ID로 본문을 읽습니다. 해석은 곡 ID와 선택 언어로 찾습니다. 홈에서는 가사를 제외한 `trackSummaries`를 먼저 읽습니다. 요약을 읽지 못한 항목은 건너뜁니다. 새로고침에 실패해도 직전에 가져온 목록이 있으면 유지합니다.
+
+**기기와 연동하면** [FromDevice](../apps/frontend/src/features/player/components/PlayerPage/FromDevice.tsx)가 곡명, 가수, 길이를 `retrieveTrackV2`에 보냅니다. [저장된 곡 조회](../apps/functions/src/shared/tools/getTrackDoc.ts)는 검색 키로 저장한 캐시와 과거 임의 ID 캐시를 차례로 확인합니다. 곡이 있으면 같은 표시 경로로 들어갑니다.
+
+캐시에 없을 때만 [외부 검색](../apps/functions/src/shared/tools/getOrCreateTrack.ts)을 실행합니다. Spotify에서 곡 정보를 확인하고 식별자로 저장된 곡을 한 번 더 찾습니다. 새 곡에는 시간 정보가 있는 가사가 필요합니다. LRCLIB 검색 결과는 길이 차이 2초 이내에서 제목, 참여 가수와 버전 표기를 비교합니다. 유효한 시간 줄이 없거나 허용 크기를 넘은 후보는 건너뜁니다. [비교 규칙](../apps/functions/src/shared/utils/trackMatch.ts)은 추정 방식입니다. 기존에 잘못 연결된 캐시를 자동 교체하지 않습니다.
+
+## 해석이 없을 때
+
+```mermaid
+sequenceDiagram
+    participant App as Android 앱
+    participant API as requestStory
+    participant DB as Realtime Database
+    participant Job as processStoryRequest
+    participant Store as Firestore
+    App->>API: 곡 ID와 해석 언어
+    API->>DB: 소유자와 시도 번호를 넣어 PENDING 등록
+    API-->>App: requestId
+    App->>DB: 요청자 본인만 상태 구독
+    DB-->>Job: attempt 변경 이벤트
+    Job->>DB: 현재 시도인지 확인하고 담당자 지정
+    Job->>Store: 기존 결과와 같은 곡의 생성 작업 확인
+    loop 새로 필요한 단계
+        Job->>Store: 검증된 단계 저장
+        Job->>DB: IN_PROGRESS 및 진행 번호 갱신
+        DB-->>App: 준비된 항목 표시
+    end
+    alt 결과 저장 성공
+        Job->>Store: 해석과 완료 기록 저장
+        Job->>DB: FINISHED 및 해석 ID
+        App->>Store: 최종 해석 조회
+    else 필수 단계 실패
+        Job->>DB: FAILED 및 오류 코드
+        DB-->>App: 재시도 가능 상태
+    end
+```
+
+요청은 사용자, 언어와 곡을 기준으로 구분합니다. 같은 곡과 언어의 생성 작업은 여러 사용자가 공유할 수 있습니다. [작업 소유권](../apps/functions/src/domains/story/triggers/onStoryRequestCreate/helpers.ts)을 얻은 작업자만 결과를 씁니다. 새 시도와 담당자 번호가 맞지 않으면 과거 응답으로 덮어쓰지 않습니다. 먼저 끝난 항목은 [구독 코드](../apps/frontend/src/entities/story/hooks/useRequestStoryQuery.ts)가 받아 화면에 보냅니다.
+
+- **서버 작업**은 최대 300초입니다. 종료 전 정리 시간을 남깁니다.
+- **진행이 끊긴 요청**은 시작 기준 330초 뒤 다시 접수할 수 있습니다. 5분마다 도는 정리 함수가 완료 기록을 보고 성공 또는 실패로 복구합니다.
+- **앱의 상태 구독**은 6분 뒤 시간이 초과됩니다. 화면에서 벗어나면 구독과 타이머를 정리합니다. 화면 이탈로 서버의 작업까지 취소하진 않습니다.
+- **문단 해설만 실패**하면 개요와 번역을 보존합니다. 해당 실패의 시도 번호로 문단 해설만 다시 요청할 수 있습니다.
+
+## 재생과 반응은 어떤 시간을 쓰나요?
+
+[usePlaybackFrame](../apps/frontend/src/features/player/hooks/usePlaybackFrame.ts)은 앱이 앞에 있고 연동한 세션이 일치할 때 위치를 읽습니다. [시간 계산](../apps/frontend/src/entities/player/utils/playbackFrame.ts)에서 두 시간을 나눕니다.
+
+| 대상 | 기준 | 예시 |
+| --- | --- | --- |
+| 가사 줄 | 현재 위치에 곡별 표시 보정값을 더한 시간 | 재생 4.9초, 보정 +1.1초면 6.0초 줄 |
+| 화면의 반응 구간 | 보정 전 재생 시간, 5초 단위 | 4.9초는 첫 구간 |
+| 이모지 전송 | 누른 순간 기기에서 다시 읽은 시간 | 5.017초에 누르면 둘째 구간 |
+
+곡마다 저장하는 보정값은 ±10초입니다. 재생을 멈추거나 세션이 바뀌면 이전 세션으로 반응을 보내지 않습니다. [기기 설정 복원](../apps/frontend/src/entities/setting/utils/parseSettingJSON.ts)은 유효한 항목만 읽습니다. 알림 동의와 빈도는 별도의 Android 저장소를 따릅니다.
+
+## 데이터와 접근 범위
+
+| 저장 위치 | 앱에서 읽을 수 있는 범위 | 변경 경로 |
+| --- | --- | --- |
+| `trackSummaries`, `tracks`, `stories` | 익명 로그인을 포함한 인증 사용자 | 서버 함수 |
+| `stories/{id}/favorites/{uid}` | 본인 문서 한 건만 조회 | `setFavorite` |
+| `stories/{id}/buckets` | 인증 사용자가 구간 합계를 읽음 | `createReaction` |
+| 원본 `reactions`, 최근 조회, 호출 제한, 생성 작업과 완료 기록 | 클라이언트 접근 차단 | 서버 내부 처리 |
+| `notificationJobs` | 앱에서 읽거나 쓰지 못함 | `retrieveTrackNotiV2`와 `cleanExpiredServerData` |
+| `storyRequestsV2/{requestId}` | 소유자 본인만 구독 | 요청 함수와 작업자 |
+| `stage0_waitlist`, `stage0_events` | 읽기 차단 | 별도 랜딩 페이지가 형식에 맞는 새 항목만 작성 |
+
+[Firestore 규칙](../firestore.rules) · [Realtime Database 규칙](../database.rules.json) · [접근 테스트](../tests/server/firebase.emulator.test.cjs) · [신청 폼 테스트](../tests/server/landing.emulator.test.cjs)
+
+익명 로그인은 요청 사용자, App Check는 요청을 보낸 앱을 확인하는 데 씁니다. [인증 복구](../apps/frontend/src/core/callableRecovery.ts)는 동시에 발생한 인증 오류를 묶습니다. 같은 계정에 대해 30초 안에는 중복 갱신을 막고, 갱신 성공과 계정 일치 여부를 확인한 뒤 한 번만 다시 호출합니다. 운영에서 App Check를 끄지 않습니다.
+
+## 같은 알림을 여러 번 요청하면 어떻게 되나요?
+
+Android의 백그라운드 작업이 다시 시작되면 첫 요청이 처리되는 동안 새 요청이 다른 서버에 도착할 수 있습니다. [알림 진입점](../apps/functions/src/domains/notification/flows/retrieveTrackNoti/handler.ts)은 요청마다 앱과 사용자 인증, 입력과 호출 한도를 확인합니다. 그런 다음 [같은 작업을 찾습니다](../apps/functions/src/domains/notification/flows/retrieveTrackNoti/shareInsight.ts).
+
+1. 사용자 ID, 검사한 입력 전체와 모델 설정을 조합해 문서 키를 만듭니다. 언어, 출처 지원 여부와 부가 정보도 구별합니다. 요청 원문과 계정 ID를 문서에 그대로 쓰지 않습니다.
+2. 첫 요청이 60초 동안 작업을 맡습니다. 생성 호출은 재실행될 수 있는 Firestore 트랜잭션 밖에서 합니다. 다른 요청은 최대 45초, 또는 먼저 끝나는 작업 만료 시점까지 결과를 구독합니다.
+3. 성공한 답은 10초 동안 다시 사용합니다. 표시할 내용이 없다는 성공 응답도 포함합니다. 문서에는 시도 번호, 만료 시각, 해당하는 경우 곡 ID와 안내 문장, 출처 등 응답이 남습니다.
+4. 생성 실패 시 작업을 지웁니다. 서버가 종료되거나 저장에 실패해도 만료 뒤 새 요청이 작업을 맡을 수 있습니다. 늦게 돌아온 이전 작업은 새 결과를 덮어쓰지 못합니다.
+
+재사용 가능 시간이 지나면 바로 무효입니다. 실제 문서는 아래의 주기적인 정리 작업이 삭제합니다. 처리 중인 요청이 없는 평소에도 문서 읽기와 쓰기가 추가됩니다.
+
+## 중복 쓰기와 보관 기간
+
+[반응과 집계 처리](../apps/functions/src/domains/social/callables.ts)는 관련 문서를 하나의 트랜잭션에서 읽고 씁니다. 좋아요는 원하는 상태가 이미 저장됐으면 개수를 바꾸지 않습니다. 같은 사용자의 같은 해석 조회는 30분 안에 한 번만 셉니다. 이모지 요청에는 작업 ID를 붙입니다. 동일한 요청을 재전송해도 구간 집계가 다시 증가하지 않습니다.
+
+[정리 함수](../apps/functions/src/domains/maintenance/scheduled.ts)는 5분마다 만료 항목을 나눠 처리합니다. 완료된 요청은 마지막 갱신으로부터 24시간 뒤 정리 대상입니다. 생성 중간 저장도 24시간 만료 기준을 둡니다. 실제 삭제 시점은 처리량에 따라 더 늦을 수 있습니다. 곡과 공유 해석까지 24시간 뒤 삭제하는 구조는 아닙니다.
