@@ -149,6 +149,23 @@ export async function generateStory({
     return value;
   }
 
+  async function optionalWords() {
+    signal.throwIfAborted();
+    if (checkpoint.wordNotes) return { notes: checkpoint.wordNotes, skipped: false };
+    let notes: StoryStages["wordNotes"];
+    try {
+      notes = await generators.generateWordNotes({ trackInfo, lyrics: lines, config }, options);
+    } catch (error) {
+      // Do not lose a finished translation because an optional glossary
+      // failed. Never checkpoint a failure or swallow storage errors.
+      if (signal.aborted) throw error;
+      return { notes: [], skipped: true };
+    }
+    signal.throwIfAborted();
+    await saveField("wordNotes", notes);
+    return { notes, skipped: false };
+  }
+
   const results = await Promise.allSettled([
     (async () => {
       const sectionBreaks = await stage("sectionBreaks", () =>
@@ -178,7 +195,7 @@ export async function generateStory({
     })(),
     stage("lyricTranslations", () => generators.generateTranslations({ lyrics, config }, options)),
     stage("overview", () => generators.generateOverview({ trackInfo, lyrics: lines, config }, options)),
-    stage("wordNotes", () => generators.generateWordNotes({ trackInfo, lyrics: lines, config }, options)),
+    optionalWords(),
   ] as const);
 
   const [sections, translations, overview, words] = results;
@@ -195,7 +212,7 @@ export async function generateStory({
     ...(sectionNotes ? {} : { sectionNotesErrorCode: ERROR_CODES.AI_GENERATION_FAILED }),
     lyricTranslations: translations.value,
     overview: overview.value.value,
-    wordNotes: words.value,
+    wordNotes: words.value.notes,
     generation: {
       sectionBreaks: { ...aiModels.sectionBreaks, ...(lyrics.length < 2 ? { skipped: true } : {}) },
       ...(sectionNotes ? {
@@ -203,7 +220,7 @@ export async function generateStory({
       } : {}),
       lyricTranslations: aiModels.lyricTranslations,
       overview: { ...aiModels.overview, groundedFacts: overview.value.groundedFacts },
-      wordNotes: aiModels.wordNotes,
+      wordNotes: { ...aiModels.wordNotes, ...(words.value.skipped && { skipped: true }) },
     },
   };
 }

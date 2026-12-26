@@ -348,3 +348,19 @@ test("mixed overview preserves the legacy lyric preview and sends the extra fact
   assert.equal(progress.readyFields.overview, true);
   assert.equal(progress.sectionNotesStatus, "IN_PROGRESS");
 });
+
+test("a glossary failure keeps a usable translation but never hides a failed checkpoint or cancellation", async () => {
+  const track = { title: "A", artists: ["B"], album: null, lyrics: { lrclib: [{ start: 0, end: 2, text: "test" }] } };
+  const checkpoint = { sectionBreaks: [], lyricTranslations: ["예시"], overview: { value: "개요", preview: "개요", groundedFacts: [] },
+    sectionNotes: { value: [null], preview: [null], groundedFacts: [] } };
+  const controller = new AbortController();
+  const input = { track, lyricsProvider: "lrclib", language: "ko", checkpoint, signal: controller.signal,
+    async saveField() { throw new Error("could not save"); } };
+  const result = await generateStory(input, { async generateWordNotes() { throw new Error("unavailable"); } });
+  assert.equal(result.generation.wordNotes.skipped, true);
+  assert.deepEqual(result.wordNotes, []);
+  assert.deepEqual(result.lyricTranslations, ["예시"]);
+  assert.equal(checkpoint.wordNotes, undefined);
+  await assert.rejects(generateStory(input, { async generateWordNotes() { return []; } }), /could not save/);
+  await assert.rejects(generateStory(input, { async generateWordNotes() { controller.abort(); throw new Error("stop"); } }), /stop/);
+});

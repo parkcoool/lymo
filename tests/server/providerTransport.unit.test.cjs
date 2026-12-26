@@ -15,7 +15,7 @@ const models = [
   { task: "lyricTranslations", name: "gemini-3.8-flash", search: false },
   { task: "wordNotes", name: "gemini-3.8-flash", search: false },
   { task: "overview", name: "gemini-3.8-flash", search: true },
-  { task: "sectionNotes", name: "gemini-3.8-flash", search: true },
+  { task: "sectionNotes", name: "gemini-3.8-flash", search: false },
   { task: "sectionBreaks", name: "gemini-3.5-flash-lite", search: false },
   { task: "notification", name: "gemini-3.5-flash-lite", search: true },
 ];

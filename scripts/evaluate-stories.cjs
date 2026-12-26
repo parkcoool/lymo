@@ -1,0 +1,72 @@
+// Run manually against the active Vertex project. Never reads or writes app data.
+const fs = require("node:fs");
+const path = require("node:path");
+const { performance } = require("node:perf_hooks");
+const fixtures = require("../tests/quality/fixtures.cjs");
+if (!process.env.GCLOUD_PROJECT || !process.env.LYMO_EVAL_OUTPUT || process.env.LYMO_VERTEX_EVALUATION !== "yes") {
+  throw new Error("Set GCLOUD_PROJECT, LYMO_EVAL_OUTPUT and LYMO_VERTEX_EVALUATION=yes to run paid model evaluation.");
+}
+// Disable telemetry export when exercising the real provider with synthetic input.
+process.env.FUNCTIONS_EMULATOR = "true";
+const base = path.resolve(__dirname, "../apps/functions/lib/apps/functions/src");
+const { generateStory } = require(base + "/domains/story/flows/generateStory/flow");
+const { aiModels } = require(base + "/config/aiModels");
+const ai = require(base + "/config/genkit").default;
+const generate = ai.generate.bind(ai);
+let requests = [];
+ai.generate = async options => {
+  const call = { model: options.model, search: !!options.config?.googleSearchRetrieval };
+  requests.push(call);
+  const response = await generate(options);
+  call.usage = response.usage;
+  return response;
+};
+const generators = {
+  generateTranslations: require(base + "/domains/lyric/flows/generateLyricTranslations/flow").generateLyricsTranslationsFlow,
+  generateWordNotes: require(base + "/domains/lyric/flows/generateWordNotes/flow").generateWordNotesFlow,
+  generateOverview: require(base + "/domains/track/flows/generateTrackOverview/flow").generateTrackOverviewFlow,
+  generateSectionBreaks: require(base + "/domains/story/flows/generateSectionBreaks/flow").generateSectionBreaksFlow,
+  generateSectionNotes: require(base + "/domains/story/flows/generateSectionNotes/flow").generateSectionNotesFlow,
+};
+async function evaluate(fixture) {
+  const start = performance.now();
+  const stages = {};
+  const lyrics = fixture.lines.map((text, i) => ({ text, start: i * 5, end: (i + 1) * 5 }));
+  const input = {
+    track: { title: "Original test " + fixture.id, artists: ["Lymo Studio"], album: null, lyrics: { lrclib: lyrics } },
+    lyricsProvider: "lrclib", language: fixture.language, checkpoint: {}, signal: AbortSignal.timeout(130000),
+    saveField: async key => { stages[key] = Math.round(performance.now() - start); },
+  };
+  requests = [];
+  const result = { id: fixture.id, stages, calls: requests };
+  try {
+    result.story = await generateStory(input, generators);
+    const { lyricTranslations, wordNotes, sectionBreaks, sectionNotes } = result.story;
+    result.checks = {
+      allLines: lyricTranslations.length === lyrics.length,
+      sections: sectionBreaks.length + 1 === sectionNotes.length && result.story.sectionNotesStatus === "READY",
+      exactWords: wordNotes.every(({ lyricIndex, word }) => lyrics[lyricIndex]?.text.includes(word)),
+      noInventedFacts: Object.values(result.story.generation).every(stage => !stage.groundedFacts?.length),
+      targetLanguage: fixture.language === "ko" ? /[가-힣]/u.test(result.story.overview) : /[a-z]/i.test(result.story.overview),
+      ...(fixture.id === "platform" && { repeat: lyricTranslations[2] === lyricTranslations[6] && lyricTranslations[3] === lyricTranslations[7] }),
+      ...(fixture.id === "kitchen" && { mixedLine: lyricTranslations[1] === null && !!lyricTranslations[2] }),
+      ...(fixture.id === "paper" && { mixedLine: !!lyricTranslations[2] && lyricTranslations[3] === null }),
+    };
+    if (Object.values(result.checks).includes(false)) process.exitCode = 1;
+  } catch (error) {
+    result.error = error.code ?? error.name;
+    process.exitCode = 1;
+  }
+  result.elapsedMs = Math.round(performance.now() - start);
+  console.log(result.id, result.elapsedMs, result.error ?? result.story.sectionNotesStatus);
+  return result;
+}
+
+async function run() {
+  const results = [];
+  for (const fixture of fixtures) {
+    results.push(await evaluate(fixture));
+    fs.writeFileSync(process.env.LYMO_EVAL_OUTPUT, JSON.stringify({ aiModels, results }, null, 2) + "\n");
+  }
+}
+run().catch(error => { console.error(error.name); process.exitCode = 1; });

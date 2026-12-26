@@ -230,3 +230,28 @@ test("notification requires exact grounding and falls back to independently vali
   assert.equal(result.generation.providerRoute, "vertex-global-adc");
   assert.equal(requests.at(-1).model, "vertexai/gemini-3.5-flash-lite");
 });
+
+test("a missing translation for a fully foreign phrase is retried, not silently shown blank", async () => {
+  const lyrics = [{ start: 0, end: 2, text: "the station clock was slow" }];
+  modelReplies.push('[{"index":0,"text":null}]', '[{"index":0,"text":"역 시계는 느렸어"}]');
+  assert.deepEqual(await generateLyricsTranslationsFlow({ ...translationInput, lyrics }), ["역 시계는 느렸어"]);
+  assert.equal(modelReplies.length, 0);
+  assert.equal(requests.at(-1).config.thinkingConfig.thinkingLevel, "LOW");
+});
+
+test("vocabulary notes are compact and keep one useful explanation per phrase and line", async () => {
+  const note = { lyricIndex: 0, word: "station", note: "역" };
+  modelReplies.push(JSON.stringify([note, { ...note, word: "clock" }, { ...note, lyricIndex: 1 }]));
+  assert.deepEqual(await generateWordNotesFlow({ ...wordNotesInput, lyrics: ["station clock", "station clock"] }), [note]);
+});
+
+test("an overview retry drops search and section analysis does not trigger a second search", async () => {
+  modelReplies.push("{}", '{"interpretation":"접힌 표가 주머니 속에 남아요.","facts":[]}');
+  const result = await generateTrackOverviewFlow(wordNotesInput);
+  assert.ok(result.value);
+  assert.deepEqual(requests.at(-2).config.googleSearchRetrieval, {});
+  assert.equal(requests.at(-1).config.googleSearchRetrieval, undefined);
+  modelReplies.push('[{"index":0,"interpretation":"해가 저물어요.","facts":[]}]');
+  await generateSectionNotesFlow({ ...wordNotesInput, lyrics: [["test"]] });
+  assert.equal(requests.at(-1).config.googleSearchRetrieval, undefined);
+});

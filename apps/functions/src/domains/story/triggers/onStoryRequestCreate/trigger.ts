@@ -131,7 +131,7 @@ export const processStoryRequest = onValueWritten(
     }
     let story: FinishedStory;
     try {
-      // All 11 functions share one entry point. Only a claimed job needs the AI stack.
+      // The functions share one entry point. Only a claimed job needs the AI stack.
       const { getOrCreateTrack } = await import("@/shared/tools/getOrCreateTrack.js");
       const [track, { ensureDefaultStory }] = await Promise.all([
         getOrCreateTrack(target),
