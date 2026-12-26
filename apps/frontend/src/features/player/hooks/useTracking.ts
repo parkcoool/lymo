@@ -5,7 +5,7 @@ import type { FlatList } from "react-native-gesture-handler";
 import usePlayerQueriesEnabled from "@/shared/hooks/usePlayerQueriesEnabled";
 import useWindowFocus from "@/shared/hooks/useWindowFocus";
 
-type Opening = "waiting" | "readable" | "unavailable" | "none";
+type Opening = "lookup" | "waiting" | "readable" | "unavailable" | "none";
 const WAIT_FOR_OPENING_MS = 10_000;
 const READ_OPENING_MS = 5_000;
 
@@ -16,8 +16,8 @@ export default function useTracking<Item>(activeIndex: number, opening: Opening 
   const [tracking, setTracking] = useState(false);
   // A new track/language mounts a new player. Never interrupt an existing
   // playback session for later generation updates or a retry.
-  const waiting = opening === "waiting";
-  const unavailable = opening === "unavailable";
+  const waiting = opening === "waiting" || opening === "lookup";
+  const loadingSaved = useRef(opening === "lookup");
   const [hold, setHold] = useState<"opening" | "details" | null>(
     waiting || opening === "readable" ? "opening" : null
   );
@@ -25,7 +25,9 @@ export default function useTracking<Item>(activeIndex: number, opening: Opening 
   const remaining = useRef<{ waiting: boolean; ms: number } | undefined>(undefined);
   useEffect(() => {
     if (hold !== "opening") return;
-    if (unavailable) {
+    const existing = loadingSaved.current && opening === "none";
+    loadingSaved.current = opening === "lookup";
+    if (opening === "unavailable" || existing) {
       setHold(null);
       return;
     }
@@ -40,7 +42,7 @@ export default function useTracking<Item>(activeIndex: number, opening: Opening 
       clearTimeout(timer);
       remaining.current = { waiting, ms: Math.max(0, ms - (performance.now() - started)) };
     };
-  }, [active, hold, unavailable, waiting]);
+  }, [active, hold, opening, waiting]);
 
   const [visible, setVisible] = useState({ first: 0, last: -1 });
   const retryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -141,6 +143,7 @@ export default function useTracking<Item>(activeIndex: number, opening: Opening 
     listRef,
     jumpToLine,
     firstVisible: visible.last >= 0 ? visible.first : undefined,
+    lastVisible: visible.last,
     following,
     handleViewableItemsChanged,
     handleScrollToIndexFailed,

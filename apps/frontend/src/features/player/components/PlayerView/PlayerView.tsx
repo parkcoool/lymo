@@ -103,8 +103,8 @@ export default function PlayerView({
   const activeIndex = sample ? example.line : frame?.activeIndex ?? -1;
   const noOverview = !story?.data.overview?.trim() && (overviewReady || generation?.requestFailed);
   const listen = setting.readingMode === "listen";
-  const opening = noOverview || listen ? "unavailable" : generation && !isCompleted && device
-    ? overviewReady ? "readable" : "waiting"
+  const opening = noOverview || listen ? "unavailable" : !isCompleted && device && track
+    ? !generation ? "lookup" : overviewReady ? "readable" : "waiting"
     : "none";
   const tracking = useTracking<LyricRow>(activeIndex, opening, menu !== undefined ||
     (device && paused) || (sample && !example.running), sample);
@@ -116,10 +116,10 @@ export default function PlayerView({
     trackId: track.id, title: track.data.title, artists: track.data.artists, albumArt: track.data.albumArt, language: target,
   } : undefined, [track, target, storyId]);
   useEffect(() => {
-    if (card?.storyId && isCompleted && shelfReady && !sample && rows.length) {
+    if (card?.storyId && isCompleted && shelfReady && rows.length) {
       dispatch({ type: "resolve", card, lines: rows.map(row => row.lyric) });
     }
-  }, [card, dispatch, isCompleted, rows, shelfReady, sample]);
+  }, [card, dispatch, isCompleted, rows, shelfReady]);
   const saved = useMemo(() => new Set(card ? shelf.clips.filter(clip => visitKey(clip) === visitKey(card) && clip.storyId === card.storyId)
     .map(clip => clip.line) : []), [card, shelf.clips]);
   const validMark = mark !== undefined && mark < rows.length ? mark : undefined;
@@ -128,25 +128,36 @@ export default function PlayerView({
   useReadingHistory(!sample && (isCompleted || generation) ? card : undefined, position, !isCompleted);
 
   const { jumpToLine } = tracking;
-  const restored = useRef(false);
+  // A marked row can move after the first render when translation and section
+  // heights become known. Never fight a drag or return to a superseded result.
+  const anchor = useRef(initialLine);
+  const layout = [isCompleted, generation?.translationsReady, generation?.sectionNotesStatus,
+    overviewReady, setting.textSize, setting.showOriginal, setting.showTranslation, setting.showSectionNotes,
+    setting.readingMode].join("|");
   useEffect(() => {
-    if (restored.current || initialLine === undefined || initialLine >= rows.length) return;
-    const next = requestAnimationFrame(() => {
-      if (restored.current) return;
-      restored.current = true;
-      jumpToLine(initialLine, false);
-    });
-    return () => cancelAnimationFrame(next);
-  }, [initialLine, rows.length, jumpToLine]);
+    if (validMark === undefined || anchor.current !== validMark) return;
+    const align = () => {
+      if (anchor.current === validMark) jumpToLine(validMark, false);
+    };
+    const next = requestAnimationFrame(align);
+    const settled = setTimeout(align, 280);
+    return () => {
+      cancelAnimationFrame(next);
+      clearTimeout(settled);
+    };
+  }, [validMark, layout, jumpToLine]);
 
   useEffect(() => {
     setPausedOverride(undefined);
-    if (setting.autoFollow && device) setMark(undefined);
+    if (setting.autoFollow && device) {
+      anchor.current = undefined;
+      setMark(undefined);
+    }
   }, [device, setting.autoFollow]);
 
   const goTo = (line: number) => {
     if (!rows[line]) return;
-    restored.current = true;
+    anchor.current = line;
     if (device) setPausedOverride(true);
     if (sample) {
       example.setRunning(false);
@@ -159,6 +170,7 @@ export default function PlayerView({
   const toggleFollow = () => {
     setPausedOverride(!paused);
     if (paused) {
+      anchor.current = undefined;
       setMark(undefined);
       tracking.handleMoveToCurrent();
     }
@@ -192,7 +204,7 @@ export default function PlayerView({
           scrollEventThrottle={110}
           showsVerticalScrollIndicator={false}
           onScrollBeginDrag={() => {
-            restored.current = true;
+            anchor.current = undefined;
             setMark(undefined);
             if (sample) example.setRunning(false);
             tracking.handleDrag();
@@ -250,10 +262,12 @@ export default function PlayerView({
         </LayoutAnimationConfig>
       </View>
       {sample && <SampleControls sample={example} onResume={() => {
+        anchor.current = undefined;
         setMark(undefined);
         tracking.handleMoveToCurrent();
       }} move={line => {
         example.setLine(line);
+        anchor.current = undefined;
         setMark(undefined);
         jumpToLine(line);
       }} />}

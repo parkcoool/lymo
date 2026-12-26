@@ -1151,3 +1151,27 @@ test("a contact arriving after the list drag keeps manual control until release"
   player.tick(700);
   assert.deepEqual(player.scrolls, [0, 0]);
 });
+
+test("an asynchronous story lookup does not spend the five seconds reserved for a new opening", t => {
+  const player = trackingPlayer(t, "lookup");
+  player.tick(400);
+  player.update("waiting");
+  player.tick(2600);
+  player.update("readable");
+  player.tick(2000);
+  player.update("none", 1);
+  player.tick(2999);
+  assert.deepEqual(player.scrolls, []);
+  player.tick(1);
+  assert.deepEqual(player.scrolls, [1]);
+});
+
+test("a stored story returned during lookup skips the generation hold", t => {
+  const player = trackingPlayer(t, "lookup");
+  player.tick(320);
+  player.update("none");
+  player.tick(379);
+  assert.deepEqual(player.scrolls, []);
+  player.tick(1);
+  assert.deepEqual(player.scrolls, [0]);
+});

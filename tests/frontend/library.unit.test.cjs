@@ -228,3 +228,32 @@ test("lines saved before generation keep their original text and acquire a match
   assert.equal(another.clips.length, 2);
   assert.equal(readShelf(JSON.stringify(another)).clips[1].storyId, "saved-1");
 });
+
+test("old saved meanings only bind to the matching edition and unresolved duplicates fold into it", () => {
+  const finish = { type: "resolve", card: { ...data, storyId: "saved-1" },
+    lines: [{}, {}, { text: clip.text, translation: "다른 번역", wordNotes: [{ word: "Walking", note: "다른 뜻" }] }] };
+  let shelf = updateShelf(readShelf(null), { type: "toggle", clip });
+  shelf = updateShelf(shelf, { type: "toggle", clip: { ...clip, kind: "word" } });
+  assert.equal(updateShelf(shelf, finish), shelf);
+  finish.lines[2].translation = clip.meaning;
+  finish.lines[2].wordNotes[0].note = clip.meaning;
+  shelf = updateShelf(shelf, finish);
+  assert.equal(shelf.clips.length, 2);
+  assert.ok(shelf.clips.every(item => item.storyId === "saved-1"));
+  shelf = updateShelf(shelf, { type: "toggle", clip: { ...clip, meaning: "" } });
+  assert.equal(shelf.clips.length, 3);
+  const merged = updateShelf(shelf, finish);
+  assert.equal(merged.clips.length, 2);
+  assert.ok(merged.clips.every(item => item.storyId === "saved-1" && item.meaning === clip.meaning));
+});
+
+test("the font notices shown in the app include each family’s full original license", () => {
+  const dir = path.resolve(__dirname, "../../apps/frontend/assets/fonts");
+  const licenses = JSON.parse(fs.readFileSync(path.join(dir, "licenses.json")));
+  assert.equal(licenses.length, 3);
+  for (const { name, license } of licenses) {
+    const original = fs.readFileSync(path.join(dir, name.replaceAll(" ", "") + "-OFL.txt"), "utf8");
+    assert.equal(original.trim(), license);
+    assert.match(license, /SIL OPEN FONT LICENSE/);
+  }
+});

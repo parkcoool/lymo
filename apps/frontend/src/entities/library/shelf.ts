@@ -90,7 +90,8 @@ export type ShelfAction =
   | { type: "position"; key: string; viewedAt: number; line: number }
   | { type: "forget"; key?: string }
   | { type: "history"; enabled: boolean }
-  | { type: "resolve"; card: AlbumCard; lines: readonly { text: string; translation?: string | null }[] }
+  | { type: "resolve"; card: AlbumCard; lines: readonly { text: string; translation?: string | null;
+    wordNotes?: readonly { word: string; note: string }[] }[] }
   | { type: "toggle"; clip: Clip }
   | { type: "deleteClips"; kind: Clip["kind"] };
 
@@ -125,16 +126,19 @@ export function updateShelf(shelf: Shelf, action: ShelfAction): Shelf {
       if (!card.storyId) return shelf;
       const keys = new Set(shelf.clips.map(clipKey));
       let changed = false;
-      const clips = shelf.clips.map(item => {
+      const clips = shelf.clips.flatMap(item => {
         const row = lines[item.line];
-        if (!row || visitKey(item) !== visitKey(card) || (item.storyId && item.storyId !== card.storyId) ||
-          item.kind !== "line" || item.text !== row.text) return item;
-        const meaning = item.meaning || row.translation?.slice(0, 800) || "";
-        if (item.storyId && item.meaning === meaning) return item;
+        if (!row || visitKey(item) !== visitKey(card) || (item.storyId && item.storyId !== card.storyId)) return [item];
+        const meaning = item.kind === "word"
+          ? row.wordNotes?.find(note => note.word === item.text && note.note === item.meaning)?.note
+          : row.text === item.text ? row.translation?.slice(0, 800) ?? "" : undefined;
+        if (meaning === undefined || (item.meaning && item.meaning !== meaning)) return [item];
+        if (item.storyId && item.meaning === meaning) return [item];
         const next = { ...item, storyId: card.storyId, meaning };
-        if (!item.storyId && keys.has(clipKey(next))) return item;
         changed = true;
-        return next;
+        if (!item.storyId && keys.has(clipKey(next))) return [];
+        keys.add(clipKey(next));
+        return [next];
       });
       return changed ? { ...shelf, clips } : shelf;
     }
