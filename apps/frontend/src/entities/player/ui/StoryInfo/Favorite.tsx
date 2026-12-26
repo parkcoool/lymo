@@ -10,7 +10,7 @@ import updateCachedStoryStats from "@/entities/story/utils/updateCachedStoryStat
 
 import getFavorite from "../../apis/getFavorite";
 
-import { favoriteMutationKey } from "./favoriteMutation";
+import { favoriteMutationKey, reconcileFavorite } from "./favoriteMutation";
 import { styles } from "./styles";
 
 const setFavorite = userMutation<SetFavoriteInput, SetFavoriteOutput>("setFavorite");
@@ -40,9 +40,10 @@ export default function Favorite({ storyId, favoriteCount }: FavoriteProps) {
       updateCachedStoryStats(client, storyId, { favoriteCount: result.favoriteCount });
       void client.invalidateQueries({ queryKey: ["popular-tracks"] });
     },
-    onError: (_error, { uid, input: { storyId } }, _context, { client }) => {
-      void client.invalidateQueries({ queryKey: ["favorite", storyId, uid], exact: true });
-      Alert.alert("좋아요를 저장하지 못했어요.", "잠시 후 다시 시도해주세요.");
+    onError: async (_error, { uid, input }, _context, { client }) => {
+      const result = await reconcileFavorite(client, input.storyId, uid, input.favorite);
+      if (result === "failed") Alert.alert("좋아요를 저장하지 못했어요.", "잠시 후 다시 시도해주세요.");
+      if (result === "unknown") Alert.alert("좋아요 저장 여부를 확인하지 못했어요.", "연결되면 상태를 다시 확인해주세요.");
     },
   });
 

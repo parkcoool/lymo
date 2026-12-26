@@ -57,13 +57,13 @@ def nodes():
     return [n for n in root.iter("node") if n.get("package") == APP]
 
 
-def wait_for(label, *, tap=False, alternatives=()):
+def wait_for(label, *, tap=False, alternatives=(), selected=False):
     deadline = time.monotonic() + 45
     while time.monotonic() < deadline:
         screen = nodes()
         for value in (label, *alternatives):
             matches = [n for n in screen if value in (n.get("text"), n.get("content-desc"))
-                       and n.get("enabled") == "true"]
+                       and n.get("enabled") == "true" and (not selected or n.get("selected") == "true")]
             if not matches:
                 continue
             if tap:
@@ -132,15 +132,17 @@ def exercise():
 
     wait_for("뒤로 가기", tap=True)
     wait_for("기기와 연동하기", tap=True)
-    choice = wait_for("알림 없이 연동", alternatives=("설정 열기",))
+    choice = wait_for("알림 없이 연동", alternatives=("My shadow waits by the railing",))
     if choice == "알림 없이 연동":
         wait_for(choice, tap=True)
+    wait_for("My shadow waits by the railing", selected=True)
     wait_for("돌려받을 수 있게 잠시 빌려주다")
     clock(8000, paused=False)
     wait_for("이모지 반응", tap=True)
     wait_for("🔥 반응 보내기", tap=True)
     expect_count("reactions", before["reactions"] + 1)
     clock(31000)
+    wait_for("One window glows across the water", selected=True)
     wait_for("물 건너 창문 하나가 빛나")
     if any(n.get("content-desc") == "이모지 반응" for n in nodes()):
         raise RuntimeError("Reaction button is still active after pause")

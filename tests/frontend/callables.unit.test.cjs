@@ -122,3 +122,29 @@ test("two screens serialize favorite retries for one account and story", async (
   assert.deepEqual(writes, [true, true, false]);
   client.clear();
 });
+
+test("favorite recovery reports only confirmed failures and distinguishes an offline result", async () => {
+  const { QueryClient, QueryObserver } = require("@tanstack/react-query");
+  const { reconcileFavorite } = require("../../apps/frontend/src/entities/player/ui/StoryInfo/favoriteMutation.ts");
+  const client = new QueryClient();
+  const queryKey = ["favorite", "song", "user"];
+  client.setQueryData(queryKey, false);
+  let result = true;
+  const observer = new QueryObserver(client, {
+    queryKey, retry: false, staleTime: Infinity,
+    queryFn: async () => {
+      if (result === undefined) throw new Error("offline");
+      return result;
+    },
+  });
+  const unsubscribe = observer.subscribe(() => {});
+  const reconcile = () => reconcileFavorite(client, "song", "user", true);
+  assert.equal(await reconcile(), "confirmed");
+  result = false;
+  assert.equal(await reconcile(), "failed");
+  result = undefined;
+  assert.equal(await reconcile(), "unknown");
+  unsubscribe();
+  assert.equal(await reconcile(), "inactive");
+  client.clear();
+});

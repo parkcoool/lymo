@@ -19,7 +19,7 @@ const Sentence = memo(function Sentence({ sentence, translation, wordNotes, acti
 
   return (
     <View style={styles.container}>
-      <Text style={[styles.sentence, activeStyle]}>
+      <Text accessibilityState={{ selected: active }} style={[styles.sentence, activeStyle]}>
         <Content sentence={sentence} wordNotes={wordNotes} />
       </Text>
       <View style={styles.translationWrapper}>
