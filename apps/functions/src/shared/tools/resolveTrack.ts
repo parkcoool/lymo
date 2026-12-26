@@ -4,13 +4,13 @@ import admin from "firebase-admin";
 import { logger } from "firebase-functions";
 
 import { getTrackDoc } from "./getTrackDoc";
-import { AMBIGUOUS, indexedRecording, nearbySeconds, providerSearch, recordingScorer } from "./recordingIndex";
+import { indexedRecording, nearbySeconds, providerSearch, recordingScorer } from "./recordingIndex";
 
 const fields = TrackSummarySchema.pick({ title: true, artists: true, durationInSeconds: true });
 
 // A cache miss may mean the media player rounded the same track differently.
 // Check the full document before reusing a summary. Never issue an unbounded catalog scan.
-async function existingRecording(input: TrackSearch) {
+async function existingRecording(input: TrackSearch, tiedRank = 0) {
   const seconds = nearbySeconds(input.durationInSeconds);
   const matches = await admin.firestore().collection("trackSummaries")
     .where("durationInSeconds", "in", seconds).where("title", "==", input.title).limit(12).get();
@@ -20,7 +20,7 @@ async function existingRecording(input: TrackSearch) {
     if (!parsed.success || !TrackIdSchema.safeParse(doc.id).success) return [];
     const { title, artists, durationInSeconds } = parsed.data;
     const rank = score(title, artists, durationInSeconds);
-    return rank >= 1 ? [{ id: doc.id, rank }] : [];
+    return rank >= 1 && rank > tiedRank ? [{ id: doc.id, rank }] : [];
   });
   let candidates = rankCandidates(matches.docs);
   if (!candidates.length || matches.docs.length === 12) {
@@ -38,13 +38,15 @@ async function existingRecording(input: TrackSearch) {
   const stored = await getTrackDoc({ trackId: best.id });
   if (!stored) return null;
   const { title, artists, durationInSeconds } = stored.data;
-  return score(title, artists, durationInSeconds) >= 1 ? stored : null;
+  const verifiedRank = score(title, artists, durationInSeconds);
+  return verifiedRank >= 1 && verifiedRank > tiedRank ? stored : null;
 }
 
 export async function findRecording(input: TrackSearch) {
   const indexed = await indexedRecording(input);
-  if (indexed === AMBIGUOUS) return null;
-  return indexed ?? existingRecording(input);
+  if (indexed?.id) return { id: indexed.id, data: indexed.data };
+  // Older summaries can contain a better match than either tied recording.
+  return existingRecording(input, indexed?.tiedRank);
 }
 
 export async function resolveTrack(input: TrackSearch) {

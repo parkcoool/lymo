@@ -4,7 +4,7 @@ import admin from "firebase-admin";
 
 import KnownError from "@/shared/errors/KnownError";
 
-import { AMBIGUOUS, indexedRecording, providerSearch, recordingRef } from "./recordingIndex";
+import { indexedRecording, providerSearch, recordingRef } from "./recordingIndex";
 import { trackSummary } from "./trackSummary";
 
 export async function createTrackDoc(trackId: string, candidate: Track) {
@@ -15,7 +15,7 @@ export async function createTrackDoc(trackId: string, candidate: Track) {
 
   return db.runTransaction(async (tx) => {
     const indexed = await indexedRecording(input, tx);
-    if (indexed && indexed !== AMBIGUOUS) return indexed;
+    if (indexed && indexed.id) return { id: indexed.id, data: indexed.data };
     const existing = (await tx.get(trackRef)).data();
     const parsed = TrackSchema.safeParse(existing ?? candidate);
     if (!parsed.success) throw new KnownError(ERROR_CODES.TRACK_LOOKUP_FAILED);

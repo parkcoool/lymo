@@ -31,11 +31,15 @@ export function providerSearch(track: Pick<Track, "title" | "artists" | "duratio
 // way whichever provider returned first, without relaxing title matching.
 export function recordingScorer(input: TrackSearch) {
   const score = createTrackScorer(input, 2);
-  return (title: string, artists: string[], duration: number) =>
-    score(title, artists.length === 1 ? artists[0] : artists, duration);
+  return (title: string, artists: string[], duration: number) => {
+    const official = score(title, artists, duration);
+    if (official >= 1 || artists.length !== 1) return official;
+    // A band name may itself contain a comma. Only reinterpret a joined
+    // label if the query, too, lists collaborators with a separator.
+    if (!/[,;、]| (?:&|x|×) /iu.test(input.artist)) return official;
+    return Math.max(official, score(title, artists[0], duration));
+  };
 }
-
-export const AMBIGUOUS = Symbol("ambiguous recording");
 
 // Private index shared by both providers. Reads inside the creation transaction
 // also protect the initially missing key against concurrent first writers.
@@ -46,7 +50,7 @@ export async function indexedRecording(input: TrackSearch, transaction?: Transac
   const seconds = new Set(nearbySeconds(input.durationInSeconds).map(n => "s" + n));
   const ids = new Set(Object.entries(data).filter(([key]) => seconds.has(key.split("_", 1)[0]))
     .map(([, value]) => value));
-  if (ids.size > 12) return AMBIGUOUS;
+  if (ids.size > 12) return { tiedRank: Infinity };
   const score = recordingScorer(input);
   const matches: { id: string; data: Track; rank: number }[] = [];
   for (const id of ids) {
@@ -62,5 +66,5 @@ export async function indexedRecording(input: TrackSearch, transaction?: Transac
   matches.sort((a, b) => b.rank - a.rank);
   const best = matches[0];
   if (!best) return null;
-  return best.rank === matches[1]?.rank ? AMBIGUOUS : { id: best.id, data: best.data };
+  return best.rank === matches[1]?.rank ? { tiedRank: best.rank } : { id: best.id, data: best.data };
 }

@@ -190,7 +190,7 @@ test("a common legacy title finds the matching artist beyond the first twelve re
 });
 
 const { createTrackDoc } = require(base + "shared/tools/createTrackDoc");
-const { AMBIGUOUS, indexedRecording } = require(base + "shared/tools/recordingIndex");
+const { indexedRecording } = require(base + "shared/tools/recordingIndex");
 function recording(durationInSeconds, artists = ["Choir"]) {
   return {
     title: "Room", artists, durationInSeconds, album: null, albumArt: "",
@@ -222,7 +222,7 @@ test("equivalent artist separators use the same recording, but an equal-distance
   assert.equal(data.has("tracks/catalog-second"), false);
   await createTrackDoc("longer", recording(204, ["Alpha", "Beta"]));
   const query = { title: "Room", artist: "Alpha, Beta", durationInSeconds: 202 };
-  assert.equal(await indexedRecording(query), AMBIGUOUS);
+  assert.ok((await indexedRecording(query)).tiedRank >= 1);
   assert.equal((await indexedRecording({ ...query, durationInSeconds: 203 })).id, "longer");
 });
 
@@ -270,4 +270,24 @@ test("two recordings with reversed roles remain independently discoverable at th
     });
     assert.equal(found.id, lead);
   }
+});
+
+test("punctuation in a single official name does not turn it into a group", async t => {
+  fakeStore(t);
+  const { findRecording } = require(base + "shared/tools/resolveTrack");
+  await createTrackDoc("one", recording(200, ["Morning, The Cloud"]));
+  const query = { title: "Room", artist: "Morning The Cloud", durationInSeconds: 200 };
+  assert.equal((await findRecording(query)).id, "one");
+  assert.equal(await findRecording({ ...query, artist: "Morning", title: "Room (feat. The Cloud)" }), null);
+});
+
+test("a legacy recording that scores above an index tie still wins", async t => {
+  const data = fakeStore(t);
+  const { findRecording } = require(base + "shared/tools/resolveTrack");
+  await createTrackDoc("short", { ...recording(200, ["CHOIR"]), title: "ROOM" });
+  await createTrackDoc("long", { ...recording(204, ["CHOIR"]), title: "ROOM" });
+  data.set("tracks/legacy", recording(202));
+  data.set("trackSummaries/legacy", recording(202));
+  const result = await findRecording({ title: "Room", artist: "Choir", durationInSeconds: 202 });
+  assert.equal(result.id, "legacy");
 });
