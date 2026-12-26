@@ -222,7 +222,7 @@ test("equivalent artist separators use the same recording, but an equal-distance
   assert.equal(data.has("tracks/catalog-second"), false);
   await createTrackDoc("longer", recording(204, ["Alpha", "Beta"]));
   const query = { title: "Room", artist: "Alpha, Beta", durationInSeconds: 202 };
-  assert.ok((await indexedRecording(query)).tiedRank >= 1);
+  assert.equal((await indexedRecording(query)).kind, "tie");
   assert.equal((await indexedRecording({ ...query, durationInSeconds: 203 })).id, "longer");
 });
 
@@ -290,4 +290,45 @@ test("a legacy recording that scores above an index tie still wins", async t => 
   data.set("trackSummaries/legacy", recording(202));
   const result = await findRecording({ title: "Room", artist: "Choir", durationInSeconds: 202 });
   assert.equal(result.id, "legacy");
+});
+
+test("an explicit feat can move between artist and title without duplicating the track", async t => {
+  const data = fakeStore(t);
+  const inArtist = recording(200, ["Alpha feat. Beta"]);
+  const inTitle = { ...recording(200, ["Alpha"]), title: "Room (feat. Beta)" };
+  for (const first of [true, false]) {
+    data.clear();
+    await createTrackDoc("first", first ? inArtist : inTitle);
+    const next = await createTrackDoc("second", first ? inTitle : inArtist);
+    assert.equal(next.id, "first");
+    assert.equal(data.has("tracks/second"), false);
+  }
+});
+
+test("legacy artist and title pages resolve an index tie by the closest valid recording", async t => {
+  const data = fakeStore(t);
+  const { findRecording } = require(base + "shared/tools/resolveTrack");
+  await createTrackDoc("short", recording(200));
+  await createTrackDoc("long", recording(204));
+  for (const [id, title, seconds] of [["closer", "Room", 201], ["best", "ROOM", 202]]) {
+    const track = { ...recording(seconds), title };
+    data.set("tracks/" + id, track);
+    data.set("trackSummaries/" + id, track);
+  }
+  const query = { title: "Room", artist: "Choir", durationInSeconds: 202 };
+  assert.equal((await findRecording(query)).id, "best");
+  assert.equal((await findRecording({ ...query, durationInSeconds: 201 })).id, "closer");
+});
+
+test("a crowded private index cannot trigger more summary reads", async t => {
+  const data = fakeStore(t);
+  const { findRecording } = require(base + "shared/tools/resolveTrack");
+  const { recordingRef } = require(base + "shared/tools/recordingIndex");
+  const query = { title: "Room", artist: "Choir", durationInSeconds: 202 };
+  data.set(recordingRef(query).path, Object.fromEntries(
+    Array.from({ length: 13 }, (_, i) => ["s202_" + i, "id" + i])
+  ));
+  const before = db.collection.mock.callCount();
+  assert.equal(await findRecording(query), null);
+  assert.equal(db.collection.mock.callCount() - before, 1);
 });

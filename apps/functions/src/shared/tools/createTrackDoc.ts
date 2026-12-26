@@ -15,7 +15,7 @@ export async function createTrackDoc(trackId: string, candidate: Track) {
 
   return db.runTransaction(async (tx) => {
     const indexed = await indexedRecording(input, tx);
-    if (indexed && indexed.id) return { id: indexed.id, data: indexed.data };
+    if (indexed?.kind === "match") return { id: indexed.id, data: indexed.data };
     const existing = (await tx.get(trackRef)).data();
     const parsed = TrackSchema.safeParse(existing ?? candidate);
     if (!parsed.success) throw new KnownError(ERROR_CODES.TRACK_LOOKUP_FAILED);

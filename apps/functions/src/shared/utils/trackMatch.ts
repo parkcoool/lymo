@@ -5,7 +5,13 @@ import calculateSimilarity from "./calculateSimilarity";
 const nonNameCharacters = new RegExp("[^\\p{L}\\p{N}]+", "gu");
 const credit = /(?:[([]|\s[-–—]\s)\s*(?:feat(?:uring)?|ft)\.?\s+([^()[\]]+?)(?:[)\]]|(?=\s[-–—]\s|[([]|$))/iu;
 const featuring = /[\s([](?:feat(?:uring)?|ft)\.?\s+/i;
+
 const recording = /(?:^| )(?:live|acoustic|instrumental|remix|karaoke|sped up|slowed|[\p{L}]+ (?:version|버전)|(?:part|vol) \d+)(?= |$)/gu;
+
+// An explicit guest credit is distinct from punctuation in an official name.
+export function hasFeaturedArtist(label: string) {
+  return featuring.test(label.normalize("NFKC"));
+}
 
 function normalize(text: string) {
   const canonical = text.normalize("NFKC").toLowerCase().trim();

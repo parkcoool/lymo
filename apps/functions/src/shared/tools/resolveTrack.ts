@@ -4,37 +4,37 @@ import admin from "firebase-admin";
 import { logger } from "firebase-functions";
 
 import { getTrackDoc } from "./getTrackDoc";
-import { indexedRecording, nearbySeconds, providerSearch, recordingScorer } from "./recordingIndex";
+import { indexedRecording, type IndexResult, nearbySeconds, providerSearch, recordingScorer } from "./recordingIndex";
 
 const fields = TrackSummarySchema.pick({ title: true, artists: true, durationInSeconds: true });
 
 // A cache miss may mean the media player rounded the same track differently.
 // Check the full document before reusing a summary. Never issue an unbounded catalog scan.
-async function existingRecording(input: TrackSearch, tiedRank = 0) {
+async function existingRecording(input: TrackSearch, indexed: IndexResult) {
+  const tiedRank = indexed?.kind === "tie" ? indexed.rank : 0;
   const seconds = nearbySeconds(input.durationInSeconds);
-  const matches = await admin.firestore().collection("trackSummaries")
-    .where("durationInSeconds", "in", seconds).where("title", "==", input.title).limit(12).get();
+  // A case-sensitive title search alone can omit the better legacy recording.
+  // Limit both server-side queries and combine their candidates before ranking.
+  const summaries = () => admin.firestore().collection("trackSummaries").where("durationInSeconds", "in", seconds);
+  const [matches, credited] = await Promise.all([
+    summaries().where("title", "==", input.title).limit(12).get(),
+    summaries().where("artists", "array-contains", input.artist).limit(12).get(),
+  ]);
   const score = recordingScorer(input);
-  const rankCandidates = (docs: typeof matches.docs) => docs.flatMap(doc => {
+  const ranks = new Map<string, number>();
+  for (const doc of [...matches.docs, ...credited.docs]) {
+    if (ranks.has(doc.id)) continue;
     const parsed = fields.safeParse(doc.data());
-    if (!parsed.success || !TrackIdSchema.safeParse(doc.id).success) return [];
+    if (!parsed.success || !TrackIdSchema.safeParse(doc.id).success) continue;
     const { title, artists, durationInSeconds } = parsed.data;
     const rank = score(title, artists, durationInSeconds);
-    return rank >= 1 && rank > tiedRank ? [{ id: doc.id, rank }] : [];
-  });
-  let candidates = rankCandidates(matches.docs);
-  if (!candidates.length || matches.docs.length === 12) {
-    // A popular title can have more than a page of results. Search by artist
-    // and length too, including legacy records whose title differs in casing.
-    const credited = await admin.firestore().collection("trackSummaries")
-      .where("artists", "array-contains", input.artist)
-      .where("durationInSeconds", "in", seconds).limit(12).get();
-    const seen = new Set(candidates.map(row => row.id));
-    candidates = candidates.concat(rankCandidates(credited.docs).filter(row => !seen.has(row.id)));
+    if (rank >= 1 && rank > tiedRank) ranks.set(doc.id, rank);
   }
-  candidates.sort((a, b) => b.rank - a.rank);
+  if (indexed?.kind === "match") ranks.set(indexed.id, indexed.rank);
+  const candidates = Array.from(ranks, ([id, rank]) => ({ id, rank })).sort((a, b) => b.rank - a.rank);
   const best = candidates[0];
   if (!best || candidates[1]?.rank === best.rank) return null;
+  if (indexed?.kind === "match" && indexed.id === best.id) return { id: indexed.id, data: indexed.data };
   const stored = await getTrackDoc({ trackId: best.id });
   if (!stored) return null;
   const { title, artists, durationInSeconds } = stored.data;
@@ -44,9 +44,10 @@ async function existingRecording(input: TrackSearch, tiedRank = 0) {
 
 export async function findRecording(input: TrackSearch) {
   const indexed = await indexedRecording(input);
-  if (indexed?.id) return { id: indexed.id, data: indexed.data };
+  if (indexed?.kind === "overflow") return null;
+  if (indexed?.kind === "match" && indexed.rank === 2) return { id: indexed.id, data: indexed.data };
   // Older summaries can contain a better match than either tied recording.
-  return existingRecording(input, indexed?.tiedRank);
+  return existingRecording(input, indexed);
 }
 
 export async function resolveTrack(input: TrackSearch) {

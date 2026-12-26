@@ -4,7 +4,7 @@ import admin from "firebase-admin";
 import type { Transaction } from "firebase-admin/firestore";
 
 import { documentKey } from "@/shared/http/callable";
-import { createTrackScorer, recordingIdentity } from "@/shared/utils/trackMatch";
+import { createTrackScorer, hasFeaturedArtist, recordingIdentity } from "@/shared/utils/trackMatch";
 
 export function recordingLabel(value: string) {
   return value.normalize("NFKC").trim().toLowerCase().replace(/\s+/g, " ");
@@ -34,25 +34,31 @@ export function recordingScorer(input: TrackSearch) {
   return (title: string, artists: string[], duration: number) => {
     const official = score(title, artists, duration);
     if (official >= 1 || artists.length !== 1) return official;
-    // A band name may itself contain a comma. Only reinterpret a joined
-    // label if the query, too, lists collaborators with a separator.
-    if (!/[,;、]| (?:&|x|×) /iu.test(input.artist)) return official;
+    // A credit in the artist field can move to the title and vice versa.
+    // A comma alone is not evidence that an official band is two people.
+    if (!hasFeaturedArtist(artists[0]) && !/[,;、]| (?:&|x|×) /iu.test(input.artist)) return official;
     return Math.max(official, score(title, artists[0], duration));
   };
 }
 
+type RankedTrack = { id: string; data: Track; rank: number };
+export type IndexResult = ({ kind: "match" } & RankedTrack)
+  | { kind: "tie"; rank: number }
+  | { kind: "overflow" }
+  | null;
+
 // Private index shared by both providers. Reads inside the creation transaction
 // also protect the initially missing key against concurrent first writers.
-export async function indexedRecording(input: TrackSearch, transaction?: Transaction) {
+export async function indexedRecording(input: TrackSearch, transaction?: Transaction): Promise<IndexResult> {
   const ref = recordingRef(input);
   const data = (await (transaction ? transaction.get(ref) : ref.get())).data();
   if (!data) return null;
   const seconds = new Set(nearbySeconds(input.durationInSeconds).map(n => "s" + n));
   const ids = new Set(Object.entries(data).filter(([key]) => seconds.has(key.split("_", 1)[0]))
     .map(([, value]) => value));
-  if (ids.size > 12) return { tiedRank: Infinity };
+  if (ids.size > 12) return { kind: "overflow" };
   const score = recordingScorer(input);
-  const matches: { id: string; data: Track; rank: number }[] = [];
+  const matches: RankedTrack[] = [];
   for (const id of ids) {
     if (!TrackIdSchema.safeParse(id).success) continue;
     const doc = admin.firestore().collection("tracks").doc(id);
@@ -66,5 +72,5 @@ export async function indexedRecording(input: TrackSearch, transaction?: Transac
   matches.sort((a, b) => b.rank - a.rank);
   const best = matches[0];
   if (!best) return null;
-  return best.rank === matches[1]?.rank ? { tiedRank: best.rank } : { id: best.id, data: best.data };
+  return best.rank === matches[1]?.rank ? { kind: "tie", rank: best.rank } : { kind: "match", ...best };
 }
