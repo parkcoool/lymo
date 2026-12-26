@@ -248,6 +248,11 @@ export default function PlayerView({
           // Let the cover grow into the viewport while loading at the top.
           // Keep the reader's place once the heading has collapsed.
           maintainVisibleContentPosition={{ disabled: !compact }}
+          // RN 0.81 Android otherwise changes collapsableChildren when the
+          // scroll anchor toggles. Fabric can insert a flattened row container
+          // that was never mounted. Explicit alignment keeps children native
+          // from the first frame. No interval, offsets or paging are enabled.
+          snapToAlignment="start"
           renderScrollComponent={ScrollView}
           style={styles.content}
           contentContainerStyle={{ paddingBottom: inset }}
