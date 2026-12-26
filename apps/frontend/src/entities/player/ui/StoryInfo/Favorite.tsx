@@ -10,6 +10,7 @@ import updateCachedStoryStats from "@/entities/story/utils/updateCachedStoryStat
 import Glyph from "@/shared/components/Glyph";
 import { showMessage } from "@/shared/components/Prompt";
 import { colors } from "@/shared/constants/colors";
+import { feedback } from "@/shared/utils/feedback";
 
 import getFavorite from "../../apis/getFavorite";
 
@@ -72,7 +73,10 @@ export default function Favorite({ storyId, favoriteCount }: FavoriteProps) {
       style={styles.statContent}
       onPress={() => {
         if (error) void refetch();
-        else if (user) mutate({ uid: user.uid, input: { storyId, favorite: !favorite } });
+        else if (user) {
+          feedback(favorite ? "remove" : "save");
+          mutate({ uid: user.uid, input: { storyId, favorite: !favorite } });
+        }
       }}
       disabled={disabled}
     >

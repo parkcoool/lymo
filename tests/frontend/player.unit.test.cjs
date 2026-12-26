@@ -1236,3 +1236,16 @@ test("album backdrops reuse a single-component sRGB sample and accept no file UR
   for (const bad of ["http://test.invalid", "file:///a.png", "content://media", "asset:/a", "data:image/svg+xml;base64,AA"])
     assert.equal(coverUri(bad), undefined);
 });
+
+test("the timing scale clamps and round-trips each 100ms position, including fractional widths", () => {
+  const { offsetAtPoint, positionForOffset } = require("../../apps/frontend/src/entities/setting/utils/offsetScale.ts");
+  for (const width of [100, 230.4, 360]) {
+    assert.equal(offsetAtPoint(-100, width), -10000);
+    assert.equal(offsetAtPoint(width + 10, width), 10000);
+    for (let ms = -10000; ms <= 10000; ms += 100) {
+      assert.equal(offsetAtPoint(width * positionForOffset(ms), width), ms);
+    }
+  }
+  assert.equal(offsetAtPoint(0, 0), undefined);
+  assert.equal(offsetAtPoint(NaN, 340), undefined);
+});

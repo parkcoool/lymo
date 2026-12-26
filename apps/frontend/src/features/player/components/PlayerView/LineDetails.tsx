@@ -12,6 +12,7 @@ import Glyph from "@/shared/components/Glyph";
 import Sheet from "@/shared/components/Sheet";
 import { colors } from "@/shared/constants/colors";
 import { face } from "@/shared/constants/type";
+import { feedback } from "@/shared/utils/feedback";
 
 export default function LineDetails({ line, card, row, note, onClose, allowWord }: {
   line: number; allowWord: boolean; card: AlbumCard; row: LyricRow; note?: string | null; onClose: () => void;
@@ -35,6 +36,7 @@ export default function LineDetails({ line, card, row, note, onClose, allowWord 
         setNotice(shelf.clips.length >= clipLimit ? "보관함이 가득 찼어요. 저장한 항목을 먼저 지워 주세요." :
           "이 항목은 저장할 수 없어요.");
       } else {
+        feedback(saved ? "remove" : "save");
         if (!saved) localActivity(kind);
         setNotice(saved ? "저장을 취소했어요." : "보관함의 ‘" + label + "’에서 다시 볼 수 있어요.");
       }

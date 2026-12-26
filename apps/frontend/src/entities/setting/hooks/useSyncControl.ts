@@ -1,8 +1,8 @@
 import { useEffect, useRef } from "react";
-import { Vibration } from "react-native";
 
 import { useSettingStore } from "@/entities/setting/models/settingStore";
 import getNewSyncValue from "@/entities/setting/utils/getNewSyncValue";
+import { feedback } from "@/shared/utils/feedback";
 
 export default function useSyncControl(trackId?: string) {
   const { setting, updateSetting } = useSettingStore();
@@ -33,7 +33,7 @@ export default function useSyncControl(trackId?: string) {
       else sync.set(trackId, rounded);
       return { ...previous, sync };
     });
-    Vibration.vibrate(2);
+    feedback("tick");
   };
 
   const move = (direction: -1 | 1) => setSync((current) => getNewSyncValue(current, direction));
