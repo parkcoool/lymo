@@ -101,6 +101,8 @@ test("translation retries omitted Japanese and Chinese lines without translating
     ["パラパラパラとふってきた", "후드득 비가 내렸어", "ko"],
     ["どこにもいかないいい", "아무 데도 안 갈 거야", "ko"],
     ["どこにもいかないいいー", "아무 데도 안 갈 거야", "ko"],
+    ["このまちからいかないい！", "여기서 떠나지 않아!", "ko"],
+    ["あなたも出ていかないで", "너도 떠나지 마", "ko"],
     ["きみのえがおがいいい", "네 미소가 좋아", "ko"],
     ["ルラルラルラあなたにあえてよかった", "널 만나서 다행이야", "ko"],
     ["あなたにあえてよかった", "널 만나서 다행이야", "ko"],
@@ -112,6 +114,8 @@ test("translation retries omitted Japanese and Chinese lines without translating
     modelReplies.push(JSON.stringify([{ index: 0, text: null }]), JSON.stringify([{ index: 0, text: value }]));
     assert.deepEqual(await generateLyricsTranslationsFlow({ lyrics: [line(text)], config: { language } }), [value]);
     assert.equal(requests.at(-1).system.includes("Xのうちに"), language === "ko");
+    assert.equal(requests.at(-1).system.includes("Preserve sentence mood"),
+      ["どこにもいかないいい", "どこにもいかないいいー", "このまちからいかないい！"].includes(text));
     assert.equal(modelReplies.length, 0);
   }
   for (const text of [
