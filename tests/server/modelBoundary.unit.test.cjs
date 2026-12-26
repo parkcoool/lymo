@@ -107,7 +107,8 @@ test("translation retries omitted Japanese and Chinese lines without translating
   }
   for (const text of [
     "ララララ ララララ", "シュビドゥバ シュビドゥバ", "シュビドゥバシュビドゥバ (Oh)", "しゅびどぅば しゅびどぅば",
-    "シュビドゥバ パパパパ", "しゅびどぅば ぱぱぱぱ", "シュビドゥバ ララララ", "しゅびどぅば らららら", "シュビドゥバ ルラルラルラ", "ｼｭﾋﾞﾄﾞｩﾊﾞ ﾗﾗﾗﾗ",
+    "シュビドゥバ パパパパ", "しゅびどぅば ぱぱぱぱ", "シュビドゥバ パパパパー", "シュビドゥバパパパパ", "しゅびどぅば ぴぴぴぴー",
+    "シュビドゥバ ララララ", "しゅびどぅば らららら", "シュビドゥバ ルラルラルラ", "ｼｭﾋﾞﾄﾞｩﾊﾞ ﾗﾗﾗﾗ",
   ]) {
     modelReplies.push(JSON.stringify([{ index: 0, text: null }]));
     assert.deepEqual(await generateLyricsTranslationsFlow({

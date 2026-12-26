@@ -30,8 +30,8 @@ function needsTranslation(text: string, language: "ko" | "en") {
     : normalized
       // Uncommon syllables count as a repeated vocal only on their own.
       // In かわいいいぬだね the run straddles an adjective and a noun.
-      .replace(/(?<![\p{L}\p{M}])([\p{Script=Katakana}\p{Script=Hiragana}])\1{2,}(?![\p{L}\p{M}])/gu, "")
-      .replace(/([ラリルレロナらりるれろな]{1,3})\1{2,}/gu, "");
+      .replace(/(?<![\p{L}\p{M}])([\p{Script=Katakana}\p{Script=Hiragana}])\1{2,}ー*(?![\p{L}\p{M}])/gu, "")
+      .replace(/([ラリルレロナパらりるれろなぱ]{1,3})\1{2,}/gu, "");
   const cjk = phrase.match(/[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/gu) ?? [];
   // A short aside such as "(Oh)" does not erase a complete sentence.
   if (cjk.length >= 8 && new Set(cjk).size >= 6 &&
