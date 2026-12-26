@@ -3,6 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { performance } = require("node:perf_hooks");
 const fixtures = require("../tests/quality/fixtures.cjs");
+const { checkStory } = require("../tests/quality/checks.cjs");
 if (!process.env.GCLOUD_PROJECT || !process.env.LYMO_EVAL_OUTPUT || process.env.LYMO_VERTEX_EVALUATION !== "yes") {
   throw new Error("Set GCLOUD_PROJECT, LYMO_EVAL_OUTPUT and LYMO_VERTEX_EVALUATION=yes to run paid model evaluation.");
 }
@@ -54,52 +55,7 @@ async function evaluate(fixture) {
   const result = { id: fixture.id, lines: lyrics.length, opening, stages, calls: requests };
   try {
     result.story = await generateStory(input, generators);
-    const { lyricTranslations, wordNotes, sectionBreaks, sectionNotes } = result.story;
-    result.checks = {
-      allLines: lyricTranslations.length === lyrics.length,
-      sections: sectionBreaks.length + 1 === sectionNotes.length && result.story.sectionNotesStatus === "READY",
-      glossaryCompleted: result.story.generation.wordNotes?.skipped !== true,
-      exactWords: wordNotes.every(({ lyricIndex, word }) => lyrics[lyricIndex]?.text.includes(word)),
-      noInventedFacts: Object.values(result.story.generation).every(stage => !stage.groundedFacts?.length),
-      targetLanguage: fixture.language === "ko" ? /[가-힣]/u.test(result.story.overview) : /[a-z]/i.test(result.story.overview),
-      ...(fixture.id === "mixed" && { multilingual: [0, 3, 4, 6, 7].every(i => /[가-힣]/u.test(lyricTranslations[i] ?? "")),
-        noRedundant: [1, 2, 5].every(i => lyricTranslations[i] === null) }),
-      ...(fixture.id === "vocals" && { noRedundant: lyricTranslations.every(line => line === null) }),
-      ...(fixture.id === "roof" && {
-        longForm: lyricTranslations.every(line => !!line),
-        repeat: [16, 28, 36, 40].every(start => [0, 1, 2, 3].every(i => lyricTranslations[start + i] === lyricTranslations[4 + i])),
-      }),
-      ...(fixture.id === "platform" && { repeat: lyricTranslations[2] === lyricTranslations[6] && lyricTranslations[3] === lyricTranslations[7] }),
-      ...(fixture.id === "kitchen" && {
-        mixedLine: lyricTranslations[1] === null && !!lyricTranslations[2],
-        contrast: !wordNotes.some(n => n.lyricIndex === 2 && /거절|사양|권유|필요 없/u.test(n.note)),
-      }),
-      ...(fixture.id === "paper" && {
-        mixedLine: !!lyricTranslations[2] && lyricTranslations[3] === null,
-        sequence: /\b(first|before|ahead|earlier)\b/iu.test(lyricTranslations[0] ?? ""),
-      }),
-      ...(fixture.id === "compass" && {
-        direction: /동쪽|동으로|동녘/u.test(lyricTranslations[0] ?? "") && /두|둘|2/u.test(lyricTranslations[0] ?? ""),
-        negation: /안 |않|아니|아냐|못 |잃지|아닌|없/u.test(lyricTranslations[2] ?? ""),
-      }),
-      ...(fixture.id === "raincoat" && {
-        noRedundant: lyricTranslations[12] === null,
-        morning: /아침|오전/u.test(lyricTranslations[15] ?? "") &&
-          !/오기 전|되기 전|밝기 전|아침 전/u.test(lyricTranslations[15] ?? ""),
-        turn: /오른|우회전/u.test(lyricTranslations[14] ?? ""),
-      }),
-      ...(fixture.id === "cinder" && {
-        morning: /morning/i.test(lyricTranslations[1] ?? "") &&
-          !/\b(?:before|by) (?:the )?morning\b(?!['’]s end| (?:was |is )?(?:over|end|ends|ended|passed|passes|through)\b)/iu.test(lyricTranslations[1] ?? ""),
-        noon: /before|prior/iu.test(lyricTranslations[3] ?? "") &&
-          /past|after/iu.test(lyricTranslations[4] ?? ""),
-      }),
-      ...(fixture.id === "bridge" && {
-        count: /\b(two|2|pair)\b/iu.test(lyricTranslations[1] ?? ""),
-        opposite: /\b(backward[s]?|back|reverse)\b/iu.test(lyricTranslations[4] ?? ""),
-        noRedundant: lyricTranslations[5] === null,
-      }),
-    };
+    result.checks = checkStory(fixture, result.story);
     if (Object.values(result.checks).includes(false)) process.exitCode = 1;
   } catch (error) {
     result.error = error.code ?? error.name;
@@ -114,7 +70,9 @@ async function run() {
   const results = [];
   const subset = process.argv.slice(2);
   const included = fixtures.filter(item => !subset.length || subset.includes(item.id));
-  if (!included.length) throw new Error("Unknown fixtures");
+  if (!included.length || included.length !== (subset.length ? new Set(subset).size : fixtures.length)) {
+    throw new Error("Unknown fixtures");
+  }
   for (const fixture of included) {
     results.push(await evaluate(fixture));
     fs.writeFileSync(process.env.LYMO_EVAL_OUTPUT, JSON.stringify({ aiModels, results }, null, 2) + "\n");
