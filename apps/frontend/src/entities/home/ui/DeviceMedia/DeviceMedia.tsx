@@ -27,7 +27,7 @@ export default function DeviceMedia({ deviceMedia: media, onConnect, connectDisa
   const { top } = useSafeAreaInsets();
   const size = Math.round(Math.min(width * 0.46, height * 0.245, 240));
   const disabled = !media.manualOnly && !isSynced && connectDisabled;
-  const label = media.manualOnly ? "제목으로 직접 검색" : isSynced ? "감상하기" : "기기와 연동하기";
+  const label = media.manualOnly ? "제목으로 직접 검색" : isSynced ? "가사 보기" : "가사 연동하기";
   const [, shade] = albumPalette(media.title);
   const wash = mixColors([media.albumTone || shade, "#0F0D1455"]);
   const open = media.manualOnly ? () => {
@@ -48,7 +48,7 @@ export default function DeviceMedia({ deviceMedia: media, onConnect, connectDisa
         </Pressable>
         <View style={styles.status}>
           <Glyph name="wave" weight={2.3} size={18} color={colors.accent} />
-          <Text style={styles.caption}>{media.manualOnly ? "가수 정보 없음" : isSynced ? "기기와 연동 중" : "지금 듣는 곡"}</Text>
+          <Text style={styles.caption}>{media.manualOnly ? "가수 정보 없음" : isSynced ? "가사 연동 중" : "지금 듣는 곡"}</Text>
         </View>
         <Text style={styles.title} numberOfLines={2} accessibilityRole="header">{media.title}</Text>
         <Text style={styles.artist} numberOfLines={2}>{getMetadataString(media)}</Text>

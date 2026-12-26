@@ -431,7 +431,8 @@ function loadHomeConnect(frequency, insightConsent = false, ready = true) {
   });
 
   function render() {
-    const [media, , sheet] = HomeTop().props.children;
+    const [media, resume, , sheet] = HomeTop({ children: "resume" }).props.children;
+    assert.equal(resume, "resume");
     return { connect: media.props.onConnect, disabled: media.props.connectDisabled, choose: sheet.props.onChoice };
   }
 

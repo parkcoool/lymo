@@ -103,7 +103,7 @@ def clock(position, paused=True):
 
 def pick_moon():
     # Use the ranked list so the selected song need not be in the first viewport.
-    wait_for("기기와 연동하기", alternatives=("감상하기",))
+    wait_for("가사 연동하기", alternatives=("가사 보기",))
     for _ in range(4):
         if any(n.get("content-desc") == "인기 곡 전체 보기" for n in nodes()):
             break
@@ -147,7 +147,7 @@ def exercise():
     print("PASS  Favorite, undo and server totals", flush=True)
 
     wait_for("뒤로 가기", tap=True)
-    wait_for("기기와 연동하기", tap=True)
+    wait_for("가사 연동하기", tap=True)
     choice = wait_for("알림 없이 연동", alternatives=("My shadow waits by the railing",))
     if choice == "알림 없이 연동":
         wait_for(choice, tap=True)
@@ -169,13 +169,13 @@ def exercise_opening(queued):
     # A paused first line still starts auto-follow when it enters the viewport.
     clock(0)
     start()
-    wait_for("기기와 연동하기")
+    wait_for("가사 연동하기")
     args = ["node", HERE / "opening.mjs"] + (["--queued"] if queued else [])
     with subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as fixture:
         try:
             if not select.select([fixture.stdout], [], [], 20)[0] or fixture.stdout.readline().strip() != "READY":
                 raise RuntimeError("Opening fixture did not start")
-            wait_for("기기와 연동하기", tap=True)
+            wait_for("가사 연동하기", tap=True)
             begin = time.monotonic()
             fixture.stdin.write("GO\n")
             fixture.stdin.flush()

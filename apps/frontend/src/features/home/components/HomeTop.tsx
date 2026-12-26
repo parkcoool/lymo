@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 
 import MediaInsightServiceModule from "modules/media-insight-service";
 
@@ -15,7 +15,7 @@ import { useSyncStore } from "@/shared/models/syncStore";
 
 import TrackListStatus from "./TrackListStatus";
 
-export default function HomeTop() {
+export default function HomeTop({ children }: { children: ReactNode }) {
   const { deviceMedia, observing, observationError, retryObservation } = useDeviceMediaStore();
   const granted = useCheckNotificationListenerPermission();
   const { setting, ready, loadError, retryLoad, updateSetting } = useSettingStore();
@@ -77,6 +77,7 @@ export default function HomeTop() {
   return (
     <>
       {content}
+      {granted && !observationError && !observing && deviceMedia && children}
       {granted && deviceMedia && loadError && (
         <TrackListStatus message="저장된 설정을 불러오지 못했어요." onRetry={retryLoad} />
       )}

@@ -195,7 +195,7 @@ export default function PlayerView({
     } else if (track) suggestSearch(track.data.title, track.data.artists[0]);
     router.dismissTo("/search");
   };
-  const header = compact && title ? title : sample ? "무음 예시" : !timed ? "읽기 전용" : device ? paused ? "자동 이동 꺼짐" : "기기 연동 중" : "가사 해석";
+  const header = compact && title ? title : sample ? "무음 예시" : !timed ? "읽기 전용" : device ? paused ? "자동 이동 꺼짐" : "가사 연동 중" : "가사 해석";
   const detailIndex = typeof menu === "number" ? menu : undefined;
   return (
     <View style={styles.wrapper}>

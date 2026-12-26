@@ -44,8 +44,7 @@ export default function HomePage() {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh}
           colors={[colors.accent]} progressBackgroundColor={colors.surface} />}>
-        <HomeTop />
-        <Resume />
+        <HomeTop><Resume /></HomeTop>
         <PopularTracksSection />
         <NewTracksSection />
         <Pressable style={styles.explore} onPress={() => router.navigate("/search")} accessibilityRole="button">

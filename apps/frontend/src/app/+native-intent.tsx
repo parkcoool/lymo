@@ -1,5 +1,5 @@
 // Only handles links delivered by Android. In-app navigation (including the
-// explicit "기기와 연동하기" action) goes through the router directly.
+// explicit "가사 연동하기" action) goes through the router directly.
 export function redirectSystemPath({ path }: { path: string; initial: boolean }): string {
   if (typeof path !== "string" || path.length > 320) return "/";
   const route = path.replace(/^lymoapp:\/\/\/?/i, "").replace(/^\//, "");

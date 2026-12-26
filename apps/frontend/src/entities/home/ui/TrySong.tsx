@@ -4,13 +4,16 @@ import { Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from "r
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { requestMediaAccess } from "@/entities/deviceMedia/requestMediaAccess";
+import { useShelf } from "@/entities/library/ShelfProvider";
 import { moonArt } from "@/shared/components/Artwork";
 import Glyph from "@/shared/components/Glyph";
 import ScreenTitle from "@/shared/components/ScreenTitle";
 import { colors } from "@/shared/constants/colors";
 import { face } from "@/shared/constants/type";
 
-export default function TrySong({ listening }: { listening?: boolean }) {
+import ContinueSong from "./ContinueSong";
+
+function Sample() {
   const { width, height, fontScale } = useWindowDimensions();
   const { top } = useSafeAreaInsets();
   const compact = height < 660 && fontScale > 1.1;
@@ -50,6 +53,16 @@ export default function TrySong({ listening }: { listening?: boolean }) {
           <Glyph name="arrow" color="#1B1716" size={17} weight={2.2} />
         </View>
       </Pressable>
+    </View>
+  </View>;
+}
+
+export default function TrySong({ listening }: { listening?: boolean }) {
+  const { width, fontScale } = useWindowDimensions();
+  const { shelf } = useShelf();
+  const latest = shelf.visits[0];
+  return <View>
+      {latest ? <ContinueSong visit={latest} /> : <Sample />}
       {listening ? <View style={styles.connection}>
         <View style={styles.icon}><Glyph name="wave" color={colors.accent} size={21} /></View>
         <View style={styles.note}>
@@ -66,7 +79,6 @@ export default function TrySong({ listening }: { listening?: boolean }) {
         </View>
         <Glyph name="next" color={colors.onBackgroundSubtle} size={19} />
       </Pressable>}
-    </View>
   </View>;
 }
 
