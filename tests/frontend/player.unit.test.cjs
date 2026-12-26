@@ -1150,6 +1150,25 @@ test("manual reading follows a remeasured note once and a drag cancels the secon
   player.unmount();
 });
 
+test("a rapid hide and show keeps the original lyric across row renumbering and playback ticks", t => {
+  const notes = [1, 2, 4, 6, 7];
+  const player = trackingPlayer(t, "none", notes);
+  player.settings(true);
+  player.view.handleViewableItemsChanged({ viewableItems: [{ index: 3 }, { index: 4 }] });
+  player.tick(1);
+  player.layout([0, 1, 2, 3, 4]);
+  player.layout(notes);
+  player.update("none", 3);
+  player.tick(300);
+  assert.deepEqual(player.scrolls, [2, 4, 4]);
+  player.view.handleViewableItemsChanged({ viewableItems: [{ index: 4 }, { index: 5 }] });
+  player.tick(1);
+  player.layout([0, 1, 2, 3, 4]);
+  player.tick(300);
+  assert.deepEqual(player.scrolls, [2, 4, 4, 2, 2]);
+  player.unmount();
+});
+
 test("wheel scrolling to the previous line replaces the old note anchor", t => {
   const notes = [0, 1, 3, 4];
   const player = trackingPlayer(t, "none", notes);

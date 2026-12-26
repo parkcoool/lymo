@@ -95,33 +95,38 @@ export default function useTracking(activeIndex: number, opening: Opening = "non
   }, [activeIndex, jumpToLine]);
 
   useEffect(() => {
-    if (following) scrollToActive();
-    return () => {
-      scrollTarget.current = -1;
-      clearTimeout(retryTimer.current);
-    };
+    if (!following) return;
+    scrollToActive();
   }, [following, scrollToActive]);
 
-  // Only anchor the first visible lyric as its own note is hidden or
-  // inserted. A wheel, keyboard or accessibility scroll can change the first
-  // row without firing onScrollBeginDrag, even with the same rows in view.
+  // A manual alignment survives playback ticking under the settings sheet.
+  // Only unmount, a real drag or the next jump should cancel it.
+  useEffect(() => () => {
+    scrollTarget.current = -1;
+    clearTimeout(retryTimer.current);
+  }, []);
+
+  // A viewability report belongs to the layout in which it was measured.
+  // Keep the logical line until FlashList reports a new range, even if the
+  // user switches the notes back on before that first report arrives.
   const visibleAnchor = topNote >= 0 ? topNote : last >= 0 ? first : -1;
-  const priorLayout = useRef({ lineIndices, line: visibleAnchor, topNote });
+  const priorLayout = useRef({ lineIndices, line: visibleAnchor, visibleRows });
   useEffect(() => {
     const previous = priorLayout.current;
-    if (visibleAnchor >= 0 || previous.lineIndices !== lineIndices) {
-      priorLayout.current = { lineIndices, line: visibleAnchor, topNote };
-    }
-    const list = listRef.current;
-    if (!list || following || !lineIndices || !previous.lineIndices || previous.lineIndices === lineIndices) return;
     const line = previous.line;
+    const changed = previous.lineIndices !== lineIndices;
+    const measured = visibleRows !== previous.visibleRows && visibleAnchor >= 0;
+    priorLayout.current = { lineIndices, visibleRows, line: measured ? visibleAnchor : line };
+    const list = listRef.current;
+    if (!changed || !list || following || !lineIndices || !previous.lineIndices) return;
     if (line < 0 || line >= previous.lineIndices.length || line >= lineIndices.length) return;
+    if (lineIndices[line] === previous.lineIndices[line]) return;
+    // The hero may still be visible when the first lyric appears.
     if (line === 0 && list.getAbsoluteLastScrollOffset() < list.getFirstItemOffset()) return;
-    const hasNote = (indices: readonly number[]) => indices[line] > (line ? indices[line - 1] + 1 : 0);
-    const removedVisibleNote = previous.topNote === line && !hasNote(lineIndices);
-    const addedBeforeFirstLine = !hasNote(previous.lineIndices) && hasNote(lineIndices);
-    if (removedVisibleNote || addedBeforeFirstLine) jumpToLine(line, false, 0);
-  }, [following, jumpToLine, lineIndices, topNote, visibleAnchor]);
+    // Native anchoring can lose the viewport entirely when the old first
+    // item is deleted, even if the deleted note was just above the screen.
+    jumpToLine(line, false, 0);
+  }, [following, jumpToLine, lineIndices, visibleAnchor, visibleRows]);
 
   // A plain tap must neither restart the first follow delay nor scroll a
   // second time. Only an actual drag can pause automatic tracking.
