@@ -860,7 +860,7 @@ function trackingPlayer(t, opening = "waiting") {
   const useTracking = loadUtility("features/player/hooks/useTracking.ts", {
     require(name) {
       if (name === "react") return react;
-      if (name === "./usePlayerWindowFocus") return { default: () => windowFocused };
+      if (name === "@/shared/hooks/useWindowFocus") return { default: () => windowFocused };
       if (name === "@/shared/hooks/usePlayerQueriesEnabled") return { default: () => active };
       throw new Error(name);
     },
@@ -1035,24 +1035,22 @@ test("Android blur pauses reading while the route and app stay active", t => {
   assert.deepEqual(player.scrolls, [0]);
 });
 
-test("native cancellation with no drag end cannot leave follow permanently disabled", t => {
+test("a long-held drag remains manual until a native end or cancellation arrives", t => {
   const player = trackingPlayer(t);
   player.view.handleDrag();
   player.tick(0);
-  player.tick(2500);
-  player.view.handleScroll();
-  player.tick(2500);
+  player.tick(30000);
   assert.deepEqual(player.scrolls, []);
-  player.tick(500);
+  player.view.handleDragEnd();
+  player.tick(0);
   player.tick(700);
   assert.deepEqual(player.scrolls, [0]);
-  assert.equal(player.view.handleScroll, undefined);
 });
 
-test("the route observes window blur and focus and removes both listeners", () => {
+test("the app observes window blur and focus and removes both listeners", () => {
   const listeners = new Map();
   let focused, cleanup;
-  const { useObserveWindowFocus } = loadExports("features/player/hooks/usePlayerWindowFocus.ts", {
+  const { useObserveWindowFocus } = loadExports("shared/hooks/useWindowFocus.ts", {
     require(name) {
       if (name === "react") return {
         createContext: value => value,

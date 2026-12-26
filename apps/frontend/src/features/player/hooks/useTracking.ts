@@ -1,17 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { FlatList, ViewToken } from "react-native";
+import type { ViewToken } from "react-native";
+import type { FlatList } from "react-native-gesture-handler";
 
 import usePlayerQueriesEnabled from "@/shared/hooks/usePlayerQueriesEnabled";
-
-import usePlayerWindowFocus from "./usePlayerWindowFocus";
+import useWindowFocus from "@/shared/hooks/useWindowFocus";
 
 type Opening = "waiting" | "readable" | "unavailable" | "none";
 const WAIT_FOR_OPENING_MS = 10_000;
 const READ_OPENING_MS = 5_000;
-const DRAG_IDLE_MS = 3_000;
 
 export default function useTracking<Item>(activeIndex: number, opening: Opening = "none", covered = false) {
-  const focused = usePlayerWindowFocus();
+  const focused = useWindowFocus();
   const active = usePlayerQueriesEnabled() && focused && !covered;
   const listRef = useRef<FlatList<Item>>(null);
   const [tracking, setTracking] = useState(false);
@@ -87,20 +86,11 @@ export default function useTracking<Item>(activeIndex: number, opening: Opening 
   }, [following, scrollToActive]);
 
   const [dragging, setDragging] = useState(false);
-  const dragTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const handleDragEnd = useCallback(() => {
-    clearTimeout(dragTimer.current);
-    setDragging(false);
-  }, []);
-  // Android may swallow ACTION_CANCEL after a native drag has started.
-  // Rearm only during a drag. A missing end event cannot latch follow off.
-  const watchDrag = useCallback(() => {
-    clearTimeout(dragTimer.current);
-    dragTimer.current = setTimeout(handleDragEnd, DRAG_IDLE_MS);
-  }, [handleDragEnd]);
+  // Android's ScrollView doesn't always send an end-drag event after a
+  // cancellation. Listen to the native gesture's terminal events too.
+  const handleDragEnd = useCallback(() => setDragging(false), []);
   useEffect(() => {
     if (!active) handleDragEnd();
-    return () => clearTimeout(dragTimer.current);
   }, [active, handleDragEnd]);
   const isVisible = activeIndex >= visible.first && activeIndex <= visible.last;
   useEffect(() => {
@@ -119,7 +109,6 @@ export default function useTracking<Item>(activeIndex: number, opening: Opening 
   };
   const handleDrag = () => {
     setDragging(true);
-    watchDrag();
     setHold(null);
     setTracking(false);
     scrollTarget.current = -1;
@@ -133,7 +122,6 @@ export default function useTracking<Item>(activeIndex: number, opening: Opening 
     handleMoveToCurrent,
     handleDrag,
     handleDragEnd,
-    handleScroll: dragging ? watchDrag : undefined,
     handleExpand,
     showMoveToCurrent: !following && activeIndex >= 0 && !isVisible,
     currentIsAbove: activeIndex < visible.first,

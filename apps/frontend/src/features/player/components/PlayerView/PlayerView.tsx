@@ -1,6 +1,7 @@
 import type { Track } from "@lymo/schemas/doc";
 import { useMemo, useState } from "react";
-import { FlatList, View } from "react-native";
+import { View } from "react-native";
+import { FlatList } from "react-native-gesture-handler";
 import Animated, { FadeIn, LayoutAnimationConfig } from "react-native-reanimated";
 
 import useProcessLyrics from "@/entities/player/hooks/useProcessLyrics";
@@ -91,8 +92,9 @@ export default function PlayerView({
           windowSize={7}
           onScrollBeginDrag={tracking.handleDrag}
           onScrollEndDrag={tracking.handleDragEnd}
-          onScroll={tracking.handleScroll}
-          onMomentumScrollBegin={tracking.handleDragEnd}
+          onCancelled={tracking.handleDragEnd}
+          onFailed={tracking.handleDragEnd}
+          onEnded={tracking.handleDragEnd}
           onViewableItemsChanged={tracking.handleViewableItemsChanged}
           onScrollToIndexFailed={tracking.handleScrollToIndexFailed}
           ListHeaderComponent={
