@@ -5,6 +5,11 @@ import importPlugin from "eslint-plugin-import";
 import { defineConfig } from "eslint/config";
 import expoConfig from "eslint-config-expo/flat.js";
 
+// Resolve workspace projects from this file even when Expo launches ESLint
+// inside apps/frontend or an editor starts at a package directory.
+const root = import.meta.dirname;
+const project = workspace => path.join(root, workspace, "tsconfig.json");
+
 export default defineConfig([
   // 빌드 결과물, 모듈 디렉토리 및 설정 파일 무시
   {
@@ -51,16 +56,16 @@ export default defineConfig([
       "import/resolver": {
         typescript: {
           project: [
-            "apps/frontend/tsconfig.json",
-            "apps/functions/tsconfig.json",
-            "packages/schemas/tsconfig.json",
+            project("apps/frontend"),
+            project("apps/functions"),
+            project("packages/schemas"),
           ],
           noWarnOnMultipleProjects: true,
           alwaysTryTypes: true,
         },
         node: {
           extensions: [".js", ".jsx", ".ts", ".tsx"],
-          paths: ["."],
+          paths: [root],
         },
       },
     },
@@ -82,19 +87,19 @@ export default defineConfig([
     ],
     languageOptions: {
       parserOptions: {
-        project: "apps/frontend/tsconfig.json",
-        tsconfigRootDir: path.resolve(),
+        project: project("apps/frontend"),
+        tsconfigRootDir: root,
       },
     },
     settings: {
       "import/resolver": {
         typescript: {
-          project: "apps/frontend/tsconfig.json",
+          project: project("apps/frontend"),
           alwaysTryTypes: true,
         },
         node: {
           extensions: [".js", ".jsx", ".ts", ".tsx"],
-          paths: ["apps/frontend"],
+          paths: [path.join(root, "apps/frontend")],
         },
       },
     },
@@ -108,19 +113,19 @@ export default defineConfig([
     files: ["apps/functions/**/*.{ts,mts,cts,tsx}"],
     languageOptions: {
       parserOptions: {
-        project: "apps/functions/tsconfig.json",
-        tsconfigRootDir: path.resolve(),
+        project: project("apps/functions"),
+        tsconfigRootDir: root,
       },
     },
     settings: {
       "import/resolver": {
         typescript: {
-          project: "apps/functions/tsconfig.json",
+          project: project("apps/functions"),
           alwaysTryTypes: true,
         },
         node: {
           extensions: [".js", ".jsx", ".ts", ".tsx"],
-          paths: ["apps/functions"],
+          paths: [path.join(root, "apps/functions")],
         },
       },
     },
