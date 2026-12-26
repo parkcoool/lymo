@@ -24,11 +24,9 @@ async function savedItems(query: string): Promise<CatalogItem[]> {
   const queryFor = (terms: string[]) => summary.where("searchTerms", "array-contains-any", terms)
     .select("title", "artists", "album", "albumArt", "durationInSeconds", "lyricsTiming", "lineCount", "firstLineAt");
   const exact = queryFor(search.exacts).limit(20).get();
-  // A short, common fragment can consume every page before the selective
-  // prefix is reached. Reserve the first pass for the full longest prefix.
-  const primary = !search.hasSymbol && search.prefix ? [search.prefix] : search.prefixes;
-  const extra = search.prefixes.filter(key => !primary.includes(key));
-  const broad = primary.length ? queryFor(primary) : undefined;
+  // Firestore deduplicates documents that match more than one key in
+  // array-contains-any. Query the union once, including interior pairs.
+  const broad = search.prefixes.length ? queryFor(search.prefixes) : undefined;
   const [matches, first] = await Promise.all([exact, broad?.limit(40).get()]);
   const cards = new Map<string, CatalogItem>();
   const append = (docs: typeof matches.docs) => {
@@ -47,23 +45,22 @@ async function savedItems(query: string): Promise<CatalogItem[]> {
     }
   };
   append(matches.docs);
-  let remaining = 160;
+  // The union can fill up with a common word such as "the". Only then
+  // reserve a second pass for the longest prefix. Both queries use document
+  // ID order, so continue after the last candidate instead of reading any
+  // overlap again. Bound each pass to four pages of forty.
   let pass = broad;
   let page = first;
-  let limit = 40;
+  let pages = 0;
   while (page && pass) {
     append(page.docs);
-    remaining -= page.size;
-    if (cards.size >= 20 || remaining === 0) break;
-    if (page.size < limit) {
-      if (pass !== broad || !extra.length) break;
-      pass = queryFor(extra);
-      limit = Math.min(40, remaining);
-      page = await pass.limit(limit).get();
-    } else {
-      limit = Math.min(40, remaining);
-      page = await pass.startAfter(page.docs[page.size - 1]).limit(limit).get();
+    if (cards.size >= 20 || page.size < 40) break;
+    if (++pages === 4) {
+      if (pass !== broad || search.hasSymbol || !search.prefix || search.prefixes.length < 2) break;
+      pass = queryFor([search.prefix]);
+      pages = 0;
     }
+    page = await pass.startAfter(page.docs[page.size - 1]).limit(40).get();
   }
   return [...cards.values()].slice(0, 20);
 }

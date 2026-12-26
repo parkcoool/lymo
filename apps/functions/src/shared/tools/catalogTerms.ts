@@ -90,7 +90,7 @@ export function catalogQuery(query: string) {
   if (prefix) prefixes.add(prefix);
   if (!literal && !edge) {
     // Either part of a title + artist search can be a substring. Query all
-    // useful prefixes together, keeping the same page and document budget.
+    // useful prefixes together so a track matching several counts once.
     for (const word of ranked) prefixes.add(Array.from(word).slice(0, 12).join(""));
     for (const word of ranked) {
       const pair = Array.from(word).slice(0, 2).join("");

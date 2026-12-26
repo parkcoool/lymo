@@ -150,14 +150,14 @@ test("Firebase rules and callables preserve owner boundaries and server-owned st
   });
 
   // The CLI gives background endpoints a generation suffix during emulator discovery.
-  await db.doc("maintenance/trackSummariesV6").set({ complete: true, cursor: "zzz" });
+  await db.doc("maintenance/trackSummariesV7").set({ complete: true, cursor: "zzz" });
   const backfill = await fetch(functionsURL("backfillTrackSummaries-0"), {
     method: "POST",
     headers: { "X-CloudScheduler-JobName": "demo-track-summary-backfill" },
     signal: AbortSignal.timeout(15_000),
   });
   assert.ok(backfill.ok, await backfill.clone().text());
-  const backfillState = (await db.doc("maintenance/trackSummariesV7").get()).data();
+  const backfillState = (await db.doc("maintenance/trackSummariesV8").get()).data();
   assert.equal(backfillState?.complete, true);
   assert.equal(backfillState?.skippedCount, 0);
   const summary = (await summaryRef.get()).data();
@@ -176,7 +176,7 @@ test("Firebase rules and callables preserve owner boundaries and server-owned st
   }
   await walk.delete();
   // More matches for the common term than the whole page budget. The
-  // original selective prefix must still be searched before the fallback.
+  // original selective prefix must still get a turn after the union fills.
   const noisy = Array.from({ length: 161 }, (_, i) => db.doc("trackSummaries/common-" + i));
   const target = db.doc("trackSummaries/zz-violet");
   const seed = db.batch();
@@ -188,8 +188,19 @@ test("Firebase rules and callables preserve owner boundaries and server-owned st
     const items = (await invoke("searchCatalog", { query, catalogOnly: true }, user)).result.items;
     assert.deepEqual(items.map(item => item.trackId), [target.id], query);
   }
+  // The same 80 documents match both the full prefix and the interior
+  // bigram. They must not take all 160 slots ahead of a real match.
+  const overlap = db.batch();
+  const sameTitle = { ...summary, title: "산책길", artists: ["강"], searchTerms: catalogTerms("산책길", ["강"]) };
+  for (const ref of noisy.slice(0, 80)) overlap.set(ref, sameTitle);
+  overlap.set(walk, { ...summary, title: "달빛산책길", artists: ["별"], searchTerms: catalogTerms("달빛산책길", ["별"]) });
+  await overlap.commit();
+  for (const query of ["산책길 별", "별 산책길"]) {
+    const items = (await invoke("searchCatalog", { query, catalogOnly: true }, user)).result.items;
+    assert.deepEqual(items.map(item => item.trackId), [walk.id], query);
+  }
   const cleanup = db.batch();
-  for (const ref of [...noisy, target]) cleanup.delete(ref);
+  for (const ref of [...noisy, target, walk]) cleanup.delete(ref);
   await cleanup.commit();
   const symbol = db.doc("trackSummaries/symbol-only-label");
   await symbol.set({ ...summary, title: "+", artists: ["!!!"], searchTerms: catalogTerms("+", ["!!!"]) });
