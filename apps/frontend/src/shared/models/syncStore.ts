@@ -1,5 +1,4 @@
-import { createElement, useState, ReactNode } from "react";
-import { buildContext } from "react-simplikit";
+import { createContext, createElement, useContext, useMemo, useState, ReactNode } from "react";
 
 interface SyncContextStates {
   /**
@@ -18,21 +17,21 @@ interface SyncContextActions {
 
 type SyncContextValues = SyncContextStates & SyncContextActions;
 
-const [SyncContextProvider, useSyncStore] = buildContext<SyncContextValues>("SyncContext", {
-  isSynced: false,
-  setIsSynced: () => {},
-});
+const SyncContext = createContext<SyncContextValues | null>(null);
+
+function useSyncStore() {
+  const state = useContext(SyncContext);
+  if (!state) throw new Error("SyncProvider가 필요합니다.");
+  return state;
+}
 
 function SyncProvider({ children }: { children: ReactNode }) {
   const [isSynced, setIsSynced] = useState(false);
 
-  // react-simplikit의 buildContext에서 생성된 Provider는 children을 props로 받도록 설계됨
-  // eslint-disable-next-line react/no-children-prop
-  return createElement(SyncContextProvider, {
-    isSynced,
-    setIsSynced,
-    children,
-  });
+  const value = useMemo(() => ({
+    isSynced, setIsSynced,
+  }), [isSynced]);
+  return createElement(SyncContext.Provider, { value }, children);
 }
 
 export { SyncProvider, useSyncStore };

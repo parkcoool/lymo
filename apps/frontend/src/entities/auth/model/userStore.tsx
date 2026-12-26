@@ -3,8 +3,7 @@ import {
   signInAnonymously,
   type FirebaseAuthTypes,
 } from "@react-native-firebase/auth";
-import { createElement, useState, ReactNode, useEffect } from "react";
-import { buildContext } from "react-simplikit";
+import { createContext, createElement, useCallback, useContext, useMemo, useState, ReactNode, useEffect } from "react";
 
 import auth from "@/core/auth";
 
@@ -14,11 +13,13 @@ interface UserContextValues {
   retryAuth: () => void;
 }
 
-const [UserContextProvider, useUserStore] = buildContext<UserContextValues>("UserContext", {
-  user: null,
-  authError: false,
-  retryAuth: () => {},
-});
+const UserContext = createContext<UserContextValues | null>(null);
+
+function useUserStore() {
+  const state = useContext(UserContext);
+  if (!state) throw new Error("UserProvider가 필요합니다.");
+  return state;
+}
 
 function UserProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<FirebaseAuthTypes.User | null>(null);
@@ -49,13 +50,15 @@ function UserProvider({ children }: { children: ReactNode }) {
     };
   }, [attempt]);
 
-  const retryAuth = () => {
+  const retryAuth = useCallback(() => {
     setAuthError(false);
     setAttempt((previous) => previous + 1);
-  };
+  }, []);
 
-  // eslint-disable-next-line react/no-children-prop
-  return createElement(UserContextProvider, { user, authError, retryAuth, children });
+  const value = useMemo(() => ({
+    user, authError, retryAuth,
+  }), [user, authError, retryAuth]);
+  return createElement(UserContext.Provider, { value }, children);
 }
 
 export { UserProvider, useUserStore };

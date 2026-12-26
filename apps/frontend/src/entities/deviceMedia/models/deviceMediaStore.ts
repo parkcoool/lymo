@@ -1,5 +1,4 @@
-import { createElement, useCallback, useState, type ReactNode } from "react";
-import { buildContext } from "react-simplikit";
+import { createContext, createElement, useContext, useMemo, useCallback, useState, type ReactNode } from "react";
 
 import type { DeviceMedia } from "@/shared/types/DeviceMedia";
 
@@ -14,19 +13,13 @@ interface DeviceMediaContextValues {
   retryObservation: () => void;
 }
 
-const [DeviceMediaContextProvider, useDeviceMediaStore] = buildContext<DeviceMediaContextValues>(
-  "DeviceMediaContext",
-  {
-    deviceMedia: null,
-    observing: true,
-    observationError: false,
-    observationAttempt: 0,
-    setData: () => {},
-    setObserving: () => {},
-    setObservationError: () => {},
-    retryObservation: () => {},
-  }
-);
+const DeviceMediaContext = createContext<DeviceMediaContextValues | null>(null);
+
+function useDeviceMediaStore() {
+  const state = useContext(DeviceMediaContext);
+  if (!state) throw new Error("DeviceMediaProvider가 필요합니다.");
+  return state;
+}
 
 function DeviceMediaProvider({ children }: { children: ReactNode }) {
   const [deviceMedia, setData] = useState<DeviceMedia | null>(null);
@@ -39,18 +32,11 @@ function DeviceMediaProvider({ children }: { children: ReactNode }) {
     setObservationAttempt((attempt) => attempt + 1);
   }, []);
 
-  // eslint-disable-next-line react/no-children-prop
-  return createElement(DeviceMediaContextProvider, {
-    deviceMedia,
-    observing,
-    observationError,
-    observationAttempt,
-    setData,
-    setObserving,
-    setObservationError,
-    retryObservation,
-    children,
-  });
+  const value = useMemo(() => ({
+    deviceMedia, observing, observationError, observationAttempt, setData,
+    setObserving, setObservationError, retryObservation,
+  }), [deviceMedia, observing, observationError, observationAttempt, retryObservation]);
+  return createElement(DeviceMediaContext.Provider, { value }, children);
 }
 
 export { DeviceMediaProvider, useDeviceMediaStore };

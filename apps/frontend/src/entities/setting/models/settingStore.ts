@@ -1,8 +1,6 @@
-import { createElement, ReactNode } from "react";
-import { buildContext } from "react-simplikit";
+import { createContext, createElement, useContext, useMemo, ReactNode } from "react";
 
 import useHandleSetting from "../hooks/useHandleSetting";
-import { readStoredSetting } from "../utils/parseSettingJSON";
 
 import type { Setting } from "./types";
 
@@ -26,30 +24,21 @@ interface SettingContextActions {
 
 type SettingContextValues = SettingContextStates & SettingContextActions;
 
-const [SettingContextProvider, useSettingStore] = buildContext<SettingContextValues>(
-  "SettingContext",
-  {
-    setting: readStoredSetting(null),
-    ready: false,
-    loadError: false,
-    retryLoad: () => {},
-    updateSetting: () => {},
-  }
-);
+const SettingContext = createContext<SettingContextValues | null>(null);
+
+function useSettingStore() {
+  const state = useContext(SettingContext);
+  if (!state) throw new Error("SettingProvider가 필요합니다.");
+  return state;
+}
 
 function SettingProvider({ children }: { children: ReactNode }) {
   const { setting, handleUpdateSetting, ready, loadError, retryLoad } = useHandleSetting();
 
-  // react-simplikit의 buildContext에서 생성된 Provider는 children을 props로 받도록 설계됨
-  // eslint-disable-next-line react/no-children-prop
-  return createElement(SettingContextProvider, {
-    setting,
-    ready,
-    loadError,
-    retryLoad,
-    updateSetting: handleUpdateSetting,
-    children,
-  });
+  const value = useMemo(() => ({
+    setting, ready, loadError, retryLoad, updateSetting: handleUpdateSetting,
+  }), [setting, ready, loadError, retryLoad, handleUpdateSetting]);
+  return createElement(SettingContext.Provider, { value }, children);
 }
 
 export { SettingProvider, useSettingStore };
