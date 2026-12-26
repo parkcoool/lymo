@@ -1,7 +1,6 @@
 import { type ReactionEmoji, ReactionEmojiSchema } from "@lymo/schemas/shared";
 import { useCallback, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, useWindowDimensions, Vibration, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import Glyph from "@/shared/components/Glyph";
 import Sheet from "@/shared/components/Sheet";
@@ -18,7 +17,6 @@ interface ReactionTriggerProps {
 const gap = 7;
 
 export default function ReactionTrigger({ onReact, bucketIndex, isPending }: ReactionTriggerProps) {
-  const { bottom } = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const [isOpen, setIsOpen] = useState(false);
   const selected = useRef(false);
@@ -41,18 +39,16 @@ export default function ReactionTrigger({ onReact, bucketIndex, isPending }: Rea
 
   return (
     <>
-      <View style={[styles.trigger, { bottom: bottom + 16 }]}>
-        <Pressable
-          accessibilityRole="button" accessibilityLabel="이모지 반응"
-          accessibilityState={{ expanded: isOpen, disabled: isPending, busy: isPending }}
-          disabled={isPending}
-          style={({ pressed }) => [styles.button, pressed && styles.pressed]}
-          onPress={() => { selected.current = false; setIsOpen(true); }}
-        >
-          {isPending ? <ActivityIndicator size="small" color={colors.accent} />
-            : <Glyph name="smile" size={25} color={colors.accent} />}
-        </Pressable>
-      </View>
+      <Pressable
+        accessibilityRole="button" accessibilityLabel="이모지 반응"
+        accessibilityState={{ expanded: isOpen, disabled: isPending, busy: isPending }}
+        disabled={isPending}
+        style={({ pressed }) => [styles.button, pressed && styles.pressed]}
+        onPress={() => { selected.current = false; setIsOpen(true); }}
+      >
+        {isPending ? <ActivityIndicator size="small" color={colors.accent} />
+          : <Glyph name="smile" size={25} color={colors.accent} />}
+      </Pressable>
       {isOpen && <Sheet title="이 순간의 기분은?" onClose={close}>
         <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
           <View style={styles.meta}>

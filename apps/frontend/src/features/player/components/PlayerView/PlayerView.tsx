@@ -39,12 +39,12 @@ import useTracking from "../../hooks/useTracking";
 import { generationProblem } from "../../utils/playerError";
 import { readerItems } from "../../utils/readerItems";
 import { readingPosition } from "../../utils/readingLine";
-import MoveToCurrent from "../MoveToCurrent";
 
 import GenerationStatus, { type GenerationStatusProps } from "./GenerationStatus";
 import HeaderConfig from "./HeaderConfig";
 import LineDetails from "./LineDetails";
 import LineFinder from "./LineFinder";
+import LiveControls from "./LiveControls";
 import PlaybackReactions from "./PlaybackReactions";
 import ReportStory, { type ReportTarget } from "./ReportStory";
 import SampleControls, { useSample } from "./SampleControls";
@@ -228,9 +228,8 @@ export default function PlayerView({
         ...(line !== undefined && { line }) },
     });
   };
-  const showReturn = tracking.showMoveToCurrent && menu === undefined && !sample;
-  const fade = showReturn ? 44 : 22;
-  const shadeHeight = sample ? 20 : bottom + fade + (showReturn ? 58 : 0);
+  const live = device && !!track && !sample;
+  const inset = live || sample ? 0 : bottom;
   const reportWhole = reportFor();
   const reportLine = detailIndex !== undefined ? reportFor(detailIndex) : undefined;
   return (
@@ -239,7 +238,7 @@ export default function PlayerView({
         language={target} position={position} sample={sample} settingsOpen={menu === "settings"} onSettingsChange={open => setMenu(open ? "settings" : undefined)}
         onReport={reportWhole && (() => reportWhole("settings"))}
         onDisplay={() => setMenu("reading")} onFind={rows.length ? () => setMenu("find") : undefined}
-        onToggle={device && track ? toggleFollow : undefined} paused={paused} />
+      />
       <View style={[styles.viewport, { paddingLeft: left, paddingRight: right }]}>
         <FlashList
           ref={tracking.listRef}
@@ -248,7 +247,7 @@ export default function PlayerView({
           maintainVisibleContentPosition={{ disabled: !compact }}
           renderScrollComponent={ScrollView}
           style={styles.content}
-          contentContainerStyle={{ paddingBottom: sample ? 0 : bottom + (device ? 74 : 0) }}
+          contentContainerStyle={{ paddingBottom: inset }}
           data={listRows}
           keyExtractor={item => item ? item.kind + item.line : "inset"}
           drawDistance={530}
@@ -316,16 +315,17 @@ export default function PlayerView({
         />
         {compact && <LinearGradient pointerEvents="none" colors={[colors.background, "#0E0E1000"]} style={styles.topShade} />}
         <LinearGradient pointerEvents="none" colors={["#0E0E1000", colors.background, colors.background]}
-          locations={[0, sample ? 1 : fade / shadeHeight, 1]}
-          style={[styles.footShade, { height: shadeHeight }]} />
-        {showReturn &&
-          <MoveToCurrent currentIsAbove={tracking.currentIsAbove}
-            onPress={() => paused ? goTo(activeIndex) : tracking.handleMoveToCurrent()} />}
-        {story && frame && isCompleted && !sample && (
+          locations={[0, 22 / (inset + 22), 1]}
+          style={[styles.footShade, { height: inset + 22 }]} />
+      </View>
+      {live && <LiveControls line={activeIndex} total={rows.length} playing={frame?.isPlaying}
+        currentIsAbove={tracking.currentIsAbove} follow={!paused} onToggle={toggleFollow}
+        onReturn={tracking.showMoveToCurrent ? () => paused ? goTo(activeIndex) : tracking.handleMoveToCurrent() : undefined}>
+        {story && frame && isCompleted && (
           <PlaybackReactions key={`${story.id}:${frame.sessionKey}:${frame.seekVersion}`}
             hidden={menu !== undefined} storyId={story.id} bucketIndex={frame.bucketIndex} getReactionTime={getReactionTime} />
         )}
-      </View>
+      </LiveControls>}
       {sample && <SampleControls sample={example} onResume={() => {
         anchor.current = undefined;
         setMark(undefined);

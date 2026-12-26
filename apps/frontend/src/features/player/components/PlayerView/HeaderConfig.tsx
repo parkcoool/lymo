@@ -21,12 +21,10 @@ interface HeaderConfigProps {
   onReport?: () => void;
   onDisplay: () => void;
   onFind?: () => void;
-  onToggle?: () => void;
-  paused: boolean;
 }
 
 export default function HeaderConfig({
-  backgroundColor, title, trackId, language, position, sample, settingsOpen, onSettingsChange, onReport, onDisplay, onFind, onToggle, paused,
+  backgroundColor, title, trackId, language, position, sample, settingsOpen, onSettingsChange, onReport, onDisplay, onFind,
 }: HeaderConfigProps) {
 
   function button(name: IconName, label: string, onPress: () => void) {
@@ -41,11 +39,7 @@ export default function HeaderConfig({
       <SafeAreaView edges={["top", "left", "right"]} style={{ backgroundColor }}>
         <View style={styles.header}>
           {button("back", "뒤로 가기", () => router.canGoBack() ? router.back() : router.replace("/"))}
-          {onToggle ? <Pressable style={({ pressed }) => [styles.status, pressed && styles.pressed]} onPress={onToggle}
-            accessibilityRole="button" accessibilityLabel={paused ? "가사 따라가기 시작" : "가사 따라가기 일시정지"}>
-            <Glyph name={paused ? "pause" : "wave"} size={17} weight={2} color={colors.accent} />
-            <Text style={styles.label} numberOfLines={1}>{title}</Text>
-          </Pressable> : <Text style={styles.title} numberOfLines={1}>{title}</Text>}
+          <Text style={styles.title} numberOfLines={1}>{title}</Text>
           {onFind && button("search", "가사에서 찾기", onFind)}
           {button("text", "읽기 설정", onDisplay)}
           {!sample && button("tune", "설정 열기", () => onSettingsChange(true))}
@@ -63,8 +57,6 @@ export default function HeaderConfig({
 const styles = StyleSheet.create({
   header: { flexDirection: "row", alignItems: "center", minHeight: 53, paddingHorizontal: 7 },
   title: { flex: 1, fontSize: 15, fontFamily: face.medium, letterSpacing: -0.38, color: colors.onSurface, marginHorizontal: 4 },
-  status: { flex: 1, minHeight: 48, alignItems: "center", flexDirection: "row", gap: 7, marginRight: 4 },
-  label: { flexShrink: 1, color: colors.onSurface, fontFamily: face.medium, fontSize: 15, letterSpacing: -0.38 },
   icon: { width: 47, minHeight: 48, alignItems: "center", justifyContent: "center", borderRadius: 24 },
   pressed: { opacity: 0.52 },
 });

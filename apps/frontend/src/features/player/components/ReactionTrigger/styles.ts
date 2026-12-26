@@ -4,7 +4,6 @@ import { colors } from "@/shared/constants/colors";
 import { face } from "@/shared/constants/type";
 
 export const styles = StyleSheet.create({
-  trigger: { position: "absolute", right: 18, zIndex: 10 },
   button: { width: 50, height: 50, borderRadius: 25, alignItems: "center", justifyContent: "center",
     borderWidth: 1, borderColor: "#6B4840", backgroundColor: "#322421", elevation: 6 },
   body: { paddingHorizontal: 18, paddingBottom: 13 },
