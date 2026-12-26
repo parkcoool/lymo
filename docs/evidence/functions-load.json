@@ -99,5 +99,57 @@
         77
       ]
     }
+  },
+  "release": {
+    "order": [
+      "baseline",
+      "candidate"
+    ],
+    "baseline": {
+      "revision": "2b7ebdf018c8bbee89223ee746f7ff8260d3b6d6",
+      "node": "v22.24.0",
+      "platform": "darwin",
+      "arch": "arm64",
+      "samples": 9,
+      "medianLoadMs": 351,
+      "medianRssMiB": 152,
+      "modules": 2621,
+      "handlers": 11,
+      "loadedGenkit": true,
+      "loadMs": [
+        399,
+        354,
+        358,
+        343,
+        350,
+        347,
+        351,
+        358,
+        351
+      ]
+    },
+    "candidate": {
+      "revision": "c6a2a950cb5924d41e328f9e1e982eaa003a8b21",
+      "node": "v22.24.0",
+      "platform": "darwin",
+      "arch": "arm64",
+      "samples": 9,
+      "medianLoadMs": 76,
+      "medianRssMiB": 78,
+      "modules": 523,
+      "handlers": 11,
+      "loadedGenkit": false,
+      "loadMs": [
+        84,
+        76,
+        76,
+        75,
+        75,
+        76,
+        77,
+        79,
+        83
+      ]
+    }
   }
 }

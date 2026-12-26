@@ -60,6 +60,7 @@
 
 - 19:05에 활성 리비전 두 개가 바뀌었습니다. 나머지 14개는 직전 배포와 같습니다. 위치, 런타임, 앱이 지정한 환경 변수 이름과 비밀값 참조 이름을 대조했습니다.
 - 19:05에 새 `retrieveTrackNotiV2`가 인증 없는 요청을 HTTP 401로 거절했습니다. 19:10에 새 `cleanExpiredServerData`가 예약 호출에 HTTP 200을 반환했습니다. 이 함수의 플랫폼 환경 변수 중 `FUNCTION_SIGNATURE_TYPE` 표기가 이전과 달라서 실제 호출 결과까지 확인했습니다.
+- 18:29:30부터 19:25:53까지 배포 대상 11개의 Cloud Run 로그를 확인했습니다. 세 예약 함수가 각각 11회씩 HTTP 200으로 끝났습니다. 오류 등급 이상 기록과 HTTP 5xx 응답은 없었습니다. 인증 없는 동작을 확인하려고 보낸 7건은 모두 401이었습니다. 이 시간 범위의 기록만 집계했습니다.
 - 운영에서 개인 계정으로 인사이트 알림을 켜거나 강제로 전송하지 않았습니다. 알림의 생성, 수신과 화면 이동은 아래의 로컬 실험에서 확인했습니다.
 
 ## 자동 검사와 직접 확인
@@ -73,7 +74,9 @@
 | 화면과 미디어 세션 | 싱크 복원, 좋아요 원복, 재생 위치 이동과 이모지 집계, 알림 눌러 열기 등 4개 통과 | [무음 미디어 세션](../tests/android/README.md) |
 | 모델과 곡 검색 | 모델 응답 형식, 근거, 재시도 및 곡 후보 비교 | [모델 검사](generation.md) · [가상 검색 결과](../tests/server/trackMatch.unit.test.cjs) |
 
-[Android 소스 CI](https://github.com/parkcoool/lymo/actions/runs/51923726312) · [서버 배포 소스 CI](https://github.com/parkcoool/lymo/actions/runs/51928003113) · [알림 추가 배포 소스 CI](https://github.com/parkcoool/lymo/actions/runs/51932087733) · [워크플로 정의](../.github/workflows/verify.yml)
+[Android 소스 CI](https://github.com/parkcoool/lymo/actions/runs/51923726312) · [서버 배포 소스 CI](https://github.com/parkcoool/lymo/actions/runs/51928003113) · [알림 추가 배포 소스 CI](https://github.com/parkcoool/lymo/actions/runs/51932087733) · [최종 앱·서버·Android 검사](https://github.com/parkcoool/lymo/actions/runs/51934410231) · [워크플로 정의](../.github/workflows/verify.yml)
+
+[최종 검사 코드](https://github.com/parkcoool/lymo/commit/005242453513e3236fe110fc46a9f10159957635)를 빈 폴더에 풀어 설치했습니다. `npm run verify`와 `npm run test:emulator`를 통과했습니다. 동시 알림은 별도 임시 프로젝트에서 세 건의 성공 응답, 같은 작업을 기다린 두 건의 구독과 한 번의 모델 실행을 확인했습니다. [GitHub에서 만든 HTML](https://github.com/parkcoool/lymo/actions/runs/51934410181)을 내려받아 로컬 결과와 바이트 단위로 일치하는지 확인했습니다. CI 보관 기간이 지나면 같은 커밋에서 `npm run docs:portfolio`로 다시 만들 수 있습니다. 로컬에서 확인한 HTML의 SHA-256은 `35d19af3155025495d2ddaef2e31412cb6d09d822c027b60d82d1b3400ec1355`입니다.
 
 ### 발견한 실패와 수정
 
@@ -120,8 +123,10 @@ Android 13 가상 기기에서 같은 예시 데이터와 1080×2400 해상도�
 | 1차 개선 | `374b5164` | 74ms | 78MiB | 521 |
 | 2차 개선 | `639ac2e0` | 78ms | 78MiB | 521 |
 | 2차 이전 | `2b7ebdf0` | 412ms | 153MiB | 2,621 |
+| 3차 이전 | `2b7ebdf0` | 351ms | 152MiB | 2,621 |
+| 3차 알림 추가 배포 소스 | `c6a2a950` | 76ms | 78MiB | 523 |
 
-두 번째 실험에서는 순서를 바꿨습니다. 두 번 모두 바뀐 구조에서 초기 로딩이 짧았습니다. 모델 도구를 처음 쓰는 요청에 드는 비용은 남습니다. 포트폴리오의 숫자는 첫 번째 실험을 가리킵니다. 알림 중복 처리 전의 결과입니다.
+두 번째 실험에서는 순서를 바꿨습니다. 세 번째는 `00524245`에서 새로 설치한 빌드입니다. 이 커밋의 Functions, 공통 스키마와 잠금 파일은 마지막 배포 소스 `c6a2a950`와 동일합니다. 세 번 모두 바뀐 구조에서 초기 로딩이 짧았습니다. 모델 도구를 처음 쓰는 요청에 드는 비용은 남습니다. 포트폴리오의 숫자는 첫 번째 실험을 가리킵니다. 알림 중복 처리 전의 결과입니다.
 
 ### 동시에 들어온 알림 세 건
 
