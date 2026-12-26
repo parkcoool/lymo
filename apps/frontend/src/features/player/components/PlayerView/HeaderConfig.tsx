@@ -8,13 +8,16 @@ import SettingBottomSheet from "@/entities/setting/ui/SettingBottomSheet";
 interface HeaderConfigProps {
   backgroundColor: string;
   trackId?: string;
+  onSettingsChange: (open: boolean) => void;
 }
 
-export default function HeaderConfig({ backgroundColor, trackId }: HeaderConfigProps) {
+export default function HeaderConfig({ backgroundColor, trackId, onSettingsChange }: HeaderConfigProps) {
   const settingBottomSheetRef = useRef<BottomSheetModal>(null);
 
   const handleSettingOpen = () => {
-    settingBottomSheetRef.current?.present();
+    if (!settingBottomSheetRef.current) return;
+    onSettingsChange(true);
+    settingBottomSheetRef.current.present();
   };
 
   return (
@@ -34,7 +37,7 @@ export default function HeaderConfig({ backgroundColor, trackId }: HeaderConfigP
         }}
       />
 
-      <SettingBottomSheet ref={settingBottomSheetRef} trackId={trackId} />
+      <SettingBottomSheet ref={settingBottomSheetRef} trackId={trackId} onDismiss={() => onSettingsChange(false)} />
     </>
   );
 }

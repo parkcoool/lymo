@@ -1,5 +1,5 @@
 import type { Track } from "@lymo/schemas/doc";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { FlatList, View } from "react-native";
 import Animated, { FadeIn, LayoutAnimationConfig } from "react-native-reanimated";
 
@@ -70,10 +70,12 @@ export default function PlayerView({
   );
   const activeIndex = frame?.activeIndex ?? -1;
   const activeSection = rows[activeIndex]?.sectionIndex;
-  const opening = generation && !isCompleted && !generation.requestFailed && deviceMedia
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const noOverview = !story?.data.overview?.trim() && (overviewReady || generation?.requestFailed);
+  const opening = noOverview ? "unavailable" : generation && !isCompleted && deviceMedia
     ? overviewReady ? "readable" : "waiting"
     : "none";
-  const tracking = useTracking<LyricRow>(activeIndex, opening);
+  const tracking = useTracking<LyricRow>(activeIndex, opening, settingsOpen);
   useIncreaseViews(isCompleted ? story?.id : undefined);
 
   return (
@@ -89,6 +91,7 @@ export default function PlayerView({
           windowSize={7}
           onScrollBeginDrag={tracking.handleDrag}
           onScrollEndDrag={tracking.handleDragEnd}
+          onTouchCancel={tracking.handleDragEnd}
           onViewableItemsChanged={tracking.handleViewableItemsChanged}
           onScrollToIndexFailed={tracking.handleScrollToIndexFailed}
           ListHeaderComponent={
@@ -143,7 +146,11 @@ export default function PlayerView({
           )}
         </LayoutAnimationConfig>
       </View>
-      <HeaderConfig backgroundColor={headerBackgroundColor} trackId={track?.id} />
+      <HeaderConfig
+        backgroundColor={headerBackgroundColor}
+        trackId={track?.id}
+        onSettingsChange={setSettingsOpen}
+      />
     </>
   );
 }

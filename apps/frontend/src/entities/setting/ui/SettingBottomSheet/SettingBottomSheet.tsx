@@ -14,14 +14,16 @@ interface SettingBottomSheetProps {
   ref?: React.Ref<BottomSheetModal>;
   defaultView?: SettingViews;
   trackId?: string;
+  onDismiss?: () => void;
 }
 
-export default function SettingBottomSheet({ ref, defaultView = "menu", trackId }: SettingBottomSheetProps) {
+export default function SettingBottomSheet({ ref, defaultView = "menu", trackId, onDismiss }: SettingBottomSheetProps) {
   const { bottom } = useSafeAreaInsets();
   const [view, setView] = useState<SettingViews>(defaultView);
 
   const handleDismiss = () => {
     setView(defaultView);
+    onDismiss?.();
   };
 
   // 렌더링할 내용 결정

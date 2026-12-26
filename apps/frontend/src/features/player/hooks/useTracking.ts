@@ -3,22 +3,30 @@ import type { FlatList, ViewToken } from "react-native";
 
 import usePlayerQueriesEnabled from "@/shared/hooks/usePlayerQueriesEnabled";
 
-type Opening = "waiting" | "readable" | "none";
+type Opening = "waiting" | "readable" | "unavailable" | "none";
 const WAIT_FOR_OPENING_MS = 10_000;
 const READ_OPENING_MS = 5_000;
 
-export default function useTracking<Item>(activeIndex: number, opening: Opening = "none") {
-  const active = usePlayerQueriesEnabled();
+export default function useTracking<Item>(activeIndex: number, opening: Opening = "none", covered = false) {
+  const active = usePlayerQueriesEnabled() && !covered;
   const listRef = useRef<FlatList<Item>>(null);
   const [tracking, setTracking] = useState(false);
   // A new track/language mounts a new player. Never interrupt an existing
   // playback session for later generation updates or a retry.
-  const [hold, setHold] = useState<"opening" | "details" | null>(opening === "none" ? null : "opening");
   const waiting = opening === "waiting";
+  const unavailable = opening === "unavailable";
+  const [hold, setHold] = useState<"opening" | "details" | null>(
+    waiting || opening === "readable" ? "opening" : null
+  );
   const following = tracking && !hold && active;
   const remaining = useRef<{ waiting: boolean; ms: number } | undefined>(undefined);
   useEffect(() => {
-    if (hold !== "opening" || !active) return;
+    if (hold !== "opening") return;
+    if (unavailable) {
+      setHold(null);
+      return;
+    }
+    if (!active) return;
     // Time spent in another app or behind a settings screen isn't reading time.
     const ms = remaining.current?.waiting === waiting
       ? remaining.current.ms
@@ -29,7 +37,7 @@ export default function useTracking<Item>(activeIndex: number, opening: Opening 
       clearTimeout(timer);
       remaining.current = { waiting, ms: Math.max(0, ms - (performance.now() - started)) };
     };
-  }, [active, hold, waiting]);
+  }, [active, hold, unavailable, waiting]);
 
   const [visible, setVisible] = useState({ first: 0, last: -1 });
   const retryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -75,6 +83,10 @@ export default function useTracking<Item>(activeIndex: number, opening: Opening 
   }, [following, scrollToActive]);
 
   const [dragging, setDragging] = useState(false);
+  useEffect(() => {
+    // Android can cancel the gesture without ending the drag when we leave.
+    if (!active) setDragging(false);
+  }, [active]);
   const isVisible = activeIndex >= visible.first && activeIndex <= visible.last;
   useEffect(() => {
     if (tracking || !isVisible || !active || dragging) return;

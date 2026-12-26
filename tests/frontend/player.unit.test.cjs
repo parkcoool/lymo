@@ -833,6 +833,7 @@ function trackingPlayer(t, opening = "waiting") {
   let view;
   let now = 0;
   let active = true;
+  let covered = false;
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const changed = (old, next) => !old || next.some((value, i) => !Object.is(value, old[i]));
   const react = {
@@ -861,7 +862,7 @@ function trackingPlayer(t, opening = "waiting") {
   });
   function render() {
     cursor = 0;
-    view = useTracking(index, opening);
+    view = useTracking(index, opening, covered);
   }
   function unmount() { hooks.forEach(h => h.cleanup?.()); }
   render();
@@ -872,6 +873,7 @@ function trackingPlayer(t, opening = "waiting") {
     scrolls, unmount, get view() { return view; },
     tick(ms) { now += ms; t.mock.timers.tick(ms); render(); },
     focus(focused) { active = focused; render(); },
+    settings(open) { covered = open; render(); },
     update(value, active = index) { opening = value; index = active; render(); },
   };
 }
@@ -978,4 +980,38 @@ test("a drag that starts before the first follow cancels its pending timer", t =
   player.tick(0);
   player.tick(700);
   assert.deepEqual(player.scrolls, [0]);
+});
+
+test("opening a player sheet pauses reading without changing navigation focus", t => {
+  const player = trackingPlayer(t);
+  player.tick(1200);
+  player.settings(true);
+  player.update("readable");
+  player.tick(15000);
+  player.settings(false);
+  player.tick(4999);
+  assert.deepEqual(player.scrolls, []);
+  player.tick(1);
+  assert.deepEqual(player.scrolls, [0]);
+});
+
+test("loss of focus cancels an unfinished Android drag", t => {
+  const player = trackingPlayer(t);
+  player.view.handleDrag();
+  player.tick(0);
+  player.focus(false);
+  player.tick(10000);
+  player.focus(true);
+  player.tick(700);
+  assert.deepEqual(player.scrolls, [0]);
+});
+
+test("a failed generation with no opening does not delay readable translations", t => {
+  const player = trackingPlayer(t);
+  player.tick(1100);
+  player.update("unavailable");
+  player.tick(0);
+  assert.deepEqual(player.scrolls, [0]);
+  player.update("waiting", 1);
+  assert.deepEqual(player.scrolls, [0, 1]);
 });
