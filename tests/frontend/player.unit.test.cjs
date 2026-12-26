@@ -1124,6 +1124,51 @@ test("the player scrolls to the lyric itself and counts neither tall annotations
   player.unmount();
 });
 
+test("manual reading follows a remeasured note once and a drag cancels the second alignment", t => {
+  const notes = [0, 1, 3, 4];
+  const plain = [0, 1, 2, 3];
+  const player = trackingPlayer(t, "none", notes);
+  player.settings(true);
+  const visible = (...ids) => {
+    player.view.handleViewableItemsChanged({ viewableItems: ids.map(index => ({ index })) });
+    player.tick(1);
+  };
+  visible(2, 3, 4);
+  player.layout(plain);
+  visible();
+  visible(2, 3);
+  player.tick(300);
+  assert.deepEqual(player.scrolls, [2, 2]);
+  // The list has yet to report the final range. Its last real first row
+  // must survive a transient empty range when notes return.
+  visible();
+  player.layout(notes);
+  assert.deepEqual(player.scrolls, [2, 2, 3]);
+  player.view.handleDrag();
+  player.tick(301);
+  assert.deepEqual(player.scrolls, [2, 2, 3]);
+  player.unmount();
+});
+
+test("wheel scrolling to the previous line replaces the old note anchor", t => {
+  const notes = [0, 1, 3, 4];
+  const player = trackingPlayer(t, "none", notes);
+  player.settings(true);
+  const visible = (...ids) => {
+    player.view.handleViewableItemsChanged({ viewableItems: ids.map(index => ({ index })) });
+    player.tick(1);
+  };
+  visible(2, 3, 4);
+  player.layout([0, 1, 2, 3]);
+  visible(2, 3);
+  player.tick(300);
+  visible(1, 2, 3);
+  player.layout(notes);
+  player.tick(300);
+  assert.deepEqual(player.scrolls, [2, 2]);
+  player.unmount();
+});
+
 test("a slow or unavailable opening cannot hold playback indefinitely", t => {
   const player = trackingPlayer(t);
   player.tick(9999);

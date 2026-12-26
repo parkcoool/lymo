@@ -50,10 +50,6 @@ export default function useTracking(activeIndex: number, opening: Opening = "non
   const [visibleRows, setVisibleRows] = useState<number[]>([]);
   const retryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const scrollTarget = useRef(-1);
-  // A removed note has no key for FlashList to retain. Remember its lyric
-  // through the inverse change until the reader moves somewhere else.
-  const hiddenNote = useRef<number | undefined>(undefined);
-
   const handleViewableItemsChanged = useCallback(({ viewableItems }: { viewableItems: ViewToken<ReaderItem>[] }) => {
     const rows = viewableItems.flatMap(({ index }) => index === null ? [] : [index]);
     setVisibleRows(old => rows.length === old.length && rows.every((row, i) => old[i] === row) ? old : rows);
@@ -76,7 +72,6 @@ export default function useTracking(activeIndex: number, opening: Opening = "non
     const index = lineIndices ? lineIndices[line] : line;
     if (index === undefined || index < 0) return;
     clearTimeout(retryTimer.current);
-    hiddenNote.current = undefined;
     scrollTarget.current = index;
     const align = (attempt: number) => {
       if (scrollTarget.current !== index) return;
@@ -85,6 +80,9 @@ export default function useTracking(activeIndex: number, opening: Opening = "non
         // Stay just inside the first row's padding when pinning it to the
         // top. A fractional pixel of the previous row can change the bookmark.
         void list.scrollToIndex({ index, viewPosition, viewOffset: viewPosition === 0 ? 1 : 0, animated });
+        // FlashList estimates the height of a newly inserted paragraph.
+        // Reapply once after measurement, unless a drag or a jump supersedes it.
+        if (viewPosition === 0 && attempt < 4) retryTimer.current = setTimeout(() => align(4), 280);
       } else if (attempt < 4) {
         retryTimer.current = setTimeout(() => align(attempt + 1), 80);
       }
@@ -104,35 +102,26 @@ export default function useTracking(activeIndex: number, opening: Opening = "non
     };
   }, [following, scrollToActive]);
 
-  const priorLayout = useRef({ lineIndices, topNote });
+  // Only anchor the first visible lyric as its own note is hidden or
+  // inserted. A wheel, keyboard or accessibility scroll can change the first
+  // row without firing onScrollBeginDrag, even with the same rows in view.
+  const visibleAnchor = topNote >= 0 ? topNote : last >= 0 ? first : -1;
+  const priorLayout = useRef({ lineIndices, line: visibleAnchor, topNote });
   useEffect(() => {
     const previous = priorLayout.current;
-    priorLayout.current = { lineIndices, topNote };
+    if (visibleAnchor >= 0 || previous.lineIndices !== lineIndices) {
+      priorLayout.current = { lineIndices, line: visibleAnchor, topNote };
+    }
     const list = listRef.current;
-    if (!list || !lineIndices) return;
-    const restore = hiddenNote.current;
-    if (previous.lineIndices === lineIndices) {
-      // Mouse, keyboard and accessibility scrolling need not begin a drag.
-      if (restore !== undefined && (restore < first || restore > last)) hiddenNote.current = undefined;
-      return;
-    }
-    if (!following && restore !== undefined && restore < lineIndices.length &&
-      lineIndices[restore] > (restore === 0 ? 0 : lineIndices[restore - 1] + 1)) {
-      // Rounding at a row boundary sometimes leaves a pixel of the previous
-      // row on screen. Preserving that key would insert the entire note below it.
-      jumpToLine(restore, false, 0);
-      return;
-    }
-    const line = previous.topNote;
-    // If the first visible key itself was removed, anchor to its lyric.
-    // Leave a still-visible title or overview alone.
-    if (!following && line >= 0 && line < lineIndices.length &&
-      lineIndices[line] === (line === 0 ? 0 : lineIndices[line - 1] + 1) &&
-      (line > 0 || list.getAbsoluteLastScrollOffset() >= list.getFirstItemOffset())) {
-      jumpToLine(line, false, 0);
-      hiddenNote.current = line;
-    }
-  }, [first, following, jumpToLine, last, lineIndices, topNote]);
+    if (!list || following || !lineIndices || !previous.lineIndices || previous.lineIndices === lineIndices) return;
+    const line = previous.line;
+    if (line < 0 || line >= previous.lineIndices.length || line >= lineIndices.length) return;
+    if (line === 0 && list.getAbsoluteLastScrollOffset() < list.getFirstItemOffset()) return;
+    const hasNote = (indices: readonly number[]) => indices[line] > (line ? indices[line - 1] + 1 : 0);
+    const removedVisibleNote = previous.topNote === line && !hasNote(lineIndices);
+    const addedBeforeFirstLine = !hasNote(previous.lineIndices) && hasNote(lineIndices);
+    if (removedVisibleNote || addedBeforeFirstLine) jumpToLine(line, false, 0);
+  }, [following, jumpToLine, lineIndices, topNote, visibleAnchor]);
 
   // A plain tap must neither restart the first follow delay nor scroll a
   // second time. Only an actual drag can pause automatic tracking.
@@ -185,7 +174,6 @@ export default function useTracking(activeIndex: number, opening: Opening = "non
   }, [autoFollow, handleMoveToCurrent]);
   const handleDrag = () => {
     userScrolled.current = true;
-    hiddenNote.current = undefined;
     // A fresh object also restarts the 700ms delay after an early cancellation.
     setDrag({ touching: contact.current });
     setHold(null);
