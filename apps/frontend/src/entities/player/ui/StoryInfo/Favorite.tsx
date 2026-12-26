@@ -1,6 +1,6 @@
 import type { SetFavoriteInput, SetFavoriteOutput } from "@lymo/schemas/functions";
 import { useMutation, useMutationState, useQuery } from "@tanstack/react-query";
-import { Alert, Text, TouchableOpacity } from "react-native";
+import { Text, TouchableOpacity } from "react-native";
 
 import { retryTransient } from "@/core/callableRecovery";
 import { userMutation } from "@/core/functions";
@@ -8,6 +8,7 @@ import { localActivity } from "@/entities/activity/activityStore";
 import { useUserStore } from "@/entities/auth/model/userStore";
 import updateCachedStoryStats from "@/entities/story/utils/updateCachedStoryStats";
 import Glyph from "@/shared/components/Glyph";
+import { showMessage } from "@/shared/components/Prompt";
 import { colors } from "@/shared/constants/colors";
 
 import getFavorite from "../../apis/getFavorite";
@@ -49,8 +50,9 @@ export default function Favorite({ storyId, favoriteCount }: FavoriteProps) {
     },
     onError: async (_error, { uid, input }, _context, { client }) => {
       const result = await reconcileFavorite(client, input.storyId, uid, input.favorite);
-      if (result === "failed") Alert.alert("좋아요를 저장하지 못했어요.", "잠시 후 다시 시도해주세요.");
-      if (result === "unknown") Alert.alert("좋아요 저장 여부를 확인하지 못했어요.", "연결되면 상태를 다시 확인해주세요.");
+      if (result === "confirmed" && input.favorite) localActivity("like");
+      if (result === "failed") showMessage("좋아요를 저장하지 못했어요.", "잠시 후 다시 시도해주세요.");
+      if (result === "unknown") showMessage("좋아요 저장 여부를 확인하지 못했어요.", "연결되면 상태를 다시 확인해주세요.");
     },
   });
 

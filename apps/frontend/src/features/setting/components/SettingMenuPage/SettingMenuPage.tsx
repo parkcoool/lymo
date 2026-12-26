@@ -1,7 +1,7 @@
 import ExpoConstants from "expo-constants";
 import { router } from "expo-router";
 import { useState } from "react";
-import { Alert, ScrollView, Text, View } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useShelf } from "@/entities/library/ShelfProvider";
@@ -11,6 +11,7 @@ import { SettingItem, SettingToggleItem } from "@/entities/setting/ui/SettingIte
 import { modes, sizes } from "@/entities/setting/utils/reading";
 import Glyph from "@/shared/components/Glyph";
 import Notice from "@/shared/components/Notice";
+import { showPrompt } from "@/shared/components/Prompt";
 
 import SettingsStatus from "../SettingsStatus";
 
@@ -28,10 +29,10 @@ export default function SettingMenuPage() {
       dispatch({ type: "history", enabled });
       return;
     }
-    Alert.alert("최근 기록을 끌까요?", "이 기기에서 최근에 본 곡과 읽던 위치가 지워져요. 좋아요와 저장한 가사, 표현은 그대로 남아요.", [
-      { text: "취소", style: "cancel" },
-      { text: "끄고 삭제", style: "destructive", onPress: () => dispatch({ type: "history", enabled: false }) },
-    ]);
+    showPrompt({
+      title: "최근 기록을 끌까요?", message: "최근에 본 곡과 읽던 위치가 지워져요. 좋아요와 저장한 가사, 표현은 그대로 남아요.",
+      tone: "remove", confirm: "끄고 삭제", onConfirm: () => dispatch({ type: "history", enabled: false }),
+    });
   };
   return (
     <SafeAreaView style={styles.container} edges={["left", "right", "bottom"]}>

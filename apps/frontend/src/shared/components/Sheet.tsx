@@ -1,5 +1,6 @@
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { Modal, PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { colors } from "@/shared/constants/colors";
@@ -11,28 +12,36 @@ export default function Sheet({ title, onClose, children, tall = false }: {
   title: string; onClose: () => void; children: ReactNode; tall?: boolean;
 }) {
   const { top, bottom } = useSafeAreaInsets();
-  const handle = PanResponder.create({
-    onMoveShouldSetPanResponder: (_, gesture) => gesture.dy > 8 && gesture.dy > Math.abs(gesture.dx),
-    onPanResponderRelease: (_, gesture) => {
-      if (gesture.dy > 40 || (gesture.dy > 14 && gesture.vy > 0.7)) onClose();
-    },
-  });
+  const drag = useSharedValue(0);
+  const handle = useMemo(() => {
+    const restore = () => { drag.value = withTiming(0, { duration: 160, easing: Easing.out(Easing.quad) }); };
+    return PanResponder.create({
+      onMoveShouldSetPanResponder: (_, gesture) => gesture.dy > 8 && gesture.dy > Math.abs(gesture.dx),
+      onPanResponderMove: (_, gesture) => { drag.value = Math.max(0, gesture.dy); },
+      onPanResponderTerminate: restore,
+      onPanResponderRelease: (_, gesture) => {
+        if (gesture.dy > 68 || (gesture.dy > 14 && gesture.vy > 0.7)) onClose();
+        else restore();
+      },
+    });
+  }, [drag, onClose]);
+  const sheetPosition = useAnimatedStyle(() => ({ transform: [{ translateY: drag.value }] }));
   return (
     <Modal visible transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
       <View style={[styles.backdrop, { paddingTop: top + 14 }]}>
         <Pressable style={StyleSheet.absoluteFill} accessible={false} onPress={onClose} />
-        <View accessibilityViewIsModal style={[styles.sheet, tall && styles.tall, { paddingBottom: bottom + 10 }]}>
+        <Animated.View accessibilityViewIsModal style={[styles.sheet, tall && styles.tall, sheetPosition, { paddingBottom: bottom + 10 }]}>
           <View {...handle.panHandlers}>
-          <View style={styles.handle} />
-          <View style={styles.top}>
-            <Text style={styles.title} accessibilityRole="header">{title}</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel="닫기" style={styles.close} onPress={onClose}>
-              <Glyph name="close" size={24} color={colors.white} />
-            </Pressable>
-          </View>
+            <View style={styles.handle} />
+            <View style={styles.top}>
+              <Text style={styles.title} accessibilityRole="header">{title}</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel="닫기" style={styles.close} onPress={onClose}>
+                <Glyph name="close" size={24} color={colors.white} />
+              </Pressable>
+            </View>
           </View>
           {children}
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );

@@ -1,7 +1,8 @@
 import type { GroundedFact } from "@lymo/schemas/doc";
 import { useMemo, useState } from "react";
-import { Alert, Linking, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { Linking, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 
+import { showMessage } from "@/shared/components/Prompt";
 import { colors } from "@/shared/constants/colors";
 
 import getDisplayableGroundedFacts from "../../utils/getDisplayableGroundedFacts";
@@ -41,7 +42,7 @@ export default function GroundedSources({ facts, lightBackground = false, style,
               accessibilityHint="브라우저에서 열기"
               style={styles.source}
               onPress={() => {
-                void Linking.openURL(url).catch(() => Alert.alert("출처 링크를 열지 못했어요."));
+                void Linking.openURL(url).catch(() => showMessage("출처 링크를 열지 못했어요."));
               }}
             >
               <Text style={[styles.link, { color }]}>{title ?? hostname}</Text>

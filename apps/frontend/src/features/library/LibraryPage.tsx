@@ -2,7 +2,7 @@ import type { FavoriteItem, FavoritePage, FavoritePageInput } from "@lymo/schema
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { callable } from "@/core/functions";
@@ -12,6 +12,7 @@ import { clipKey, visitKey, type Clip, type Visit } from "@/entities/library/she
 import { useShelf } from "@/entities/library/ShelfProvider";
 import Glyph from "@/shared/components/Glyph";
 import Notice from "@/shared/components/Notice";
+import { showPrompt } from "@/shared/components/Prompt";
 import ScreenTitle from "@/shared/components/ScreenTitle";
 import TabStrip from "@/shared/components/TabStrip";
 import TrackRow from "@/shared/components/TrackRow";
@@ -86,11 +87,11 @@ export default function LibraryPage() {
   const clear = () => {
     if (category === "favorite") return;
     const name = category === "recent" ? "최근 기록" : "저장한 " + labels[category];
-    Alert.alert(name + " 전체 삭제", "이 기기에서 " + name + "을 모두 지울까요? 되돌릴 수 없어요.", [
-      { text: "취소", style: "cancel" },
-      { text: "전체 삭제", style: "destructive", onPress: () =>
-        dispatch(category === "recent" ? { type: "forget" } : { type: "deleteClips", kind: category }) },
-    ]);
+    showPrompt({
+      title: name + " 전체 삭제", message: "이 기기에서 " + name + (category === "line" ? "를" : "을") + " 모두 지울까요? 되돌릴 수 없어요.",
+      tone: "remove", confirm: "전체 삭제", onConfirm: () =>
+        dispatch(category === "recent" ? { type: "forget" } : { type: "deleteClips", kind: category }),
+    });
   };
   const spinner = <ActivityIndicator style={styles.spinner} color={colors.accent} />;
   const empty = () => {
@@ -108,10 +109,10 @@ export default function LibraryPage() {
   };
   const row = (item: Entry) => {
     if ("kind" in item) return <ReadingCard clip={item} remove={() =>
-      Alert.alert("저장을 취소할까요?", item.text, [
-        { text: "닫기", style: "cancel" },
-        { text: "저장 취소", style: "destructive", onPress: () => dispatch({ type: "removeClip", clip: item }) },
-      ])} />;
+      showPrompt({
+        title: "저장을 취소할까요?", message: item.text, tone: "remove", confirm: "저장 취소", cancel: "닫기",
+        onConfirm: () => dispatch({ type: "removeClip", clip: item }),
+      })} />;
     const detail = [item.language === "ko" ? "한국어 해석" : "영어 해석"];
     if ("viewedAt" in item) {
       if (item.pending) detail.push("해석 확인하기");

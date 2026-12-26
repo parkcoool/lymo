@@ -1,5 +1,6 @@
-import { memo } from "react";
+import { memo, useEffect } from "react";
 import { StyleSheet, View } from "react-native";
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import Svg, { Circle, Defs, G, LinearGradient, Path, RadialGradient, Stop } from "react-native-svg";
 
 import { colors } from "@/shared/constants/colors";
@@ -45,8 +46,16 @@ export default Vinyl;
 export function Sleeve({ size, uri, title, sample, fallback }: {
   size: number; title: string; uri?: string; sample?: boolean; fallback?: number;
 }) {
+  const reveal = useSharedValue(0);
+  useEffect(() => {
+    reveal.value = 0;
+    reveal.value = withTiming(1, { duration: 430, easing: Easing.out(Easing.cubic) });
+  }, [reveal, title]);
+  const disc = useAnimatedStyle(() => ({
+    transform: [{ translateX: (reveal.value - 1) * size * 0.45 }, { rotate: (reveal.value - 1) * 22 + "deg" }],
+  }));
   return <View style={{ width: size * 1.46, height: size, justifyContent: "center" }} pointerEvents="none">
-    <View style={styles.disc}><Vinyl size={size * 0.975} /></View>
+    <Animated.View style={[styles.disc, disc]}><Vinyl size={size * 0.975} /></Animated.View>
     <View style={styles.sleeve}>
       <Artwork title={title} uri={uri} size={size} sample={sample} fallback={fallback} radius={size * 0.046} />
       <View style={[styles.lamination, { borderRadius: size * 0.046 }]} />

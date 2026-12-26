@@ -360,6 +360,8 @@ function loadHomeConnect(frequency, insightConsent = false, ready = true) {
           return { router: { push: (location) => events.push(location.pathname) } };
         case "modules/media-insight-service":
           return { default: { requestPostNotificationPermission: () => events.push("permission") } };
+        case "@/entities/activity/activityStore":
+          return { localActivity: (event) => assert.equal(event, "connect") };
         case "@/entities/deviceMedia/hooks/useCheckNotificationListenerPermission":
           return { default: () => true };
         case "@/entities/deviceMedia/models/deviceMediaStore":

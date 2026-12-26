@@ -11,6 +11,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   owner: "parkcool",
   scheme: "lymoapp",
   platforms: ["android"],
+  userInterfaceStyle: "dark",
+  backgroundColor: "#0E0E10",
+  primaryColor: "#FFA078",
   icon: "./assets/icon.png",
   splash: {
     backgroundColor: "#0E0E10",

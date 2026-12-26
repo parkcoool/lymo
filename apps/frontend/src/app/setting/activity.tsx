@@ -1,6 +1,6 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { useState } from "react";
-import { Alert, ImageBackground, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ImageBackground, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useLocalActivity } from "@/entities/activity/activityStore";
@@ -9,6 +9,7 @@ import { SettingToggleItem } from "@/entities/setting/ui/SettingItem";
 import { moonArt } from "@/shared/components/Artwork";
 import Glyph from "@/shared/components/Glyph";
 import Notice from "@/shared/components/Notice";
+import { showPrompt } from "@/shared/components/Prompt";
 import { colors } from "@/shared/constants/colors";
 import { face } from "@/shared/constants/type";
 
@@ -29,9 +30,10 @@ export default function Activity() {
   const [detail, setDetail] = useState(false);
   const { sum, activeDays, days } = summarize(week, calendarDay());
   const high = Math.max(1, ...days.map(d => d.reads));
-  const disable = () => Alert.alert("통계를 끌까요?", "이 기기에 저장된 통계를 모두 지워요. 보관함과 최근 감상 기록은 그대로 남아요.", [
-    { text: "취소", style: "cancel" }, { text: "끄고 삭제", style: "destructive", onPress: week.clear },
-  ]);
+  const disable = () => showPrompt({
+    title: "통계를 끌까요?", message: "이 기기에 저장된 통계를 모두 지워요. 보관함과 최근 감상 기록은 그대로 남아요.",
+    tone: "remove", confirm: "끄고 삭제", onConfirm: week.clear,
+  });
   return <SafeAreaView style={styles.page} edges={["left", "right", "bottom"]}>
     <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       {!week.enabled ? <ImageBackground style={styles.feature} source={moonArt}>

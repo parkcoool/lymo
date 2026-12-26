@@ -15,6 +15,7 @@ import { DeviceMediaProvider } from "@/entities/deviceMedia/models/deviceMediaSt
 import SyncDeviceMediaProvider from "@/entities/deviceMedia/ui/SyncDeviceMediaProvider";
 import { ShelfProvider } from "@/entities/library/ShelfProvider";
 import { SettingProvider } from "@/entities/setting/models/settingStore";
+import PromptHost from "@/shared/components/Prompt";
 import { colors } from "@/shared/constants/colors";
 import { WindowFocusProvider } from "@/shared/hooks/useWindowFocus";
 import { SyncProvider } from "@/shared/models/syncStore";
@@ -77,6 +78,7 @@ export default function RootLayout() {
                               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
                             </Stack>
                           </ShelfProvider>
+                          <PromptHost />
                         </WindowFocusProvider>
                       </View>
                     </SyncDeviceMediaProvider>

@@ -1,8 +1,10 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, AppState } from "react-native";
+import { AppState } from "react-native";
 
 import MediaInsightServiceModule from "modules/media-insight-service";
+
+import { showMessage, showPrompt } from "@/shared/components/Prompt";
 
 import type { Setting } from "../models/types";
 import convertSettingToJSON from "../utils/convertSettingToJSON";
@@ -20,7 +22,7 @@ function applyInsightSetting(setting: Setting) {
     MediaInsightServiceModule.applySettings(enabled, notificationFrequency, language);
     return true;
   } catch {
-    Alert.alert("인사이트 알림 설정을 적용하지 못했어요.");
+    showMessage("인사이트 알림 설정을 적용하지 못했어요.");
     return false;
   }
 }
@@ -77,10 +79,10 @@ export default function useHandleSetting() {
       .catch(() => {
         if (JSON.stringify(convertSettingToJSON(latest.current)) !== serialized) return;
         dirty.current = true;
-        Alert.alert("설정을 저장하지 못했어요.", "저장을 다시 시도할 수 있어요.", [
-          { text: "닫기", style: "cancel" },
-          { text: "다시 시도", onPress: flushSettings },
-        ]);
+        showPrompt({
+          title: "설정을 저장하지 못했어요", message: "변경한 설정을 기기에 다시 저장할 수 있어요.",
+          confirm: "다시 시도", cancel: "닫기", onConfirm: flushSettings,
+        });
       });
   }, []);
 
