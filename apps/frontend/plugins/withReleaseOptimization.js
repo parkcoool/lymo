@@ -29,7 +29,14 @@ module.exports = function withReleaseOptimization(config) {
       /getDefaultProguardFile\((['"])proguard-android\.txt\1\)/,
       'getDefaultProguardFile("proguard-android-optimize.txt")'
     );
-    if (!mod.modResults.contents.includes("proguard-android-optimize.txt")) {
+    const extra = "../../config/expo-records.pro";
+    if (!mod.modResults.contents.includes(extra)) {
+      mod.modResults.contents = mod.modResults.contents.replace(
+        /(proguardFiles\s+getDefaultProguardFile\(["']proguard-android-optimize\.txt["']\))/,
+        `$1, "${extra}"`
+      );
+    }
+    if (!mod.modResults.contents.includes(extra) || !mod.modResults.contents.includes("proguard-android-optimize.txt")) {
       throw new Error("Review the Android release optimizer after changing the Expo template.");
     }
     return mod;

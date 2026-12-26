@@ -1,6 +1,8 @@
 // Inspect the artifact that Play analyzes. Requires unzip and Node 22.
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
 import { resolve } from "node:path";
+import { createInterface } from "node:readline";
 
 const bundle = resolve(process.argv[2] || "apps/frontend/android/app/build/outputs/bundle/release/app-release.aab");
 const unzip = (...args) => execFileSync("unzip", args, { encoding: "utf8", maxBuffer: 8 * 1024 * 1024 });
@@ -20,3 +22,17 @@ for (const metric of ["Shrinking", "Optimization", "Obfuscation"]) {
   }
   console.log(`R8 ${version}  ${metric} ${(100 - excluded).toFixed(2)}%`);
 }
+
+// The optimized app can fail before the first screen if these move. Stream
+// the mapping so the full text never needs to be materialized in CI.
+const required = new Set(["Field", "Required"].map(name => {
+  const type = "expo.modules.kotlin.records." + name;
+  return `${type} -> ${type}:`;
+}));
+const mapping = spawn("unzip", ["-p", bundle, map], { stdio: ["ignore", "pipe", "inherit"] });
+const closed = once(mapping, "close");
+const lines = createInterface({ input: mapping.stdout, crlfDelay: Infinity });
+lines.on("line", line => required.delete(line));
+const [status] = await closed;
+if (status !== 0 || required.size) throw new Error("Check Expo annotation rules: " + [...required].join(", "));
+console.log("Expo record annotation names preserved");
