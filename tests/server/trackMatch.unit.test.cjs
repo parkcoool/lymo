@@ -136,3 +136,26 @@ test("a single artist search still ranks the complete Spotify credits first", ()
   const artist = { ...track, artists: [{ name: "Alice" }] };
   assert.equal(chooseSpotifyTrack([artist, band], { ...query, artist: "Alice, Bob" }), band);
 });
+
+test("the same guest can move between the title and artist list, while conflicting credits never match", () => {
+  const wanted = { ...query, title: "Home (feat. Alice)", artist: "Lead" };
+  const wrong = { ...track, name: "Home", artists: [{ name: "Lead" }, { name: "Bob" }] };
+  const right = { ...wrong, artists: [{ name: "Lead" }, { name: "Alice" }], duration_ms: 91_000 };
+  assert.equal(chooseSpotifyTrack([wrong, right], wanted), right);
+  assert.equal(chooseSpotifyTrack([wrong], wanted), null);
+  assert.equal(chooseSpotifyTrack([right], { ...wanted, artist: "Lead, Alice" }), right);
+  const reversed = { ...right, artists: [...right.artists].reverse() };
+  assert.equal(chooseSpotifyTrack([reversed], { ...query, title: "Home", artist: "Lead, Alice" }), reversed);
+  assert.equal(chooseSpotifyTrack([reversed, right], wanted), right);
+});
+
+test("punctuation inside one Spotify band name does not create an individual artist", () => {
+  const band = { ...track, artists: [{ name: "North, Moon & Sun" }] };
+  const other = { ...track, artists: [{ name: "North, Sea & Clouds" }] };
+  const wanted = { ...query, artist: band.artists[0].name };
+  assert.equal(chooseSpotifyTrack([other], wanted), null);
+  assert.equal(chooseSpotifyTrack([other, band], wanted), band);
+  const dual = { ...input, artist: "North", artists: [wanted.artist] };
+  assert.equal(chooseSyncedLyrics([{ ...lyrics, artistName: other.artists[0].name }], dual), null);
+  assert.equal(chooseSyncedLyrics([{ ...lyrics, artistName: wanted.artist }], dual).artist, wanted.artist);
+});

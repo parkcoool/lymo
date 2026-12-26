@@ -73,7 +73,7 @@ export function chooseSyncedLyrics(candidates: unknown, input: z.infer<typeof Se
     const text = candidate.syncedLyrics;
     if (!text || text.length > 40_000) return [];
 
-    const score = scoreTrack(candidate.name, [candidate.artistName], candidate.duration);
+    const score = scoreTrack(candidate.name, candidate.artistName, candidate.duration);
     return score < 0 ? [] : [{ candidate, text, score }];
   });
   ranked.sort((a, b) => b.score - a.score);

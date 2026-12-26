@@ -18,41 +18,51 @@ function titleParts(text: string) {
   const title = normalize(raw.replace(credit, " ")).replace(/\bver\b/g, "version").replace(/\bpt\b/g, "part");
   return {
     full: normalize(raw), title,
-    guest: guest ? normalize(guest) : undefined,
+    guest,
     version: (title.match(recording) ?? []).map(value => value.trim()).join(" "),
   };
 }
 
-function credits(names: string[]) {
-  const parts = names.flatMap(name => name.split(/[,;、]|\s&\s|\b(?:feat(?:uring)?|ft)\.?\s+/i))
-    .map(normalize).filter(Boolean);
-  return { full: parts.join(" "), lead: parts[0] ?? "" };
+// Spotify supplies an array with real artist boundaries. Only split free-form media metadata.
+function credits(names: string | string[], guest?: string) {
+  const split = (text: string) => text.split(/[,;、]|\s&\s|\b(?:feat(?:uring)?|ft)\.?\s+/i);
+  const primary = Array.isArray(names) ? names : split(names);
+  const combined = [...primary, ...(guest ? split(guest) : [])];
+  const parts = [...new Set(combined.map(normalize).filter(Boolean))];
+  return { ordered: parts.join(" "), members: [...parts].sort().join("\n"), parts };
+}
+
+type Credits = ReturnType<typeof credits>;
+
+function compareCredits(wanted: Credits, other: Credits) {
+  if (!wanted.ordered || !other.ordered) return -1;
+  if (wanted.ordered === other.ordered) return 1;
+  if (wanted.members === other.members) return 0.99;
+  // A media app can omit collaborators. Do not replace an explicit guest with a different one.
+  const subset = (a: Credits, b: Credits) => a.parts.every(name => b.parts.includes(name));
+  if (subset(wanted, other) || subset(other, wanted)) return 0.9;
+  if (wanted.parts.length > 1 && other.parts.length > 1) return -1;
+  return calculateSimilarity(wanted.ordered, other.ordered);
 }
 
 // Scores are for ranking candidates from the same query. A negative score rules a candidate out.
-export function createTrackScorer(query: TrackSearch, tolerance: number, expectedArtists = [query.artist]) {
+export function createTrackScorer(query: TrackSearch, tolerance: number, expectedArtists?: string[]) {
   const wanted = titleParts(query.title);
-  const artist = credits(expectedArtists);
-  return (name: string, artists: string[], duration: number) => {
+  const artist = credits(expectedArtists ?? query.artist, wanted.guest);
+  return (name: string, artists: string | string[], duration: number) => {
     const difference = Math.abs(duration - query.durationInSeconds);
     if (difference > tolerance) return -1;
     const candidate = titleParts(name);
     if (!candidate.title || candidate.version !== wanted.version) return -1;
-    if (candidate.guest && wanted.guest && candidate.guest !== wanted.guest) return -1;
     const titleScore = Math.max(
       calculateSimilarity(candidate.full, wanted.full),
       calculateSimilarity(candidate.title, wanted.title) * 0.92
     );
     if (titleScore < 0.72) return -1;
-    const other = credits(artists);
-    if (!other.full) return -1;
-    const artistScore = Math.max(
-      calculateSimilarity(artist.full, other.full),
-      calculateSimilarity(artist.lead, other.lead)
-    );
+    const artistScore = compareCredits(artist, credits(artists, candidate.guest));
     if (artistScore < 0.7) return -1;
     // Duration is rounded to seconds. Put unambiguous matches ahead of partial credits.
-    const exact = candidate.title === wanted.title && candidate.guest === wanted.guest && other.full === artist.full;
+    const exact = candidate.title === wanted.title && artistScore >= 0.99;
     return (exact ? 1 : 0) + titleScore * 0.5 + artistScore * 0.3 + (1 - difference / tolerance) * 0.2;
   };
 }
