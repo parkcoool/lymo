@@ -241,3 +241,21 @@ test("an explicit guest cannot be swapped with the lead artist", () => {
   assert.equal(chooseSpotifyTrack([reversed], wanted), null);
   assert.equal(chooseSpotifyTrack([reversed, correct], wanted), correct);
 });
+
+test("explicit roles are compared even when the guest is in the media artist field", () => {
+  const wanted = { ...query, title: "Home", artist: "Lead (feat. Guest)" };
+  const reversed = { ...track, name: "Home (feat. Lead)", artists: [{ name: "Guest" }] };
+  const correct = { ...track, name: "Home (feat. Guest)", artists: [{ name: "Lead" }] };
+  assert.equal(chooseSpotifyTrack([reversed], wanted), null);
+  assert.equal(chooseSpotifyTrack([reversed, correct], wanted), correct);
+  const candidate = { ...lyrics, name: "Home", artistName: "Guest feat. Lead" };
+  assert.equal(chooseSyncedLyrics([candidate], { ...input, title: "Home (feat. Guest)", artists: ["Lead"] }), null);
+});
+
+test("FT at the beginning of a name is not a featured-artist delimiter", () => {
+  const artist = "FT Harbor";
+  const group = { ...track, artists: [{ name: artist }] };
+  const other = { ...track, artists: [{ name: "Harbor" }] };
+  assert.equal(chooseSpotifyTrack([other], { ...query, artist }), null);
+  assert.equal(chooseSpotifyTrack([other, group], { ...query, artist }), group);
+});

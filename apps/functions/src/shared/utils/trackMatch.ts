@@ -4,6 +4,7 @@ import calculateSimilarity from "./calculateSimilarity";
 
 const nonNameCharacters = new RegExp("[^\\p{L}\\p{N}]+", "gu");
 const credit = /(?:[([]|\s[-–—]\s)\s*(?:feat(?:uring)?|ft)\.?\s+([^()[\]]+?)(?:[)\]]|(?=\s[-–—]\s|[([]|$))/iu;
+const featuring = /[\s([](?:feat(?:uring)?|ft)\.?\s+/i;
 const recording = /(?:^| )(?:live|acoustic|instrumental|remix|karaoke|sped up|slowed|[\p{L}]+ (?:version|버전)|(?:part|vol) \d+)(?= |$)/gu;
 
 function normalize(text: string) {
@@ -34,7 +35,7 @@ function credits(names: string | string[], guest: string | undefined, official: 
     // Split the unambiguous credit first. A band's punctuation and a trailing X belong
     // to its name when the whole segment is listed as an official artist.
     const separators = [
-      /(?:^|[\s([])(?:feat(?:uring)?|ft)\.?\s+/i,
+      featuring,
       /(?<![,;、&]) (?:x|×) /i,
       /[,;、]| & /,
     ];
@@ -44,23 +45,36 @@ function credits(names: string | string[], guest: string | undefined, official: 
     }
     return [normalized];
   };
-  const primary = Array.isArray(names) ? names.map(normalize) : split(names);
-  const parts = [...new Set([...primary, ...(guest ? split(guest) : [])].filter(Boolean))];
-  return { ordered: parts.join("\n"), members: [...parts].sort().join("\n"), parts };
+  // Explicit guests may be written in either the track title or the free-form artist field.
+  const artistFields = typeof names === "string" && !official.includes(normalize(names))
+    ? names.trim().split(featuring)
+    : [];
+  const primary = Array.isArray(names) ? names.map(normalize) : split(artistFields[0] ?? names);
+  const guests = new Set([...artistFields.slice(1), ...(guest ? [guest] : [])].flatMap(split).filter(Boolean));
+  const parts = [...new Set([...primary, ...guests].filter(Boolean))];
+  return { ordered: parts.join("\n"), members: [...parts].sort().join("\n"), parts, guests: [...guests] };
 }
 
 type Credits = ReturnType<typeof credits>;
 
-function subset(a: Credits, b: Credits) {
-  return a.parts.every(name => b.parts.includes(name));
+function subset(a: string[], b: string[]) {
+  return a.every(name => b.includes(name));
 }
 
 function compareCredits(wanted: Credits, other: Credits) {
   if (!wanted.ordered || !other.ordered) return -1;
+  // A credited artist may move into the full artist list but cannot swap roles with the lead.
+  const a = wanted.guests;
+  const b = other.guests;
+  if (a.length && b.length) {
+    const sameGuests = a.length === b.length && subset(a, b);
+    const moved = wanted.members === other.members && (subset(a, b) || subset(b, a));
+    if (!sameGuests && !moved) return -1;
+  }
   if (wanted.ordered === other.ordered) return 1;
   if (wanted.members === other.members) return 0.99;
-  // Missing guests are acceptable only with the same lead. Conflicting collaborators are not.
-  if (wanted.parts[0] === other.parts[0] && (subset(wanted, other) || subset(other, wanted))) return 0.9;
+  if (wanted.parts[0] === other.parts[0] &&
+    (subset(wanted.parts, other.parts) || subset(other.parts, wanted.parts))) return 0.9;
   if (wanted.parts.length > 1 || other.parts.length > 1) return -1;
   return calculateSimilarity(wanted.ordered, other.ordered);
 }
@@ -83,14 +97,6 @@ export function createTrackScorer(query: TrackSearch, tolerance: number, expecte
     const official = original ?? (Array.isArray(artists) ? artists.map(normalize) : []);
     const left = credits(expectedArtists ?? query.artist, wanted.guest, official);
     const right = credits(artists, candidate.guest, official);
-    // Title credits can move into the structured artist list. If both versions explicitly
-    // name guests, accept that move only if the combined credits agree.
-    if (wanted.guest && candidate.guest) {
-      const a = credits(wanted.guest, undefined, official);
-      const b = credits(candidate.guest, undefined, official);
-      const moved = left.members === right.members && (subset(a, b) || subset(b, a));
-      if (a.members !== b.members && !moved) return -1;
-    }
     const artistScore = compareCredits(left, right);
     if (artistScore < 0.7) return -1;
     // Duration is rounded to seconds. Put unambiguous matches ahead of partial credits.
