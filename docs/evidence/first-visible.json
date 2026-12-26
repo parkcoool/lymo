@@ -38,6 +38,52 @@
       "savedMs": 36739,
       "stages": 5,
       "notes": "READY"
+    },
+    {
+      "versionCode": 72,
+      "start": "connectButton",
+      "trackDurationMs": 684,
+      "openingDurationMs": 1402,
+      "openingState": "queued",
+      "openingLogOffsetMs": 6355,
+      "firstVisibleSampleMs": [
+        7843,
+        8169
+      ],
+      "visibleByMs": 8169,
+      "manualScrollBeforeObservation": false,
+      "savedMs": 44062,
+      "stages": 5,
+      "notes": "READY",
+      "confirmedMs": 8592,
+      "followUpSamples": [
+        {
+          "sampleEndMs": 11170,
+          "overviewDetected": true
+        },
+        {
+          "sampleEndMs": 12632,
+          "overviewDetected": true
+        },
+        {
+          "sampleEndMs": 14428,
+          "overviewDetected": false
+        },
+        {
+          "sampleEndMs": 15998,
+          "overviewDetected": false
+        }
+      ]
+    }
+  ],
+  "lookupFailures": [
+    {
+      "versionCode": 72,
+      "start": "connectButton",
+      "trackDurationMs": 3186,
+      "error": "TRACK_LOOKUP_FAILED",
+      "storyRequested": false,
+      "readingTimeMs": null
     }
   ]
 }

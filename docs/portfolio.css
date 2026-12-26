@@ -159,6 +159,30 @@ output { color: var(--sea); font-weight: 700 }
 .story .stack { margin-top: 1.3em; font-weight: 720; font-size: .92rem; color: var(--teal) }
 .stack span { font-weight: 550; margin-left: .25em }
 .stack b { margin: 0 .65em; font-weight: 400 }
+.timings { --limit: 60000; --goal: calc(100% * 10000 / var(--limit)); margin-top: 24px; border-top: 1px solid #b3c8be; color: #244136 }
+.timings summary { cursor: pointer; padding: 17px 0 8px; font-size: 1.04rem; font-weight: 700; color: var(--teal) }
+.timings summary:hover { text-decoration: underline; text-underline-offset: .25em }
+.timings p { font-size: .9rem }
+.timings .scale { margin: 28px 0 0; position: relative; display: flex; justify-content: space-between; font-size: .8rem }
+.scale span:nth-child(2) { position: absolute; left: var(--goal); padding-left: 5px; color: var(--teal); font-weight: 700 }
+.timings ul { margin: 6px 0 24px; padding: 0; list-style: none }
+.timings li { display: grid; grid-template-columns: 1fr auto auto; align-items: baseline; gap: 8px 24px; padding: 13px 0 10px; font-size: .92rem }
+.timings li span { font-size: .93em }
+.timings li span:first-of-type { color: #0b5d49 }
+.timings li b { display: inline-block; min-width: 4.7em; text-align: end; font-weight: 690 }
+.timings li i { grid-row: 1; grid-column: 1 / -1; position: relative; height: 12px; border-radius: 10px;
+  background: linear-gradient(to right, #106a53 calc(100% * var(--first) / var(--limit)), #81978f 0 calc(100% * var(--saved) / var(--limit)), #cfddd6 0) }
+.timings li i::after { content: ""; position: absolute; top: -6px; bottom: -6px; left: var(--goal); border-left: 2px dashed #1b302c }
+@media screen and (max-width: 620px) {
+  .timings li { grid-template-columns: auto 1fr; gap: 5px 10px }
+  .timings li strong { grid-column: 1 / -1 }
+  .timings li span { font-size: .85em; justify-self: start }
+  .timings li span + span { justify-self: end }
+  .timings li b { min-width: 0 }
+}
+@media screen and (max-width: 375px) {
+  .timings li b { display: block; text-align: left; font-size: 1.12em }
+}
 .checks { margin-top: 45px }
 .checks dl { margin-top: 17px; border-bottom: 1px solid var(--rule) }
 .checks dl > div { display: grid; grid-template-columns: 130px 1fr; border-top: 1px solid var(--rule); padding: 16px 0 }

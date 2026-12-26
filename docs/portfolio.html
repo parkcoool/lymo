@@ -107,16 +107,40 @@
         <article><span>03</span><h3>결과 다시 읽기</h3><p>서버에서 결과를 확인합니다. 실제 실패와 아직 확인할 수 없는 상황을 나눠 안내합니다.</p></article>
       </div>
       <div class="story">
-        <h3>문단 해설이 실패해도 먼저 나온 번역은 남깁니다.</h3>
-        <p>첫 문장을 먼저 보여 주고, 가사로 이동하기 전에 5초간 읽을 시간을 둡니다. 전체 해석은 다섯 단계로 나눠 저장합니다. 문단 해설이 실패해도 개요와 번역을 읽고 실패한 부분만 다시 요청할 수 있습니다.</p>
+        <h3>첫 문장을 읽을 시간은 어떻게 확보했을까요?</h3>
+        <p>재생 중인 줄로 자동 이동하면서 해석이 화면 밖으로 밀렸습니다. 이제 새 해석은 첫 문장부터 보여 줍니다. 5초간 읽을 시간을 둔 뒤 가사를 따라갑니다. 문단 해설이 실패해도 개요와 번역은 남습니다.</p>
         <p class="stack">Realtime Database <span>진행 상황</span> <b aria-hidden="true">/</b> Firestore <span>완료된 해석</span></p>
+        <details class="timings web" open>
+          <summary>첫 문장은 10초 안에 보였을까?</summary>
+          <p>갤럭시 S25에서 YouTube Music으로 새 곡을 연동했습니다. 초록색은 연동을 시작한 뒤 첫 문장이 보이기까지 걸린 시간입니다. 그 뒤부터 전체 해석 저장까지는 회색으로 표시했습니다.</p>
+          <div class="scale" aria-hidden="true"><span>0초</span><span>10초 목표</span><span>60초</span></div>
+          <ul>
+            <li>
+              <strong>1.0.1 · 곡 A</strong>
+              <span>첫 문장 <b>9.092초</b></span><span>전체 저장 <b>50.176초</b></span>
+              <i aria-hidden="true" style="--first: 9092; --saved: 50176"></i>
+            </li>
+            <li>
+              <strong>1.0.1 · 곡 B</strong>
+              <span>첫 문장 <b>20.498초</b></span><span>전체 저장 <b>36.739초</b></span>
+              <i aria-hidden="true" style="--first: 20498; --saved: 36739"></i>
+            </li>
+            <li>
+              <strong>1.0.2 · 곡 C</strong>
+              <span>첫 문장 <b>8.169초</b></span><span>전체 저장 <b>44.062초</b></span>
+              <i aria-hidden="true" style="--first: 8169; --saved: 44062"></i>
+            </li>
+          </ul>
+          <p><strong>곡 B는 10초를 넘겼습니다.</strong> 서버는 2.8초 만에 문장을 보냈지만 화면을 직접 움직인 뒤에야 읽을 수 있었습니다. 자동 이동을 늦춘 뒤 곡 C에서는 가만히 있어도 첫 문장이 보였습니다.</p>
+          <p>곡 A와 B는 연동 링크로 열었고 곡 C는 홈에서 연동 버튼을 눌렀습니다. 곡과 측정 조건이 달라 버전별 평균으로 비교할 수 없습니다. 곡 조회에서 멈춘 1.0.2의 다른 한 건은 표시 시간이 없어 그래프에서 뺐습니다.</p>
+        </details>
       </div>
       <div class="checks">
         <h3>어떻게 확인했나요?</h3>
         <dl>
           <div><dt>자동 검사</dt><dd>앱과 서버 단위 테스트 159개, Firebase 에뮬레이터 테스트 6개, Android 네이티브 테스트 3개를 통과했습니다.</dd></div>
           <div><dt>재생 연동</dt><dd>무음 재생으로 가사 이동과 이모지 저장을 확인했습니다. 같은 알림 요청 3건이 겹쳐도 테스트 모델은 한 번만 실행됐습니다.</dd></div>
-          <div><dt>출시 검증</dt><dd id="release-proof">갤럭시 S25의 Google Play 1.0.1(69)에서 YouTube Music을 연동했습니다. 외부 검색이 거절돼도 새 곡을 찾아 다섯 단계의 해석을 저장했습니다.</dd></div>
+          <div><dt>출시 검증</dt><dd id="release-proof">Google Play 1.0.2(72)를 갤럭시 S25에 설치해 YouTube Music 두 곡을 연동했습니다. 한 곡은 첫 문장이 8.169초 이내에 보였고 전체 해석은 44.062초에 저장됐습니다. 다른 한 곡은 조회에 실패했습니다.</dd></div>
         </dl>
       </div>
       <div class="contact"><strong>박시원</strong><a href="https://github.com/parkcoool">GitHub ↗</a><a href="https://play.google.com/store/apps/details?id=com.parkcool.lymoapp">Google Play ↗</a></div>
