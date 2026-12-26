@@ -14,6 +14,8 @@ export default function Option({ title, description, value, onPress, disabled }:
   return (
     <TouchableOpacity
       accessibilityRole="radio"
+      accessibilityLabel={title}
+      accessibilityHint={description}
       accessibilityState={{ checked: value, disabled }}
       onPress={onPress}
       style={[styles.option, disabled && styles.disabledOption]}

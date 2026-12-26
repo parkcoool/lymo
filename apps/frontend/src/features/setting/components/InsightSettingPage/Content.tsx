@@ -2,11 +2,11 @@ import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { View, Text, TouchableOpacity } from "react-native";
 
 import MediaInsightServiceModule from "modules/media-insight-service";
-import MediaNotificationListenerModule from "modules/media-notification-listener";
 
 import useCheckNotificationListenerPermission from "@/entities/deviceMedia/hooks/useCheckNotificationListenerPermission";
 import useCheckNotificationPermission from "@/entities/deviceMedia/hooks/useCheckNotificationPermission";
-import InsightAnimation from "@/entities/home/ui/InsightAnimation";
+import { requestMediaAccess } from "@/entities/deviceMedia/requestMediaAccess";
+import InsightPreview from "@/entities/home/ui/InsightPreview";
 import { useSettingStore } from "@/entities/setting/models/settingStore";
 import type { Setting } from "@/entities/setting/models/types";
 import getNotificationFrequencyText from "@/entities/setting/utils/getNotificationFrequencyText";
@@ -42,16 +42,16 @@ export default function Content() {
   return (
     <>
       <Text style={styles.description}>
-        인사이트 알림을 켜면 앱이 백그라운드에 있을 때도 곡 제목, 가수, 재생 길이를 서버로 보내요.
+        알림을 켜면 앱을 닫은 뒤에도 곡 제목, 가수, 재생 길이를 서버로 보내요. 알림은 설명이 준비된 곡에만 나와요.
       </Text>
 
       {!hasMediaAccess && (
         <View style={styles.permissionContainer}>
-          <Text style={styles.description}>곡을 감지하려면 시스템에서 알림 접근을 허용해주세요.</Text>
+          <Text style={styles.description}>재생 중인 곡을 찾으려면 알림 접근을 허용해 주세요.</Text>
           <TouchableOpacity
             accessibilityRole="button"
             style={styles.button}
-            onPress={() => MediaNotificationListenerModule.openNotificationListenerSettings()}
+            onPress={requestMediaAccess}
           >
             <Text style={styles.buttonText}>알림 접근 설정 열기</Text>
           </TouchableOpacity>
@@ -60,10 +60,10 @@ export default function Content() {
 
       {!granted && (
         <>
-          <InsightAnimation />
+          <InsightPreview />
           <View style={styles.permissionContainer}>
             <Text style={styles.description}>
-              알림을 받으려면 시스템에서 앱 알림과 인사이트 알림 채널을 켜주세요.
+              시스템에서 앱 알림과 인사이트 알림 채널을 켜 주세요.
             </Text>
             <TouchableOpacity
               accessibilityRole="button"

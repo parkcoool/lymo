@@ -1,26 +1,26 @@
 import type { Track } from "@lymo/schemas/doc";
+import type { Language } from "@lymo/schemas/shared";
 
 import { useUserStore } from "@/entities/auth/model/userStore";
-import { useSettingStore } from "@/entities/setting/models/settingStore";
 import useRequestStoryQuery from "@/entities/story/hooks/useRequestStoryQuery";
 import { getStoryPresentation, type PlayableStory } from "@/entities/story/utils/storyPresentation";
 import type { DeviceMedia } from "@/shared/types/DeviceMedia";
 
-import ErrorIndicator from "../ErrorIndicator";
 import PlayerView from "../PlayerView";
 
 interface StoryRequestProps {
   track: { id: string; data: Track };
   deviceMedia?: DeviceMedia;
   savedStory: PlayableStory | null;
+  language: Language;
+  initialLine?: number;
 }
 
-export default function StoryRequest({ track, deviceMedia, savedStory }: StoryRequestProps) {
+export default function StoryRequest({ track, deviceMedia, savedStory, language, initialLine }: StoryRequestProps) {
   const { user } = useUserStore();
-  const { setting } = useSettingStore();
   const { data, error, isFetching, retry } = useRequestStoryQuery(
     track,
-    setting.language,
+    language,
     user?.uid ?? "",
     savedStory === null || savedStory.data.sectionNotesStatus === "FAILED"
   );
@@ -31,12 +31,10 @@ export default function StoryRequest({ track, deviceMedia, savedStory }: StoryRe
     ? () => retry({ mode: "sectionNotes", attempt: sectionNotesAttempt })
     : undefined;
 
-  if (error && !result.hasReadableResult) {
-    return <ErrorIndicator error={error} retrying={isFetching} retry={retryAll} />;
-  }
-
   return (
     <PlayerView
+      language={language}
+      initialLine={initialLine}
       deviceMedia={deviceMedia}
       track={track}
       story={result.story}
@@ -46,6 +44,7 @@ export default function StoryRequest({ track, deviceMedia, savedStory }: StoryRe
         translationsReady: result.translationsReady,
         sectionNotesStatus: result.sectionNotesStatus,
         requestFailed: !!error && !result.isStored && !isFetching,
+        error: error ?? undefined,
         retryAll,
         retrySectionNotes,
       }}

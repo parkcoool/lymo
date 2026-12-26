@@ -69,13 +69,17 @@ export default function useTracking<Item>(activeIndex: number, opening: Opening 
     []
   );
 
-  const scrollToActive = useCallback(() => {
-    if (activeIndex < 0) return;
+  const jumpToLine = useCallback((index: number, animated = true) => {
+    if (index < 0) return;
     clearTimeout(retryTimer.current);
-    scrollTarget.current = activeIndex;
+    scrollTarget.current = index;
     retryCount.current = 0;
-    listRef.current?.scrollToIndex({ index: activeIndex, viewPosition: 0.3, animated: true });
-  }, [activeIndex]);
+    listRef.current?.scrollToIndex({ index, viewPosition: 0.3, animated });
+  }, []);
+
+  const scrollToActive = useCallback(() => {
+    jumpToLine(activeIndex);
+  }, [activeIndex, jumpToLine]);
 
   useEffect(() => {
     if (following) scrollToActive();
@@ -131,6 +135,9 @@ export default function useTracking<Item>(activeIndex: number, opening: Opening 
 
   return {
     listRef,
+    jumpToLine,
+    firstVisible: visible.last >= 0 ? visible.first : undefined,
+    following,
     handleViewableItemsChanged,
     handleScrollToIndexFailed,
     handleMoveToCurrent,

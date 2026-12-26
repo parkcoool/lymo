@@ -10,6 +10,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { UserProvider } from "@/entities/auth/model/userStore";
 import { DeviceMediaProvider } from "@/entities/deviceMedia/models/deviceMediaStore";
 import SyncDeviceMediaProvider from "@/entities/deviceMedia/ui/SyncDeviceMediaProvider";
+import { ShelfProvider } from "@/entities/library/ShelfProvider";
 import { SettingProvider } from "@/entities/setting/models/settingStore";
 import { colors } from "@/shared/constants/colors";
 import { WindowFocusProvider } from "@/shared/hooks/useWindowFocus";
@@ -53,11 +54,11 @@ export default function RootLayout() {
                         }}
                       >
                         <WindowFocusProvider>
-                          <Stack
-                            screenOptions={{
-                              contentStyle: { backgroundColor: "transparent" },
-                            }}
-                          />
+                          <ShelfProvider>
+                            <Stack screenOptions={{ contentStyle: { backgroundColor: colors.background } }}>
+                              <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+                            </Stack>
+                          </ShelfProvider>
                         </WindowFocusProvider>
                       </View>
                     </SyncDeviceMediaProvider>

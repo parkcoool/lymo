@@ -20,6 +20,9 @@ export default function SettingItem({
 }: SettingItemProps) {
   return (
     <TouchableOpacity
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityHint={description}
       style={[styles.wrapper, disabled && styles.disabledWrapper]}
       onPress={onPress}
       disabled={disabled}

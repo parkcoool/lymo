@@ -1,62 +1,50 @@
-import MaterialIcons from "@expo/vector-icons/MaterialIcons";
-import { ERROR_MESSAGES } from "@lymo/schemas/error";
-import { useRouter } from "expo-router";
-import { Text, TouchableOpacity, View } from "react-native";
+import { Stack, useRouter } from "expo-router";
+import { Pressable, ScrollView, StyleSheet, Text } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
-import KnownError from "@/shared/errors/KnownError";
-
-import { styles } from "./ErrorIndicator.styles";
+import { playerError } from "@/features/player/utils/playerError";
+import { suggestSearch } from "@/features/search/searchDraft";
+import Notice from "@/shared/components/Notice";
+import { colors } from "@/shared/constants/colors";
+import { useSyncStore } from "@/shared/models/syncStore";
 
 interface ErrorIndicatorProps {
   error: Error;
   retry?: () => Promise<void>;
   retrying?: boolean;
+  suggestion?: { title: string; artist?: string };
 }
 
-export default function ErrorIndicator({ error, retry, retrying }: ErrorIndicatorProps) {
+export default function ErrorIndicator({ error, retry, retrying, suggestion }: ErrorIndicatorProps) {
   const router = useRouter();
-
-  let message = "알 수 없는 오류가 발생했어요.";
-
-  if (error instanceof KnownError) {
-    message = ERROR_MESSAGES[error.code] ?? message;
-  } else if ("code" in error && typeof error.code === "string") {
-    const code = error.code.split("/").at(-1);
-    if (code === "unauthenticated") message = "앱 인증에 실패했어요. 잠시 후 다시 시도해주세요.";
-    if (code === "resource-exhausted") message = "요청이 많아요. 잠시 후 다시 시도해주세요.";
-    if (code === "unavailable" || code === "deadline-exceeded") {
-      message = "연결이 지연됐어요. 잠시 후 다시 시도해주세요.";
-    }
-  } else if (error.message) {
-    message = error.message;
-  }
-
+  const { setIsSynced } = useSyncStore();
+  const search = () => {
+    if (suggestion) suggestSearch(suggestion.title, suggestion.artist);
+    setIsSynced(false);
+    router.dismissTo("/search");
+  };
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <MaterialIcons name="error" size={60} style={styles.errorIcon} />
-        <Text style={styles.errorMessage}>{message}</Text>
-      </View>
-
-      <View style={styles.buttonContainer}>
-        <TouchableOpacity accessibilityRole="button" style={styles.button} onPress={() => router.replace("/")}>
-          <MaterialIcons name="home" size={20} style={styles.buttonIcon} />
-          <Text style={styles.buttonContent}>홈으로</Text>
-        </TouchableOpacity>
-
-        {retry && (
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityState={{ disabled: retrying, busy: retrying }}
-            disabled={retrying}
-            style={styles.button}
-            onPress={retry}
-          >
-            <MaterialIcons name="refresh" size={20} style={styles.buttonIcon} />
-            <Text style={styles.buttonContent}>{retrying ? "다시 시도 중" : "다시 시도"}</Text>
-          </TouchableOpacity>
-        )}
-      </View>
-    </View>
+    <SafeAreaView style={styles.page}>
+      <Stack.Screen options={{ headerShown: false }} />
+      <ScrollView contentContainerStyle={styles.content}>
+        <Notice icon="music-off" title={playerError(error)}
+          message={suggestion ? "제목과 가수로 검색해서 원하는 버전을 골라 보세요." : undefined}
+          action="직접 검색" onPress={search} />
+        {retry && <Pressable accessibilityRole="button" style={styles.button}
+          accessibilityState={{ disabled: retrying, busy: retrying }} disabled={retrying} onPress={retry}>
+          <Text style={styles.text}>{retrying ? "다시 시도 중" : "다시 시도"}</Text>
+        </Pressable>}
+        <Pressable accessibilityRole="button" style={styles.button} onPress={() => router.dismissTo("/")}>
+          <Text style={styles.text}>홈으로</Text>
+        </Pressable>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: colors.background },
+  content: { flexGrow: 1, justifyContent: "center", padding: 22, gap: 6 },
+  button: { flexDirection: "row", alignItems: "center", justifyContent: "center", minHeight: 48 },
+  text: { color: colors.onBackground, fontSize: 16, fontWeight: "600" },
+});

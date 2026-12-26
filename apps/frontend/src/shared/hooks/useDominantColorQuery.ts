@@ -27,11 +27,7 @@ export default function useDominantColorQuery(
         } else {
           return results.dominant;
         }
-      } catch (error) {
-        console.error("[COVER_COLOR_ERROR]", {
-          albumArt: src,
-          error: error instanceof Error ? error.message : String(error),
-        });
+      } catch {
         // 이미지 로딩 실패 시 기본 색상 반환
         return placeholderColor;
       }

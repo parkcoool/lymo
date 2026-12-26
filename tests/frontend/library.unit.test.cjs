@@ -1,0 +1,202 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const test = require("node:test");
+const vm = require("node:vm");
+const ts = require("typescript");
+
+function moduleAt(relative, mocks = {}) {
+  const filename = path.resolve(__dirname, "../../apps/frontend/src", relative + ".ts");
+  const { outputText } = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  });
+  const exports = {};
+  vm.runInNewContext(outputText, { exports, require(name) {
+    assert.ok(name in mocks, "Unmocked " + name);
+    return mocks[name];
+  } }, { filename });
+  return exports;
+}
+
+const model = moduleAt("entities/library/shelf");
+const { updateShelf, readShelf, visitKey, clipLimit, visitLimit, clipKey } = model;
+const { createShelfStore } = moduleAt("entities/library/shelfStore", { "./shelf": model });
+const nextFrame = () => new Promise(resolve => setImmediate(resolve));
+const data = { trackId: "sample_one", language: "ko", albumArt: "https://example.com/cover.jpeg", title: "예시", artists: ["예시 가수"] };
+const clip = { ...data, kind: "line", text: "Walking", meaning: "걸으면서", line: 2, savedAt: 42 };
+const open = (viewedAt, patch = {}) => ({ type: "open", visit: { ...data, viewedAt, ...patch } });
+const move = (viewedAt, line) => ({ type: "position", key: visitKey(data), viewedAt, line });
+
+test("a reopened edition wins over a late playback or generation callback", () => {
+  const previous = updateShelf(readShelf(null), open(5, { line: 9, pending: true }));
+  let shelf = updateShelf(previous, open(6));
+  assert.equal(shelf.visits[0].line, 9);
+  assert.equal(shelf.visits.length, 1);
+  assert.equal(updateShelf(shelf, open(5, { line: 30 })), shelf);
+  assert.equal(updateShelf(shelf, move(5, 22)), shelf);
+  assert.equal(updateShelf(shelf, move(6, NaN)), shelf);
+  shelf = updateShelf(shelf, move(6, 0));
+  assert.equal(shelf.visits[0].line, 0);
+  shelf = updateShelf(shelf, open(7, { language: "en" }));
+  assert.equal(shelf.visits.length, 2);
+  const restored = readShelf(JSON.stringify(shelf));
+  assert.equal(restored.visits[1].line, 0);
+  assert.equal(restored.visits[0].line, undefined);
+  assert.equal(restored.visits[0].language, "en");
+});
+
+test("history removal does not erase saved expressions or accept old positions", () => {
+  let shelf = updateShelf(readShelf(null), open(100, { line: 11 }));
+  shelf = updateShelf(shelf, { type: "toggle", clip });
+  shelf = updateShelf(shelf, { type: "toggle", clip: { ...clip, kind: "word" } });
+  const cleared = updateShelf(shelf, { type: "forget", key: visitKey(data) });
+  assert.equal(cleared.visits.length, 0);
+  assert.equal(updateShelf(cleared, move(100, 34)), cleared);
+  const disabled = updateShelf(shelf, { type: "history", enabled: false });
+  assert.equal(disabled.visits.length, 0);
+  assert.equal(updateShelf(disabled, open(101)), disabled);
+  assert.equal(disabled.clips.length, 2);
+  const after = updateShelf(readShelf(JSON.stringify(disabled)), { type: "deleteClips", kind: "line" });
+  assert.equal(after.remember, false);
+  assert.equal(after.clips.length, 1);
+  assert.equal(after.clips[0].kind, "word");
+  assert.equal(updateShelf(after, { type: "toggle", clip: after.clips[0] }).clips.length, 0);
+});
+
+test("only safe artwork and bounded valid positions survive restore", () => {
+  const raw = { remember: true, clips: [clip, {}, { ...clip, line: 300 }, { ...clip, kind: "other" }],
+    visits: [null, { ...data, viewedAt: 1, albumArt: "data:image/png;base64,hidden", sessionKey: "private" },
+      { ...data, viewedAt: 3, albumArt: "https://example.org/img?signature=hidden", line: -1 },
+      { ...data, viewedAt: 4, trackId: "../private" }] };
+  const restored = readShelf(JSON.stringify(raw));
+  assert.equal(restored.clips.length, 1);
+  assert.equal(restored.visits.length, 2);
+  assert.equal(restored.visits[1].line, undefined);
+  assert.equal(/hidden|private/.test(JSON.stringify(restored)), false);
+  assert.equal(readShelf(JSON.stringify({ ...raw, remember: false })).visits.length, 0);
+  assert.throws(() => readShelf("{"));
+  assert.throws(() => readShelf("[]"));
+});
+
+test("recent songs roll over but a full clip collection never loses a saved entry", () => {
+  let shelf = readShelf(null);
+  for (let i = 0; i < visitLimit + 2; i++) shelf = updateShelf(shelf, open(i, { trackId: String(i) }));
+  assert.equal(shelf.visits.length, visitLimit);
+  assert.equal(shelf.visits.at(-1).trackId, "2");
+  for (let i = 0; i < clipLimit; i++) shelf = updateShelf(shelf, { type: "toggle", clip: { ...clip, line: i } });
+  const newcomer = { ...clip, text: "Another" };
+  assert.equal(updateShelf(shelf, { type: "toggle", clip: newcomer }), shelf);
+  const first = shelf.clips.at(-1);
+  assert.equal(first.line, 0);
+  assert.notEqual(clipKey(first), clipKey({ ...first, language: "en" }));
+  assert.notEqual(clipKey(first), clipKey({ ...first, kind: "word" }));
+  assert.equal(updateShelf(shelf, { type: "toggle", clip: first }).clips.length, clipLimit - 1);
+});
+
+test("a pending disk write cannot cross account boundaries or race the next restore", async () => {
+  const records = new Map();
+  const gate = Promise.withResolvers();
+  const storage = {
+    async getItem(key) { return records.get(key) ?? null; },
+    async setItem(key, body) { await gate.promise; records.set(key, body); },
+  };
+  const first = createShelfStore("alice", storage);
+  const unmount = first.mount();
+  assert.equal(first.dispatch(open(0)), false);
+  await nextFrame();
+  assert.ok(first.dispatch(open(1)));
+  assert.ok(first.dispatch(move(1, 15)));
+  unmount();
+  assert.equal(first.dispatch(open(2)), false);
+  const next = createShelfStore("bob", storage);
+  const same = createShelfStore("alice", storage);
+  next.mount();
+  same.mount();
+  await nextFrame();
+  assert.equal(same.snapshot().ready, false);
+  gate.resolve();
+  await nextFrame();
+  assert.equal(same.snapshot().shelf.visits[0].line, 15);
+  assert.equal(next.snapshot().shelf.visits.length, 0);
+  assert.equal(next.snapshot().ready, true);
+  assert.equal(records.size, 1);
+});
+
+test("a damaged store is not overwritten and failed saves can be retried", async () => {
+  let raw = "{bad";
+  let fail = true;
+  const storage = {
+    async getItem() { return raw; },
+    async setItem(_key, body) { if (fail) throw new Error("storage full"); raw = body; },
+  };
+  const store = createShelfStore("alice", storage);
+  store.mount();
+  await nextFrame();
+  assert.ok(store.snapshot().error);
+  assert.equal(store.dispatch(open(1)), false);
+  assert.equal(raw, "{bad");
+  raw = null;
+  store.retry();
+  await nextFrame();
+  assert.ok(store.dispatch(open(2)));
+  await nextFrame();
+  assert.ok(store.snapshot().savingFailed);
+  fail = false;
+  store.retry();
+  await nextFrame();
+  assert.equal(store.snapshot().savingFailed, false);
+  assert.equal(readShelf(raw).visits[0].viewedAt, 2);
+});
+
+test("reading preferences migrate and never hide both texts", () => {
+  const { readStoredSetting } = moduleAt("entities/setting/utils/parseSettingJSON");
+  const { default: save } = moduleAt("entities/setting/utils/convertSettingToJSON");
+  const { toggleText, readingStyle } = moduleAt("entities/setting/utils/reading");
+  const current = readStoredSetting('{"language":"en","sync":{"abc":200}}');
+  assert.equal(current.readingMode, "interpret");
+  assert.equal(current.autoFollow, true);
+  assert.equal(current.sync.get("abc"), 200);
+  const onlyTranslation = toggleText(current, "showOriginal");
+  assert.equal(onlyTranslation.showOriginal, false);
+  const onlyOriginal = toggleText(onlyTranslation, "showTranslation");
+  assert.equal(onlyOriginal.showOriginal, true);
+  assert.equal(onlyOriginal.showTranslation, false);
+  const bytes = JSON.stringify(save({ ...onlyOriginal, textSize: "largest", readingMode: "learn", autoFollow: false }));
+  const next = readStoredSetting(bytes);
+  assert.equal(next.showOriginal, true);
+  assert.equal(next.readingMode, "learn");
+  assert.equal(next.textSize, "largest");
+  assert.equal(next.autoFollow, false);
+  const broken = readStoredSetting('{"readingMode":"unknown","showOriginal":false,"showTranslation":false}');
+  assert.ok(broken.showOriginal);
+  assert.ok(readingStyle("large").sentence.fontSize > readingStyle("regular").sentence.fontSize);
+  assert.ok(readingStyle("largest").note.fontSize > readingStyle("large").note.fontSize);
+});
+
+test("a saved item opens its own language and position, including zero, without sharing the lyrics", () => {
+  const routes = [];
+  const { openEntry, sampleId } = moduleAt("entities/library/openEntry", {
+    "expo-router": { router: { push: route => routes.push(route) } },
+  });
+  const { readingLine } = moduleAt("features/player/utils/readingLine");
+  openEntry({ ...clip, language: "en", line: 0 });
+  openEntry({ ...clip, trackId: sampleId });
+  assert.deepEqual(JSON.parse(JSON.stringify(routes[0])), {
+    pathname: "/player", params: { trackId: clip.trackId, language: "en", line: "0" },
+  });
+  assert.equal(routes[1].pathname, "/sample");
+  assert.equal(readingLine("0"), 0);
+  assert.equal(readingLine("299"), 299);
+  for (const value of ["+2", "1.3", "3e1", "2\n", ["5"], 8, "-1", "300", "Infinity", "000"]) {
+    assert.equal(readingLine(value), undefined);
+  }
+});
+
+test("suggested device searches are bounded and consumed exactly once", () => {
+  const { takeSuggestion, suggestSearch } = moduleAt("features/search/searchDraft");
+  suggestSearch("노래", "예시 가수");
+  assert.equal(takeSuggestion(), "노래 예시 가수");
+  assert.equal(takeSuggestion(), undefined);
+  suggestSearch("x".repeat(130));
+  assert.equal(takeSuggestion().length, 120);
+});

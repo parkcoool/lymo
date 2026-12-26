@@ -17,6 +17,11 @@ export default function parseSettingJSON(value: unknown): Setting {
     }
   }
   return {
+    readingMode: stored.readingMode === "listen" || stored.readingMode === "learn" ? stored.readingMode : "interpret",
+    textSize: stored.textSize === "large" || stored.textSize === "largest" ? stored.textSize : "regular",
+    showOriginal: stored.showOriginal !== false || stored.showTranslation === false,
+    showTranslation: stored.showTranslation !== false,
+    autoFollow: stored.autoFollow !== false,
     language: stored.language === "en" ? "en" : "ko",
     showSectionNotes: typeof stored.showSectionNotes === "boolean" ? stored.showSectionNotes : true,
     sync,

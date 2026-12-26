@@ -1,14 +1,14 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import type { GroundedFact } from "@lymo/schemas/doc";
 import { useState } from "react";
-import { View, Text, TouchableOpacity } from "react-native";
-import Animated, { FadeIn } from "react-native-reanimated";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import { useSettingStore } from "@/entities/setting/models/settingStore";
+import { readingStyle } from "@/entities/setting/utils/reading";
 import Skeleton from "@/shared/components/Skeleton";
+import { colors } from "@/shared/constants/colors";
 
 import GroundedSources from "../GroundedSources/GroundedSources";
-
-import { styles } from "./styles";
 
 interface OverviewProps {
   overview?: string;
@@ -17,56 +17,46 @@ interface OverviewProps {
   onExpand?: () => void;
 }
 
+const collapsedLines = 5;
+
 export default function Overview({ overview, facts, ready = true, onExpand }: OverviewProps) {
   const [expanded, setExpanded] = useState(false);
-
+  const [long, setLong] = useState(false);
+  const { setting } = useSettingStore();
   const text = overview?.trim();
-  const expandable = !!text && !expanded;
-
-  const handleExpand = () => {
-    if (!expandable) return;
-    onExpand?.();
-    setExpanded(true);
-  };
-
-  if (!text && ready) {
-    return <GroundedSources facts={facts} style={styles.sources} expandInitially />;
-  }
-
+  if (!text && ready) return <GroundedSources facts={facts} style={styles.sources} expandInitially />;
+  const font = readingStyle(setting.textSize).translation;
   return (
     <View style={styles.wrapper}>
-      {/* 개요 */}
-      <View style={{ height: expanded ? undefined : 144, overflow: "hidden" }}>
-        {text ? (
-          <Animated.View entering={FadeIn.duration(300)}>
-            <Text style={styles.overview} numberOfLines={expanded ? undefined : 6}>
-              {text}
-            </Text>
-          </Animated.View>
-        ) : (
-          <View style={styles.overviewSkeletonContainer}>
-            <Skeleton height={16} width="100%" opacity={0.4} />
-            <Skeleton height={16} width="100%" opacity={0.4} />
-            <Skeleton height={16} width="80%" opacity={0.4} />
-            <Skeleton height={16} width="0%" opacity={0.4} />
-            <Skeleton height={16} width="100%" opacity={0.4} />
-            <Skeleton height={16} width="100%" opacity={0.4} />
-          </View>
-        )}
-      </View>
-
-      {/* 자세히 보기 버튼 */}
-      <TouchableOpacity
-        style={[styles.overviewButton, !expandable ? styles.invisible : null]}
-        onPress={handleExpand}
-        disabled={!expandable}
-      >
-        <MaterialIcons name={"expand-more"} size={20} style={styles.overviewButtonContent} />
-        <Text style={styles.overviewButtonContent}>자세히 보기</Text>
-      </TouchableOpacity>
-      {ready && text && (
-        <GroundedSources facts={facts} style={styles.sources} />
-      )}
+      <Text style={styles.label} accessibilityRole="header">곡 이야기</Text>
+      {text ? <View>
+        <Text numberOfLines={expanded ? undefined : collapsedLines} style={[styles.overview, font]}>{text}</Text>
+        <View pointerEvents="none" accessible={false} importantForAccessibility="no-hide-descendants"
+          style={styles.measure}>
+          <Text onTextLayout={event => setLong(event.nativeEvent.lines.length > collapsedLines)}
+            style={[styles.overview, font]}>{text}</Text>
+        </View>
+      </View> : <View style={styles.loading}>
+        <Skeleton height={14} width="100%" opacity={0.3} />
+        <Skeleton height={14} width="72%" opacity={0.3} />
+      </View>}
+      {text && long && <Pressable accessibilityRole="button" accessibilityState={{ expanded }}
+        style={styles.button} onPress={() => { if (!expanded) onExpand?.(); setExpanded(!expanded); }}>
+        <Text style={styles.buttonText}>{expanded ? "접기" : "자세히 보기"}</Text>
+        <MaterialIcons name={expanded ? "expand-less" : "expand-more"} size={19} color={colors.accent} />
+      </Pressable>}
+      {ready && text && <GroundedSources facts={facts} />}
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  wrapper: { paddingHorizontal: 20, gap: 8 },
+  sources: { paddingHorizontal: 20 },
+  label: { color: colors.white, fontSize: 17, fontWeight: "700" },
+  overview: { color: "#D9DBE2", letterSpacing: -0.2 },
+  measure: { position: "absolute", width: "100%", opacity: 0, height: 0, overflow: "hidden" },
+  loading: { gap: 9, paddingVertical: 6 },
+  button: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "flex-start" },
+  buttonText: { fontSize: 14, fontWeight: "700", color: colors.accent },
+});

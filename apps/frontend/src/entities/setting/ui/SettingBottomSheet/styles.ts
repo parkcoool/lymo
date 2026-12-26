@@ -8,7 +8,7 @@ export const styles = StyleSheet.create({
   },
 
   modalBackground: {
-    backgroundColor: colors.background,
+    backgroundColor: colors.surface,
   },
 
   modalHandleIndicator: {
@@ -16,7 +16,8 @@ export const styles = StyleSheet.create({
   },
 
   content: {
+    paddingBottom: 10,
     borderRadius: 12,
-    backgroundColor: colors.background,
+    backgroundColor: colors.surface,
   },
 });

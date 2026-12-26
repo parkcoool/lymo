@@ -17,12 +17,12 @@ export const styles = StyleSheet.create({
 
   content: {
     borderRadius: 12,
-    padding: 12,
+    padding: 20,
     backgroundColor: colors.background,
   },
 
   top: {
-    gap: 4,
+    gap: 9,
   },
 
   title: {
@@ -32,7 +32,8 @@ export const styles = StyleSheet.create({
   },
 
   description: {
-    fontSize: 16,
+    fontSize: 15,
+    lineHeight: 23,
     color: colors.onBackgroundSubtle,
   },
 
@@ -48,7 +49,7 @@ export const styles = StyleSheet.create({
     gap: 8,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: colors.surface,
+    backgroundColor: colors.accent,
     borderRadius: 16,
     minHeight: 44,
   },
@@ -59,12 +60,14 @@ export const styles = StyleSheet.create({
     borderWidth: 1,
   },
 
+  secondaryText: { color: colors.onSurface },
+
   buttonIcon: {
-    color: colors.onSurface,
+    color: colors.accentInk,
   },
 
   buttonText: {
-    color: colors.onSurface,
+    color: colors.accentInk,
     fontSize: 14,
     fontWeight: 700,
   },

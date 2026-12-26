@@ -3,33 +3,11 @@ import { StyleSheet } from "react-native";
 import { colors } from "@/shared/constants/colors";
 
 export const styles = StyleSheet.create({
-  container: {
-    flexDirection: "column",
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-
-  safeArea: {
-    paddingTop: 60,
-  },
-
-  content: {},
-
-  itemContainer: {
-    paddingVertical: 8,
-  },
-
-  childrenContainer: {
-    paddingLeft: 20,
-  },
-
-  icon: {
-    color: colors.onBackgroundSubtle,
-  },
-
-  divider: {
-    height: 1,
-    backgroundColor: colors.onBackground,
-    opacity: 0.1,
-  },
+  container: { flex: 1, backgroundColor: colors.background },
+  content: { paddingHorizontal: 18, paddingBottom: 30, maxWidth: 740, width: "100%", alignSelf: "center" },
+  group: { fontSize: 14, fontWeight: "700", color: colors.accent, marginTop: 19, marginBottom: 9, paddingHorizontal: 5 },
+  itemContainer: { backgroundColor: colors.surface, borderRadius: 19, paddingVertical: 2 },
+  icon: { color: colors.onSurfaceSubtle },
+  footnote: { fontSize: 13, lineHeight: 21, color: colors.onBackgroundSubtle, paddingHorizontal: 6, marginVertical: 16 },
+  version: { marginTop: 23, color: colors.onBackgroundSubtle, textAlign: "center", fontSize: 13 },
 });

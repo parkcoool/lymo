@@ -10,8 +10,10 @@ export const styles = StyleSheet.create({
     alignItems: "stretch",
   },
 
+  title: { fontSize: 17, fontWeight: "700", color: colors.white, marginBottom: 14, marginLeft: 10 },
+
   items: {
-    paddingVertical: 12,
+    paddingVertical: 14,
     paddingHorizontal: 16,
     borderRadius: 12,
     display: "flex",
@@ -26,7 +28,7 @@ export const styles = StyleSheet.create({
   },
 
   selected: {
-    backgroundColor: `${colors.onBackground}33`,
+    backgroundColor: colors.primaryBackground,
   },
 
   checkIcon: {

@@ -1,10 +1,12 @@
 import type { Track } from "@lymo/schemas/doc";
 import { ERROR_CODES } from "@lymo/schemas/error";
 import { useQuery } from "@tanstack/react-query";
+import { useLocalSearchParams } from "expo-router";
 
 import { useSettingStore } from "@/entities/setting/models/settingStore";
 import getTrackById from "@/entities/story/apis/getTrackById";
 import useStoryQuery from "@/entities/story/hooks/useStoryQuery";
+import { readingLine } from "@/features/player/utils/readingLine";
 import KnownError from "@/shared/errors/KnownError";
 import usePlayerQueriesEnabled from "@/shared/hooks/usePlayerQueriesEnabled";
 import type { DeviceMedia } from "@/shared/types/DeviceMedia";
@@ -23,6 +25,10 @@ interface FromManualProps {
 
 export default function FromManual({ trackId, deviceMedia, resolvedTrack }: FromManualProps) {
   const { setting } = useSettingStore();
+  const params = useLocalSearchParams<{ language?: string; line?: string; source?: string }>();
+  const manual = !resolvedTrack && !deviceMedia;
+  const language = manual && (params.language === "en" || params.language === "ko") ? params.language : setting.language;
+  const initialLine = manual ? readingLine(params.line) : undefined;
   const isPlayerActive = usePlayerQueriesEnabled();
   const trackQuery = useQuery({
     queryKey: ["track-by-id", trackId],
@@ -35,7 +41,7 @@ export default function FromManual({ trackId, deviceMedia, resolvedTrack }: From
     enabled: !resolvedTrack && isPlayerActive,
     staleTime: 5 * 60 * 1000,
   });
-  const storyQuery = useStoryQuery({ trackId, language: setting.language });
+  const storyQuery = useStoryQuery({ trackId, language });
   const track = resolvedTrack ?? trackQuery.data;
 
   if (!track && trackQuery.error) {
@@ -59,7 +65,9 @@ export default function FromManual({ trackId, deviceMedia, resolvedTrack }: From
   if (track && storyQuery.data !== undefined) {
     return (
       <StoryRequest
-        key={`${trackId}:${setting.language}`}
+        key={`${trackId}:${language}`}
+        language={language}
+        initialLine={initialLine}
         track={track}
         deviceMedia={deviceMedia}
         savedStory={storyQuery.data}

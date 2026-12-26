@@ -112,6 +112,11 @@ export default function useHandleSetting() {
       if (
         next.language === previous.language &&
         next.sync === previous.sync &&
+        next.readingMode === previous.readingMode &&
+        next.textSize === previous.textSize &&
+        next.showOriginal === previous.showOriginal &&
+        next.showTranslation === previous.showTranslation &&
+        next.autoFollow === previous.autoFollow &&
         next.showSectionNotes === previous.showSectionNotes
       ) return;
 

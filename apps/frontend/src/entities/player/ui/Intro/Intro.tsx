@@ -1,70 +1,43 @@
 import { LinearGradient } from "expo-linear-gradient";
-import { View, Image, Text } from "react-native";
+import { Image, StyleSheet, Text, View } from "react-native";
 
 import getMetadataString from "@/entities/track/utils/getTrackDetailString";
+import Artwork from "@/shared/components/Artwork";
 import Skeleton from "@/shared/components/Skeleton";
-import useWindowSize from "@/shared/hooks/useWindowSize";
-
-import { styles } from "./styles";
+import { colors } from "@/shared/constants/colors";
 
 interface IntroProps {
   title?: string;
   artists?: string[];
   album?: string | null;
   albumArt?: string;
-  coverColor?: string;
+  coverColor: string;
   publishedAt?: string | null;
+  sample?: boolean;
 }
 
-export default function Intro({ coverColor, ...track }: IntroProps) {
-  const { width: windowWidth } = useWindowSize();
-  const artwork = track.albumArt?.trim();
-
-  // 곡 메타데이터 문자열 생성
-  const metadataString = getMetadataString({
-    artist: track.artists,
-    album: track.album,
-    publishedAt: track.publishedAt,
-  });
-
+export default function Intro({ coverColor, sample, ...track }: IntroProps) {
+  const artist = track.artists?.join(", ");
+  const detail = getMetadataString({ album: track.album, publishedAt: track.publishedAt });
   return (
-    <View style={[styles.wrapper, { width: windowWidth, height: windowWidth }]}>
-      {/* 커버 이미지 */}
-      {artwork ? (
-        <Image
-          source={{ uri: artwork }}
-          style={styles.cover}
-          width={windowWidth}
-          height={windowWidth}
-          resizeMode="cover"
-        />
-      ) : null}
-
-      {/* 그라데이션 오버레이 */}
-      <LinearGradient
-        style={styles.coverGradient}
-        colors={["transparent", coverColor ?? "#000000"]}
-      />
-      <LinearGradient style={styles.coverGradient} colors={["transparent", "#000000CC"]} />
-
-      {/* 곡 정보 */}
-      <View style={styles.infoContainer}>
-        {track.title ? (
-          <Text style={styles.title} numberOfLines={3}>
-            {track.title}
-          </Text>
-        ) : (
-          <Skeleton height={24} width="50%" />
-        )}
-
-        {metadataString.length > 0 ? (
-          <Text style={styles.metadata} numberOfLines={3}>
-            {metadataString}
-          </Text>
-        ) : (
-          <Skeleton opacity={0.5} />
-        )}
+    <LinearGradient style={styles.wrapper} colors={[coverColor, colors.background]}>
+      {sample ? <Image source={require("../../../../../assets/sample-moon.jpg")} style={styles.art} /> :
+        <Artwork title={track.title ?? "Lymo"} uri={track.albumArt} size={94} radius={15} />}
+      <View style={styles.info}>
+        {track.title ? <Text accessibilityRole="header" style={styles.title} numberOfLines={3}>{track.title}</Text> :
+          <Skeleton height={25} width="75%" />}
+        {artist ? <Text style={styles.artist} numberOfLines={2}>{artist}</Text> : <Skeleton width="46%" opacity={0.4} />}
+        {!!detail && <Text style={styles.detail} numberOfLines={2}>{detail}</Text>}
       </View>
-    </View>
+    </LinearGradient>
   );
 }
+
+const styles = StyleSheet.create({
+  wrapper: { paddingHorizontal: 20, paddingTop: 14, paddingBottom: 6, flexDirection: "row", alignItems: "center", gap: 17 },
+  art: { width: 94, height: 94, borderRadius: 15 },
+  info: { flex: 1, gap: 5 },
+  title: { fontSize: 23, fontWeight: "800", color: colors.white, letterSpacing: -0.45, lineHeight: 29 },
+  artist: { fontSize: 16, lineHeight: 22, fontWeight: "600", color: colors.onSurface },
+  detail: { fontSize: 14, lineHeight: 20, color: colors.onSurfaceSubtle },
+});

@@ -1,14 +1,13 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import { TouchableOpacity, View, Image, Text } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import getMetadataString from "@/entities/track/utils/getTrackDetailString";
+import Artwork, { albumPalette } from "@/shared/components/Artwork";
 import { colors } from "@/shared/constants/colors";
 import { useSyncStore } from "@/shared/models/syncStore";
-import { DeviceMedia as DeviceMediaType } from "@/shared/types/DeviceMedia";
-
-import { styles } from "./styles";
+import type { DeviceMedia as DeviceMediaType } from "@/shared/types/DeviceMedia";
 
 interface DeviceMediaProps {
   deviceMedia: DeviceMediaType;
@@ -16,78 +15,55 @@ interface DeviceMediaProps {
   connectDisabled: boolean;
 }
 
-export default function DeviceMedia({ deviceMedia, onConnect, connectDisabled }: DeviceMediaProps) {
+export default function DeviceMedia({ deviceMedia: media, onConnect, connectDisabled }: DeviceMediaProps) {
   const { isSynced, setIsSynced } = useSyncStore();
-  const artwork = deviceMedia.albumArtBase64?.trim();
   const disabled = !isSynced && connectDisabled;
-  const connectLabel = isSynced ? "연동 해제하기" : "기기와 연동하기";
-
-  // 연동 해제 버튼 핸들러
-  const handleDisconnect = () => {
-    setIsSynced(false);
-  };
-
-  // 감상 버튼 핸들러
-  const handleListen = () => {
-    if (!deviceMedia) return;
-    router.push({ pathname: "/player", params: { source: "device" } });
-  };
-
-  // 미디어가 감지되었을 때
+  const label = isSynced ? "감상하기" : "기기와 연동하기";
+  const [, shade, base] = albumPalette(media.title);
   return (
-    <View style={styles.wrapper}>
-      <View style={[styles.coverWrapper]}>
-        {/* 커버 이미지 */}
-        {artwork ? <Image source={{ uri: artwork }} style={styles.cover} /> : null}
-
-        {/* 그라데이션 오버레이 */}
-        <LinearGradient
-          style={styles.coverGradient}
-          colors={["transparent", colors.black]}
-          start={[0, 0]}
-          end={[0, 0.8]}
-        />
-
-        {/* 곡 정보 */}
-        <View style={styles.trackMetadata}>
-          {/* 정보 */}
-          <View style={styles.information}>
-            <MaterialIcons name="audiotrack" size={16} style={styles.informationIcon} />
-            <Text style={styles.informationText}>기기에서 재생 중인 음악</Text>
+    <LinearGradient colors={[shade, base]} start={[0, 0]} end={[0.86, 1]} style={styles.hero}>
+      <LinearGradient colors={["#14151B55", "#14151B99"]} style={StyleSheet.absoluteFill} />
+      <View style={styles.meta}>
+        <Artwork title={media.title} uri={media.albumArtBase64} size={88} radius={15} />
+        <View style={styles.body}>
+          <View style={styles.status}>
+            <MaterialIcons name="graphic-eq" size={17} color={colors.accent} />
+            <Text style={styles.caption}>{isSynced ? "기기와 연동 중" : "기기에서 재생 중"}</Text>
           </View>
-
-          <Text style={styles.title} numberOfLines={2}>
-            {deviceMedia.title}
-          </Text>
-
-          <Text style={styles.details} numberOfLines={3}>
-            {getMetadataString({ artist: deviceMedia.artist, album: deviceMedia.album })}
-          </Text>
+          <Text style={styles.title} numberOfLines={2}>{media.title}</Text>
+          <Text style={styles.artist} numberOfLines={2}>{getMetadataString(media)}</Text>
         </View>
       </View>
-
       <View style={styles.footer}>
-        {/* 연동 및 연동 해제 버튼 */}
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel={connectLabel}
-          accessibilityState={{ disabled, busy: disabled }}
-          disabled={disabled}
-          style={[styles.button, disabled && styles.disabledButton]}
-          onPress={isSynced ? handleDisconnect : onConnect}
-        >
-          <MaterialIcons name={isSynced ? "close" : "sync"} size={20} style={styles.buttonIcon} />
-          <Text style={styles.buttonText}>{disabled ? "설정 확인 중" : connectLabel}</Text>
-        </TouchableOpacity>
-
-        {/* 감상 버튼 */}
-        {isSynced && (
-          <TouchableOpacity accessibilityRole="button" accessibilityLabel="감상하기" style={styles.button} onPress={handleListen}>
-            <MaterialIcons name="music-note" size={20} style={styles.buttonIcon} />
-            <Text style={styles.buttonText}>감상하기</Text>
-          </TouchableOpacity>
-        )}
+        <Pressable accessibilityRole="button" accessibilityLabel={label}
+          accessibilityState={{ disabled, busy: disabled }} disabled={disabled}
+          style={({ pressed }) => [styles.button, (pressed || disabled) && styles.pressed]}
+          onPress={isSynced ? () => router.push({ pathname: "/player", params: { source: "device" } }) : onConnect}>
+          <MaterialIcons name={isSynced ? "music-note" : "sync"} size={20} color={colors.accentInk} />
+          <Text style={styles.buttonText}>{disabled ? "설정 확인 중" : label}</Text>
+        </Pressable>
+        {isSynced && <Pressable accessibilityRole="button" accessibilityLabel="연동 해제하기"
+          style={styles.disconnect} onPress={() => setIsSynced(false)}>
+          <Text style={styles.off}>연동 해제</Text>
+        </Pressable>}
       </View>
-    </View>
+    </LinearGradient>
   );
 }
+
+const styles = StyleSheet.create({
+  hero: { padding: 18, borderRadius: 22, overflow: "hidden", gap: 18 },
+  meta: { flexDirection: "row", alignItems: "center", gap: 16 },
+  body: { gap: 4, flex: 1 },
+  status: { flexDirection: "row", alignItems: "center", gap: 5 },
+  caption: { color: colors.accent, fontSize: 13, fontWeight: "600" },
+  title: { color: colors.white, fontSize: 22, fontWeight: "800", letterSpacing: -0.4 },
+  artist: { color: "#E3DFEB", fontSize: 14, lineHeight: 20 },
+  footer: { flexDirection: "row", flexWrap: "wrap", gap: 10, alignItems: "center" },
+  button: { flexGrow: 1, gap: 8, flexDirection: "row", backgroundColor: colors.accent, borderRadius: 16, alignItems: "center",
+    justifyContent: "center", minHeight: 47, paddingHorizontal: 14, paddingVertical: 10 },
+  pressed: { opacity: 0.6 },
+  buttonText: { color: colors.accentInk, fontWeight: "700", fontSize: 16 },
+  disconnect: { backgroundColor: "#FFFFFF1D", borderRadius: 16, paddingHorizontal: 18, justifyContent: "center", minHeight: 47 },
+  off: { fontSize: 15, color: colors.white, fontWeight: "600" },
+});

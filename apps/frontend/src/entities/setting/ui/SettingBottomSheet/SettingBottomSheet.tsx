@@ -1,4 +1,5 @@
-import { BottomSheetBackdrop, BottomSheetModal, BottomSheetView } from "@gorhom/bottom-sheet";
+import { BottomSheetBackdrop, BottomSheetModal, BottomSheetScrollView } from "@gorhom/bottom-sheet";
+import type { Language as ReadingLanguage } from "@lymo/schemas/shared";
 import React, { useState } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -14,10 +15,12 @@ interface SettingBottomSheetProps {
   ref?: React.Ref<BottomSheetModal>;
   defaultView?: SettingViews;
   trackId?: string;
+  language?: ReadingLanguage;
+  onSelectLanguage?: (language: ReadingLanguage) => void;
   onDismiss?: () => void;
 }
 
-export default function SettingBottomSheet({ ref, defaultView = "menu", trackId, onDismiss }: SettingBottomSheetProps) {
+export default function SettingBottomSheet({ ref, defaultView = "menu", trackId, language, onSelectLanguage, onDismiss }: SettingBottomSheetProps) {
   const { bottom } = useSafeAreaInsets();
   const [view, setView] = useState<SettingViews>(defaultView);
 
@@ -30,11 +33,11 @@ export default function SettingBottomSheet({ ref, defaultView = "menu", trackId,
   const renderContent = () => {
     switch (view) {
       case "menu":
-        return <SettingMenu setView={setView} trackId={trackId} />;
+        return <SettingMenu setView={setView} trackId={trackId} language={language} />;
       case "sync":
         return <Sync trackId={trackId} />;
       case "language":
-        return <Language />;
+        return <Language current={language} onSelect={onSelectLanguage} />;
       default:
         return null;
     }
@@ -60,7 +63,7 @@ export default function SettingBottomSheet({ ref, defaultView = "menu", trackId,
       activeOffsetY={[-20, 20]}
       failOffsetX={[-20, 20]}
     >
-      <BottomSheetView style={styles.content}>{renderContent()}</BottomSheetView>
+      <BottomSheetScrollView contentContainerStyle={styles.content}>{renderContent()}</BottomSheetScrollView>
     </BottomSheetModal>
   );
 }

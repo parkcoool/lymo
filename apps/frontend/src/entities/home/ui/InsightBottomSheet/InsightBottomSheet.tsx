@@ -1,10 +1,10 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
-import { BottomSheetBackdrop, BottomSheetModal, BottomSheetView } from "@gorhom/bottom-sheet";
+import { BottomSheetBackdrop, BottomSheetModal, BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import { useRef, type RefObject } from "react";
 import { TouchableOpacity, View, Text } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import InsightAnimation from "../InsightAnimation";
+import InsightPreview from "../InsightPreview";
 
 import { styles } from "./styles";
 
@@ -49,16 +49,15 @@ export default function InsightBottomSheet({ modalRef, onChoice }: InsightBottom
       failOffsetX={[-20, 20]}
       onDismiss={handleDismiss}
     >
-      <BottomSheetView style={styles.content}>
+      <BottomSheetScrollView contentContainerStyle={styles.content}>
         <View style={styles.top}>
           <Text style={styles.title}>음악 인사이트 알림도 받아볼까요?</Text>
           <Text style={styles.description}>
-            알림을 켜면 앱이 백그라운드에 있을 때도 곡 제목, 가수, 재생 길이를 서버로 보내
-            인사이트를 찾아요. 알림은 설정에서 바꿀 수 있어요.
+            알림을 켜면 앱을 닫은 뒤에도 곡 제목, 가수, 재생 길이를 서버로 보내요. 언제든 설정에서 끌 수 있어요.
           </Text>
         </View>
 
-        <InsightAnimation />
+        <InsightPreview />
 
         <View style={styles.footer}>
           <TouchableOpacity
@@ -74,10 +73,10 @@ export default function InsightBottomSheet({ modalRef, onChoice }: InsightBottom
             style={[styles.button, styles.secondaryButton]}
             onPress={() => handleChoose(false)}
           >
-            <Text style={styles.buttonText}>알림 없이 연동</Text>
+            <Text style={[styles.buttonText, styles.secondaryText]}>알림 없이 연동</Text>
           </TouchableOpacity>
         </View>
-      </BottomSheetView>
+      </BottomSheetScrollView>
     </BottomSheetModal>
   );
 }

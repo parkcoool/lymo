@@ -32,6 +32,9 @@ export default function Favorite({ storyId, favoriteCount }: FavoriteProps) {
   const { mutate } = useMutation({
     ...identity,
     mutationFn: setFavorite,
+    onSettled: (_result, _error, { uid }, _context, { client }) => {
+      void client.invalidateQueries({ queryKey: ["favorite-page", uid] });
+    },
     retry: retryTransient,
     onSuccess: async (result, { uid, input: { storyId } }, _context, { client }) => {
       const queryKey = ["favorite", storyId, uid];

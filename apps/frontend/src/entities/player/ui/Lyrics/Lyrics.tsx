@@ -1,13 +1,12 @@
 import type { LyricsProvider } from "@lymo/schemas/shared";
 import { memo } from "react";
-import { Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
 import type { Section } from "@/entities/player/models/types";
 import Paragraph from "@/entities/player/ui/Paragraph";
 import Sentence from "@/entities/player/ui/Sentence";
 import getLyricsProviderName from "@/entities/story/utils/getLyricsProviderName";
-
-import { styles } from "./styles";
+import { colors } from "@/shared/constants/colors";
 
 export interface LyricRow {
   note: Section["note"];
@@ -19,44 +18,34 @@ export interface LyricRow {
 
 interface LyricsProps {
   row: LyricRow;
+  index: number;
   activeSection: boolean;
   activeLine: boolean;
+  marked: boolean;
+  saved: boolean;
+  onSelect: (index: number) => void;
 }
 
-const Lyrics = memo(function Lyrics({ row, activeSection, activeLine }: LyricsProps) {
+const Lyrics = memo(function Lyrics({ row, index, activeSection, activeLine, marked, saved, onSelect }: LyricsProps) {
   const { lyric, note, facts, startsSection } = row;
-
-  const sentence = (
-    <Sentence
-      sentence={lyric.text}
-      translation={lyric.translation}
-      wordNotes={lyric.wordNotes}
-      active={activeLine}
-    />
-  );
-  return (
-    <View style={[styles.lyrics, startsSection && styles.sectionStart]}>
-      {note ? (
-        <Paragraph note={note} facts={facts} active={activeSection}>
-          {sentence}
-        </Paragraph>
-      ) : (
-        <View style={styles.sentence}>{sentence}</View>
-      )}
-    </View>
-  );
+  return <View style={[styles.row, startsSection && styles.section]}>
+    {note && <Paragraph note={note} facts={facts} active={activeSection} />}
+    <Sentence sentence={lyric.text} translation={lyric.translation} wordNotes={lyric.wordNotes}
+      active={activeLine} saved={saved} marked={marked} onOpen={() => onSelect(index)} />
+  </View>;
 });
 
 export default Lyrics;
 
 export function LyricsFooter({ provider }: { provider?: LyricsProvider }) {
-  return (
-    <View style={styles.container}>
-      {provider && (
-        <View style={styles.lyricsProviderWrapper}>
-          <Text style={styles.lyricsProviderText}>가사 제공: {getLyricsProviderName(provider)}</Text>
-        </View>
-      )}
-    </View>
-  );
+  return <View style={styles.footer}>
+    {provider && <Text style={styles.label}>가사 제공 · {getLyricsProviderName(provider)}</Text>}
+  </View>;
 }
+
+const styles = StyleSheet.create({
+  row: { paddingHorizontal: 10 },
+  section: { paddingTop: 9 },
+  footer: { paddingTop: 20, paddingBottom: 120, paddingHorizontal: 22 },
+  label: { color: colors.onBackgroundSubtle, fontSize: 13 },
+});

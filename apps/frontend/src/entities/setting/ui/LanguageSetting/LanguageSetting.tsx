@@ -9,22 +9,28 @@ import { styles } from "./styles";
 
 const languages = LanguageSchema.options;
 
-export default function LanguageSetting() {
+export default function LanguageSetting({ current, onSelect }: {
+  current?: Language; onSelect?: (language: Language) => void;
+}) {
   const { setting, updateSetting } = useSettingStore();
 
   const isSelected = (language: Language) => {
-    return setting.language === language;
+    return (current ?? setting.language) === language;
   };
 
   const handleSelectLanguage = (language: Language) => {
-    updateSetting((prev) => ({ ...prev, language: language }));
+    updateSetting(prev => ({ ...prev, language }));
+    onSelect?.(language);
   };
 
   return (
     <View style={styles.container}>
+      <Text style={styles.title}>번역 대상 언어</Text>
       {languages.map((language) => (
         <TouchableOpacity
           key={language}
+          accessibilityRole="radio"
+          accessibilityState={{ checked: isSelected(language) }}
           style={[styles.items, isSelected(language) ? styles.selected : {}]}
           onPress={() => handleSelectLanguage(language)}
         >

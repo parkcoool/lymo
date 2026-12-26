@@ -3,55 +3,21 @@ import { StyleSheet } from "react-native";
 import { colors } from "@/shared/constants/colors";
 
 export const styles = StyleSheet.create({
-  container: {
-    flexDirection: "column",
-    alignSelf: "stretch",
-    gap: 2,
-  },
-
-  sentence: {
-    fontSize: 20,
-    fontWeight: 700,
-    color: colors.onBackgroundSubtle,
-  },
-
-  translation: {
-    fontSize: 16,
-    color: colors.onBackgroundSubtle,
-  },
-
-  translationWrapper: {
-    minHeight: 24,
-    justifyContent: "center",
-  },
-
-  highlight: {
-    fontSize: 20,
-    fontWeight: 700,
-    color: colors.onBackground,
-    backgroundColor: "rgba(255, 255, 255, 0.1)",
-  },
-
-  tooltip: {
-    borderRadius: 12,
-    overflow: "hidden",
-    backgroundColor: "rgba(0, 0, 0, 0.3)",
-  },
-
-  tooltipBackground: {
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    gap: 4,
-  },
-
-  wordNoteSource: {
-    fontSize: 10,
-    color: colors.onBackgroundSubtle,
-    fontWeight: 800,
-  },
-
-  wordNote: {
-    fontSize: 12,
-    color: colors.onBackground,
-  },
+  box: { borderRadius: 15, paddingHorizontal: 12, marginVertical: 2 },
+  line: { flexDirection: "row", alignItems: "center", minHeight: 48, gap: 8, paddingVertical: 10 },
+  pressed: { opacity: 0.65 },
+  active: { backgroundColor: "#1C3932" },
+  marked: { backgroundColor: "#322D48" },
+  container: { gap: 3, flex: 1 },
+  sentence: { fontWeight: "700", letterSpacing: -0.25, color: "#E8E9EF" },
+  translation: { color: colors.onBackgroundSubtle },
+  current: { color: colors.accent },
+  match: { color: "#D6CDFF" },
+  lit: { color: "#F6FFFB" },
+  highlight: { textDecorationLine: "underline", textDecorationColor: colors.lavender },
+  note: { backgroundColor: "#FFFFFF0D", gap: 2, borderRadius: 13, paddingVertical: 9, paddingHorizontal: 12, marginBottom: 10 },
+  word: { color: colors.lavender, fontWeight: "800" },
+  meaning: { color: colors.onSurfaceSubtle },
+  reveal: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", gap: 7, minHeight: 44, paddingRight: 14 },
+  revealText: { color: colors.accent, fontSize: 14, fontWeight: "600" },
 });

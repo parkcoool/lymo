@@ -24,8 +24,8 @@ export default function Switch({
   value,
   onValueChange,
   disabled = false,
-  activeColor = colors.onSurface,
-  inactiveColor = `${colors.onSurface}80`,
+  activeColor = colors.accent,
+  inactiveColor = "#6D707B",
 }: SwitchProps) {
   const switchAnimation = useSharedValue(value ? 1 : 0);
 

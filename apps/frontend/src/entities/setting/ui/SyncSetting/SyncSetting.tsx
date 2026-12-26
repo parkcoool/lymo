@@ -24,7 +24,11 @@ export default function SyncSetting({ trackId }: { trackId?: string }) {
         {/* 버튼 및 슬라이더 */}
         <Controller value={value} {...handlers} />
 
-        {/* 리셋 버튼 */}
+        <View style={styles.labels}>
+          <Text style={styles.label}>더 늦게</Text>
+          <Text style={styles.label}>더 빠르게</Text>
+        </View>
+        <Text style={styles.tip}>한 번 누르면 0.1초씩 바뀌어요. 길게 눌러 빠르게 조절하세요. 이 곡에만 적용돼요.</Text>
         <View style={styles.resetButtonWrapper}>
           <TouchableOpacity accessibilityRole="button" style={styles.resetButton} onPress={handlers.onReset}>
             <Text style={styles.resetButtonText}>원래대로</Text>

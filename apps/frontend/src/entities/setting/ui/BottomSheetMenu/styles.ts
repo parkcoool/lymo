@@ -20,6 +20,7 @@ export const styles = StyleSheet.create({
   },
 
   itemLeft: {
+    flexShrink: 1,
     display: "flex",
     alignItems: "center",
     gap: 16,
@@ -31,11 +32,13 @@ export const styles = StyleSheet.create({
   },
 
   itemText: {
+    flexShrink: 1,
     fontSize: 16,
     color: colors.onBackground,
   },
 
   itemRight: {
+    maxWidth: "50%",
     display: "flex",
     alignItems: "center",
     gap: 8,
@@ -48,6 +51,7 @@ export const styles = StyleSheet.create({
   },
 
   itemContent: {
+    flexShrink: 1,
     fontSize: 16,
     color: colors.onBackgroundSubtle,
   },

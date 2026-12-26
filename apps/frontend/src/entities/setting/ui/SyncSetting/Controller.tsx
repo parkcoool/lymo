@@ -1,7 +1,7 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { TouchableOpacity, View } from "react-native";
 
-import Slider from "./Sldier";
+import Slider from "./Slider";
 import { styles } from "./styles";
 
 interface SyncControllerProps {

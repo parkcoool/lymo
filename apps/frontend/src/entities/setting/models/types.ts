@@ -1,6 +1,15 @@
 import { Language } from "@lymo/schemas/shared";
 
+export type ReadingMode = "listen" | "interpret" | "learn";
+export type TextSize = "regular" | "large" | "largest";
+
 export interface Setting {
+  readingMode: ReadingMode;
+  textSize: TextSize;
+  showOriginal: boolean;
+  showTranslation: boolean;
+  autoFollow: boolean;
+
   /**
    * 곡 별 가사 싱크 지연 시간 (ms)
    */

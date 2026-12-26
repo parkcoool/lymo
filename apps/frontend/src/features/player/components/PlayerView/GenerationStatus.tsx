@@ -2,58 +2,39 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-nati
 
 import { useSettingStore } from "@/entities/setting/models/settingStore";
 import type { SectionNotesStatus } from "@/entities/story/utils/storyPresentation";
+import { playerError } from "@/features/player/utils/playerError";
 import { colors } from "@/shared/constants/colors";
 
 export interface GenerationStatusProps {
   translationsReady: boolean;
   sectionNotesStatus: SectionNotesStatus;
   requestFailed: boolean;
+  error?: Error;
   retryAll: () => void;
   retrySectionNotes?: () => void;
 }
 
 export default function GenerationStatus({
-  translationsReady,
-  sectionNotesStatus,
-  requestFailed,
-  retryAll,
-  retrySectionNotes,
+  translationsReady, sectionNotesStatus, requestFailed, error, retryAll, retrySectionNotes,
 }: GenerationStatusProps) {
   const { setting } = useSettingStore();
-
+  const notesVisible = setting.showSectionNotes && setting.readingMode !== "listen";
   if (requestFailed) {
-    return (
-      <StatusRow message="나머지 해석을 만들지 못했어요." action="다시 시도" onPress={retryAll} />
-    );
+    return <StatusRow message={error ? playerError(error) : "나머지 해석을 만들지 못했어요."}
+      action="다시 시도" onPress={retryAll} />;
   }
-
-  const showNotesStatus = setting.showSectionNotes && sectionNotesStatus !== "READY";
-  if (translationsReady && !showNotesStatus) return null;
-
-  return (
-    <View style={styles.wrapper}>
-      {!translationsReady && <StatusRow message="가사 번역을 만들고 있어요." loading />}
-      {showNotesStatus && (
-        sectionNotesStatus === "FAILED"
-          ? <StatusRow message="문단 해설을 만들지 못했어요." action="문단 해설 다시 시도" onPress={retrySectionNotes} />
-          : <StatusRow message="문단 해설을 만들고 있어요." loading />
-      )}
-    </View>
-  );
+  if (!translationsReady) return <StatusRow message="가사를 번역하고 있어요. 먼저 원문을 읽어 보세요." />;
+  if (!notesVisible || sectionNotesStatus === "READY") return null;
+  if (sectionNotesStatus === "FAILED") return <StatusRow message="문단 해설을 만들지 못했어요."
+    action="문단 해설 다시 시도" onPress={retrySectionNotes} />;
+  return <StatusRow message="번역이 준비됐어요. 문단 해설을 만들고 있어요." />;
 }
 
-function StatusRow({ message, loading, action, onPress }: {
-  message: string;
-  loading?: boolean;
-  action?: string;
-  onPress?: () => void;
-}) {
+function StatusRow({ message, action, onPress }: { message: string; action?: string; onPress?: () => void }) {
   return (
     <View style={styles.row}>
-      <View style={styles.message}>
-        {loading && <ActivityIndicator size="small" color={colors.onBackgroundSubtle} />}
-        <Text accessibilityLiveRegion="polite" style={styles.text}>{message}</Text>
-      </View>
+      {!action && <ActivityIndicator size="small" color={colors.accent} />}
+      <Text accessibilityLiveRegion="polite" style={styles.text}>{message}</Text>
       {onPress && (
         <Pressable accessibilityRole="button" style={styles.button} onPress={onPress}>
           <Text style={styles.action}>{action}</Text>
@@ -64,10 +45,8 @@ function StatusRow({ message, loading, action, onPress }: {
 }
 
 const styles = StyleSheet.create({
-  wrapper: { gap: 4 },
-  row: { paddingHorizontal: 16, gap: 4 },
-  message: { flexDirection: "row", alignItems: "center", gap: 8 },
-  text: { color: colors.onBackgroundSubtle, flexShrink: 1 },
-  button: { minHeight: 44, justifyContent: "center", alignSelf: "flex-start" },
-  action: { color: colors.onBackground, fontWeight: "600" },
+  row: { marginHorizontal: 20, flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap" },
+  text: { flexGrow: 1, flexBasis: 170, color: colors.onBackgroundSubtle, fontSize: 14, lineHeight: 21 },
+  button: { minHeight: 44, justifyContent: "center" },
+  action: { color: colors.accent, fontSize: 15, fontWeight: "700" },
 });

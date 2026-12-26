@@ -15,6 +15,7 @@ export default function FromDevice(deviceMedia: DeviceMedia) {
   if (!track && error) {
     return (
       <ErrorIndicator
+        suggestion={{ title, artist }}
         error={error}
         retrying={isFetching}
         retry={async () => void (await refetch())}

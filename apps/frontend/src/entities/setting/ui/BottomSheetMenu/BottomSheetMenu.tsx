@@ -1,3 +1,4 @@
+import type { Language } from "@lymo/schemas/shared";
 import { View } from "react-native";
 
 import { useSettingStore } from "@/entities/setting/models/settingStore";
@@ -12,9 +13,10 @@ import ToggleItem from "./ToggleItem";
 interface SettingMenuProps {
   setView: (view: SettingViews) => void;
   trackId?: string;
+  language?: Language;
 }
 
-export default function BottomSheetMenu({ setView, trackId }: SettingMenuProps) {
+export default function BottomSheetMenu({ setView, trackId, language }: SettingMenuProps) {
   const { setting, updateSetting } = useSettingStore();
 
   return (
@@ -33,7 +35,7 @@ export default function BottomSheetMenu({ setView, trackId }: SettingMenuProps) 
       <MenuItem
         icon="translate"
         label="번역 대상 언어"
-        content={getLanguageName(setting.language)}
+        content={getLanguageName(language ?? setting.language)}
         onPress={() => setView("language")}
       />
 
