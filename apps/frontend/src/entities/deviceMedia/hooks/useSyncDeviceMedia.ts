@@ -49,6 +49,7 @@ export default function useSyncDeviceMedia() {
         manualOnly: session.manualOnly,
         album: session.album || null,
         albumArtBase64: session.albumArtBase64 ?? undefined,
+        albumTone: session.albumTone ?? undefined,
         durationInSeconds: Math.floor(session.durationInMs / 1000),
       });
     };

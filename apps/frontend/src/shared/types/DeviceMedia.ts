@@ -8,4 +8,5 @@ export type DeviceMedia = {
   album: string | null;
   durationInSeconds: number;
   albumArtBase64?: string;
+  albumTone?: string;
 };

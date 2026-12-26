@@ -69,5 +69,14 @@
       "USE_COMMIT_HOOK_ONLY_FOR_REACT_COMMITS": true
     }
   },
-  "private": true
+  "private": true,
+  "expo": {
+    "autolinking": {
+      "android": {
+        "buildFromSource": [
+          "expo-image"
+        ]
+      }
+    }
+  }
 }

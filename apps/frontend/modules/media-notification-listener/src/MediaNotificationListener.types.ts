@@ -15,6 +15,7 @@ export interface MediaSession extends PlaybackClock {
   album: string;
   durationInMs: number;
   albumArtBase64: string | null;
+  albumTone: string | null;
 }
 
 export type PlaybackClockInfo = { hasSession: false } | ({ hasSession: true } & PlaybackClock);

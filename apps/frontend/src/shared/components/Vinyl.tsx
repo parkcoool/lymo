@@ -1,4 +1,3 @@
-import type { ImageRef } from "expo-image";
 import { memo, useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
@@ -44,8 +43,8 @@ const Vinyl = memo(function Vinyl({ size, color = colors.accent }: { size: numbe
 
 export default Vinyl;
 
-export function Sleeve({ size, uri, image, title, sample, fallback }: {
-  size: number; title: string; uri?: string; image?: ImageRef; sample?: boolean; fallback?: number;
+export function Sleeve({ size, uri, title, sample, fallback }: {
+  size: number; title: string; uri?: string; sample?: boolean; fallback?: number;
 }) {
   const reveal = useSharedValue(0);
   useEffect(() => {
@@ -58,7 +57,7 @@ export function Sleeve({ size, uri, image, title, sample, fallback }: {
   return <View style={{ width: size * 1.46, height: size, justifyContent: "center" }} pointerEvents="none">
     <Animated.View style={[styles.disc, disc]}><Vinyl size={size * 0.975} /></Animated.View>
     <View style={styles.sleeve}>
-      <Artwork title={title} image={image} uri={uri} size={size} sample={sample} fallback={fallback} radius={size * 0.046} />
+      <Artwork title={title} uri={uri} size={size} sample={sample} fallback={fallback} radius={size * 0.046} />
       <View style={[styles.lamination, { borderRadius: size * 0.046 }]} />
     </View>
   </View>;

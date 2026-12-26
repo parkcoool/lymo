@@ -14,6 +14,7 @@ interface IntroProps {
   artists?: string[];
   album?: string | null;
   image?: ImageRef;
+  inline?: string;
   coverColor: string;
   publishedAt?: string | null;
   sample?: boolean;
@@ -27,7 +28,7 @@ export default function Intro({ coverColor, sample, children, ...track }: IntroP
   const size = width / fontScale < 340 ? 64 : 85;
   return (
     <LinearGradient style={styles.wrapper} colors={[coverColor, colors.background]}>
-      {track.title ? <Artwork sample={sample} title={track.title} image={track.image} size={size} radius={10} />
+      {track.title ? <Artwork sample={sample} title={track.title} image={track.image} uri={track.inline} size={size} radius={10} />
         : <Skeleton height={size} width={size} />}
       <View style={styles.info}>
         {track.title ? <Text accessibilityRole="header" style={styles.title} numberOfLines={3}>{track.title}</Text> :

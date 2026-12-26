@@ -34,16 +34,17 @@ const paletteArt = require("../../../assets/covers/palette.webp");
 const Artwork = memo(function Artwork({ title, uri, image, size, radius = 9, sample = false, fallback }: {
   title: string; uri?: string | null; image?: ImageRef; size: number; radius?: number; sample?: boolean; fallback?: number;
 }) {
-  const [failed, setFailed] = useState<string>();
+  const [failed, setFailed] = useState<string | ImageRef>();
   const index = fallback ?? edition(title);
   const source = coverUri(uri);
-  const valid = source && source !== failed;
+  const target = image ?? source;
+  const persistent = !image && !!source && /^https:/i.test(source);
   const unit = size * 1.025;
   const pad = (unit - size) / 2;
   return <View style={[styles.frame, { width: size, height: size, borderRadius: radius }]}>
     {sample ? <Image source={moonArt} resizeMode="cover" style={styles.cover} accessible={false} fadeDuration={0} /> :
-      image || valid ? <ExpoImage source={image ?? { uri: source }} contentFit="cover" transition={120}
-        cachePolicy="memory" style={styles.cover} onError={() => setFailed(source)} accessible={false} /> :
+      target && target !== failed ? <ExpoImage source={image ?? { uri: source }} contentFit="cover" transition={120}
+        cachePolicy={persistent ? "memory-disk" : "none"} style={styles.cover} onError={() => setFailed(target)} accessible={false} /> :
       <Image source={paletteArt} resizeMode="cover" accessible={false} fadeDuration={0}
         style={{ width: unit * 3, height: unit * 3, top: -Math.floor(index / 3) * unit - pad,
           left: -(index % 3) * unit - pad, position: "absolute" }} />}

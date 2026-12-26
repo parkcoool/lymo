@@ -11,7 +11,6 @@ import ScreenTitle from "@/shared/components/ScreenTitle";
 import { Sleeve } from "@/shared/components/Vinyl";
 import { colors } from "@/shared/constants/colors";
 import { face } from "@/shared/constants/type";
-import useAlbumCover from "@/shared/hooks/useAlbumCover";
 import { useSyncStore } from "@/shared/models/syncStore";
 import type { DeviceMedia as DeviceMediaType } from "@/shared/types/DeviceMedia";
 import mixColors from "@/shared/utils/mixColors";
@@ -30,8 +29,7 @@ export default function DeviceMedia({ deviceMedia: media, onConnect, connectDisa
   const disabled = !media.manualOnly && !isSynced && connectDisabled;
   const label = media.manualOnly ? "제목으로 직접 검색" : isSynced ? "감상하기" : "기기와 연동하기";
   const [, shade] = albumPalette(media.title);
-  const cover = useAlbumCover(media.albumArtBase64);
-  const wash = mixColors([cover?.tone || shade, "#0F0D1455"]);
+  const wash = mixColors([media.albumTone || shade, "#0F0D1455"]);
   const open = media.manualOnly ? () => {
     suggestSearch(media.title);
     router.push("/search");
@@ -46,7 +44,7 @@ export default function DeviceMedia({ deviceMedia: media, onConnect, connectDisa
       <View style={styles.hero}>
         <Pressable style={({ pressed }) => [styles.art, pressed && styles.pressed]}
           accessible={false} disabled={disabled} onPress={open}>
-          <Sleeve size={size} title={media.title} image={cover?.image} />
+          <Sleeve size={size} title={media.title} uri={media.albumArtBase64} />
         </Pressable>
         <View style={styles.status}>
           <Glyph name="wave" weight={2.3} size={18} color={colors.accent} />

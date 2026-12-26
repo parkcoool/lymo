@@ -3,12 +3,13 @@ import { useEffect, useState } from "react";
 
 import { coverTone, coverUri } from "@/shared/utils/coverTone";
 
-type Cover = { uri: string; image: ImageRef; tone?: string };
+type Cover = { uri: string; image: ImageRef; tone?: string; inline?: never };
 
 // Hold a single bounded native image for the visible cover and its backdrop.
 // No large data URIs in query keys, logs or a long-lived JS cache.
-export default function useAlbumCover(value?: string | null) {
-  const uri = coverUri(value);
+export default function useAlbumCover(value?: string | null): Cover | { inline: string; image?: never; tone?: never } | undefined {
+  const source = coverUri(value);
+  const uri = source && /^https:/i.test(source) ? source : undefined;
   const [cover, setCover] = useState<Cover>();
   useEffect(() => {
     setCover(undefined);
@@ -33,5 +34,6 @@ export default function useAlbumCover(value?: string | null) {
       ref?.release();
     };
   }, [uri]);
+  if (source && !uri) return { inline: source };
   return cover?.uri === uri ? cover : undefined;
 }

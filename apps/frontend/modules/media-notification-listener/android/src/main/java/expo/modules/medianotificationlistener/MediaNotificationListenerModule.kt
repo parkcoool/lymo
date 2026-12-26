@@ -22,7 +22,8 @@ class MediaNotificationListenerModule : Module() {
   private val handler = Handler(Looper.getMainLooper())
   private var observer: MediaSessions.Observer? = null
   @Volatile private var current: CurrentMedia? = null
-  @Volatile private var encodedArtwork: String? = null
+  private data class Cover(val uri: String, val tone: String?)
+  @Volatile private var encodedArtwork: Cover? = null
   private var artwork: Bitmap? = null
   private var artworkGeneration: Int? = null
   private var rendering: Job? = null
@@ -101,7 +102,7 @@ class MediaNotificationListenerModule : Module() {
     sendEvent("onPlaybackClockChanged", mapOf("sessionKey" to media.sessionKey))
   }
 
-  private fun encodeArtwork(bitmap: Bitmap): String? {
+  private fun encodeArtwork(bitmap: Bitmap): Cover? {
     if (bitmap.isRecycled) return null
     return runCatching {
       val scale = minOf(1.0, 384.0 / maxOf(bitmap.width, bitmap.height))
@@ -113,7 +114,18 @@ class MediaNotificationListenerModule : Module() {
       @Suppress("DEPRECATION")
       val format = if (android.os.Build.VERSION.SDK_INT >= 30) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP
       if (!thumbnail.compress(format, 88, output)) return null
-      "data:image/webp;base64," + Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
+      val uri = "data:image/webp;base64," + Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
+      // Use the existing, bounded thumbnail. No second decode, filesystem cache
+      // or main-thread scan. Hardware bitmaps may not allow sampling pixels.
+      val tone = runCatching {
+        val width = thumbnail.width
+        val height = thumbnail.height
+        val sample = IntArray(16 * 16) { index ->
+          thumbnail.getPixel((2 * (index % 16) + 1) * width / 32, (2 * (index / 16) + 1) * height / 32)
+        }
+        coverColor(sample)
+      }.getOrNull()
+      Cover(uri, tone)
     }.getOrNull()
   }
 
@@ -132,6 +144,7 @@ class MediaNotificationListenerModule : Module() {
 
   private fun snapshot(media: CurrentMedia?): Map<String, Any?> {
     if (media == null) return clock(null)
+    val cover = encodedArtwork
     return clock(media) + mapOf(
       "packageName" to media.packageName,
       "title" to media.title,
@@ -139,7 +152,8 @@ class MediaNotificationListenerModule : Module() {
       "manualOnly" to media.manualOnly,
       "album" to media.album.orEmpty(),
       "durationInMs" to media.duration,
-      "albumArtBase64" to encodedArtwork
+      "albumArtBase64" to cover?.uri,
+      "albumTone" to cover?.tone
     )
   }
 
