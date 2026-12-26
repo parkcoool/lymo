@@ -105,3 +105,34 @@ test("an exact artist takes priority over a hit for a guest, despite rounded dur
     assert.equal(chooseSyncedLyrics(pair, { ...input, artist: "Alice" }).artist, "Alice");
   }
 });
+
+test("guest credits do not hide a different guest or a recording suffix", () => {
+  const candidate = { ...track, name: "Home (feat. Bob)" };
+  assert.equal(chooseSpotifyTrack([candidate], { ...query, title: "Home (feat. Alice)" }), null);
+  assert.equal(chooseSpotifyTrack([candidate], { ...query, title: "Home [ft. Bob]" }), candidate);
+  for (const name of ["Home - feat. Alice - Live", "Home (feat. Bob) (Live)", "Home - feat. Alice (Live)"]) {
+    assert.equal(chooseSpotifyTrack([{ ...track, name }], { ...query, title: "Home" }), null);
+  }
+});
+
+test("language and numbered recording labels normalize aliases without merging distinct releases", () => {
+  for (const [title, name, expected] of [
+    ["Home (Japanese Ver.)", "Home - Japanese Version", true],
+    ["Home, Pt. 2", "Home (Part 2)", true],
+    ["Home (한국어 Ver.)", "Home (일본어 Ver.)", false],
+    ["Home (한국어 버전)", "Home (일본어 버전)", false],
+  ]) {
+    const variant = { ...track, name };
+    assert.equal(chooseSpotifyTrack([variant], { ...query, title }), expected ? variant : null);
+  }
+});
+
+test("a single artist search still ranks the complete Spotify credits first", () => {
+  const solo = { ...lyrics, artistName: "Alice", duration: 90 };
+  const duo = { ...lyrics, artistName: "Alice & Bob", duration: 91.9 };
+  const lookup = { ...input, artist: "Alice", artists: ["Alice", "Bob"] };
+  assert.equal(chooseSyncedLyrics([solo, duo], lookup).artist, "Alice & Bob");
+  const band = { ...track, artists: [{ name: "Alice" }, { name: "Bob" }], duration_ms: 91_000 };
+  const artist = { ...track, artists: [{ name: "Alice" }] };
+  assert.equal(chooseSpotifyTrack([artist, band], { ...query, artist: "Alice, Bob" }), band);
+});

@@ -15,7 +15,7 @@ export async function getLyricsFromLRCLIB({
   const candidates = new Set([...firstArtists, firstArtists.join(", "), firstArtists.join(" ")]);
   for (const artist of candidates) {
     if (!artist) continue;
-    const result = await searchLRCLib({ title, artist, duration });
+    const result = await searchLRCLib({ title, artist, artists, duration });
     if (result) return result;
   }
 

@@ -8,7 +8,8 @@ import { createTrackScorer } from "@/shared/utils/trackMatch";
 
 export const SearchLRCLibInputSchema = z.object({
   title: z.string().describe("The title of the song"),
-  artist: z.string().describe("The artist of the song"),
+  artist: z.string().describe("The artist search term"),
+  artists: z.array(z.string()).min(1).max(50).optional().describe("All credited artists for ranking"),
   duration: z.number().describe("The duration of the song in seconds"),
 });
 
@@ -45,7 +46,7 @@ export const searchLRCLib = ai.defineTool(
     description:
       "Fetch the lyrics, title, artist and album of a song given its title, artist and duration in seconds from LRCLib",
   },
-  async ({ title, artist, duration }) => {
+  async ({ title, artist, artists, duration }) => {
     if (isDemoFunctionsEmulator) return null;
 
     const url = new URL("https://lrclib.net/api/search");
@@ -54,7 +55,7 @@ export const searchLRCLib = ai.defineTool(
     if (!response.ok) throw new Error(`LRCLib search failed: ${response.status}`);
 
     const candidates = await readJsonResponse(response, MAX_RESPONSE_BYTES);
-    return chooseSyncedLyrics(candidates, { title, artist, duration });
+    return chooseSyncedLyrics(candidates, { title, artist, artists, duration });
   }
 );
 
@@ -64,7 +65,7 @@ export function chooseSyncedLyrics(candidates: unknown, input: z.infer<typeof Se
   }
 
   const { title, artist, duration } = input;
-  const scoreTrack = createTrackScorer({ title, artist, durationInSeconds: duration }, 2);
+  const scoreTrack = createTrackScorer({ title, artist, durationInSeconds: duration }, 2, input.artists);
   const ranked = candidates.flatMap((item) => {
     const parsed = CandidateSchema.safeParse(item);
     if (!parsed.success) return [];
@@ -72,8 +73,7 @@ export function chooseSyncedLyrics(candidates: unknown, input: z.infer<typeof Se
     const text = candidate.syncedLyrics;
     if (!text || text.length > 40_000) return [];
 
-    const credits = candidate.artistName.split(/\s*(?:[,;&、]|\bfeat\.?\s+)\s*/i);
-    const score = scoreTrack(candidate.name, [candidate.artistName, ...credits], candidate.duration);
+    const score = scoreTrack(candidate.name, [candidate.artistName], candidate.duration);
     return score < 0 ? [] : [{ candidate, text, score }];
   });
   ranked.sort((a, b) => b.score - a.score);
