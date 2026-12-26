@@ -12,12 +12,11 @@ interface StoryRequestProps {
   track: { id: string; data: Track };
   deviceMedia?: DeviceMedia;
   savedStory: PlayableStory | null | undefined;
-  selectedStoryId?: string;
   language: Language;
   initialLine?: number;
 }
 
-export default function StoryRequest({ track, deviceMedia, savedStory, selectedStoryId, language, initialLine }: StoryRequestProps) {
+export default function StoryRequest({ track, deviceMedia, savedStory, language, initialLine }: StoryRequestProps) {
   const { user } = useUserStore();
   // A few old records contain only a written overview. They remain useful
   // even when no line is available to translate or synchronize.
@@ -39,7 +38,6 @@ export default function StoryRequest({ track, deviceMedia, savedStory, selectedS
   return (
     <PlayerView
       language={language}
-      selectedStoryId={selectedStoryId}
       initialLine={initialLine}
       deviceMedia={deviceMedia}
       track={track}

@@ -228,7 +228,16 @@ export default function SearchPage() {
         ListEmptyComponent={empty()}
         ListHeaderComponent={term && results.data?.items.length ? (
           <View>
-            {results.data.providerUnavailable && <Text style={styles.warning}>일부 검색 결과만 표시하고 있어요.</Text>}
+            {results.isFetching ? (
+              <Text style={styles.helper} accessibilityLiveRegion="polite">검색 결과를 새로 불러오고 있어요.</Text>
+            ) : results.isError || results.data.providerUnavailable ? (
+              <Pressable style={styles.refresh} accessibilityRole="button" disabled={!!opening} onPress={submit}>
+                <Text style={styles.refreshText} accessibilityLiveRegion="polite">
+                  {results.isError ? "새로 불러오지 못해 이전 결과를 보여 드려요." : "일부 검색 결과만 표시하고 있어요."}
+                </Text>
+                <Text style={styles.retry}>다시 검색</Text>
+              </Pressable>
+            ) : null}
             <Text style={styles.heading}>검색 결과 {results.data.items.length}곡</Text>
           </View>
         ) : null}
@@ -260,6 +269,10 @@ const styles = StyleSheet.create({
   helper: { color: colors.onSurfaceSubtle, fontFamily: face.regular, fontSize: 14, letterSpacing: -0.26 },
   list: { paddingHorizontal: 22, paddingBottom: 36 },
   heading: { color: colors.onBackground, fontSize: 18, fontFamily: face.bold, paddingVertical: 12, letterSpacing: -0.4 },
+  refresh: { flexDirection: "row", alignItems: "center", minHeight: 48, gap: 12, paddingVertical: 8,
+    paddingHorizontal: 14, borderRadius: 14, backgroundColor: colors.surface },
+  refreshText: { flex: 1, color: colors.onSurfaceSubtle, fontFamily: face.regular, fontSize: 14, lineHeight: 21 },
+  retry: { color: colors.accent, fontFamily: face.bold, fontSize: 14 },
   warning: { color: colors.danger, paddingVertical: 6, fontSize: 14, fontFamily: face.medium },
   loading: { flexDirection: "row", alignSelf: "center", paddingVertical: 28, gap: 10 },
   disclosure: { color: colors.onBackgroundSubtle, lineHeight: 19, fontSize: 13, fontFamily: face.regular,

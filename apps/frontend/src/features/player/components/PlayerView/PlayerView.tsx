@@ -60,7 +60,6 @@ interface PlayerViewProps {
   openingVisible?: boolean;
   generation?: GenerationStatusProps;
   initialLine?: number;
-  selectedStoryId?: string;
   language?: Language;
   sample?: boolean;
 }
@@ -69,7 +68,7 @@ type Menu = "album" | "settings" | "reading" | "find" | number | ReportTarget;
 
 export default function PlayerView({
   track, story, deviceMedia, isCompleted = true, overviewReady = isCompleted, generation,
-  initialLine, selectedStoryId, sample = false, language, openingVisible = false,
+  initialLine, sample = false, language, openingVisible = false,
 }: PlayerViewProps) {
   const { setting } = useSettingStore();
   const { setIsSynced } = useSyncStore();
@@ -136,7 +135,7 @@ export default function PlayerView({
     [setting, story, sections, listen]);
   useReadingResult(!!generation && !isCompleted, readable, isCompleted, menu !== undefined);
 
-  const storyId = isCompleted ? story?.id : selectedStoryId;
+  const storyId = isCompleted ? story?.id : undefined;
   const card = useMemo(() => track ? {
     storyId,
     trackId: track.id, title: track.data.title, artists: track.data.artists, albumArt: track.data.albumArt, language: target,
@@ -203,13 +202,17 @@ export default function PlayerView({
     setMark(line);
     jumpToLine(line);
   };
+  const returnToPlayback = (resume: boolean) => {
+    // A one-off move is not a search selection. Even with scrolling
+    // paused, the highlight should advance with the next playback frame.
+    anchor.current = undefined;
+    setMark(undefined);
+    if (resume) tracking.handleMoveToCurrent();
+    else jumpToLine(activeIndex);
+  };
   const toggleFollow = () => {
     setPausedOverride(!paused);
-    if (paused) {
-      anchor.current = undefined;
-      setMark(undefined);
-      tracking.handleMoveToCurrent();
-    }
+    if (paused) returnToPlayback(true);
   };
   const findVersion = () => {
     if (deviceMedia) {
@@ -328,7 +331,7 @@ export default function PlayerView({
       </View>
       {live && <LiveControls line={frame?.progressIndex ?? -1} total={rows.length} playing={frame?.isPlaying}
         currentIsAbove={tracking.currentIsAbove} follow={!paused} onToggle={toggleFollow}
-        onReturn={tracking.showMoveToCurrent ? () => paused ? goTo(activeIndex) : tracking.handleMoveToCurrent() : undefined}>
+        onReturn={tracking.showMoveToCurrent ? () => returnToPlayback(!paused) : undefined}>
         {story && frame && isCompleted && (
           <PlaybackReactions key={`${story.id}:${frame.sessionKey}:${frame.seekVersion}`}
             hidden={menu !== undefined} storyId={story.id} bucketIndex={frame.bucketIndex} getReactionTime={getReactionTime} />

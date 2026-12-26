@@ -390,6 +390,81 @@ test("section sources follow the saved note index even when old boundaries are r
   assert.equal(second.facts[0].claim, "둘째 사실");
 });
 
+test("a library edition waits for its own source before exposing lines from the track", () => {
+  const track = { id: "track", data: { lyrics: { none: [{ text: "other edition" }] } } };
+  let selected = "english-story";
+  let story;
+  const Manual = loadUtility("features/player/components/PlayerPage/FromManual.tsx", {
+    require(name) {
+      switch (name) {
+        case "react/jsx-runtime": return { jsx: (type, props) => ({ type, props }) };
+        case "expo-router": return { useLocalSearchParams: () => ({ language: "en", storyId: selected, line: "3" }) };
+        case "@tanstack/react-query": return { useQuery: () => ({ data: track }) };
+        case "@/entities/setting/models/settingStore": return { useSettingStore: () => ({ setting: { language: "ko" } }) };
+        case "@/entities/story/hooks/useStoryQuery": return { default: ({ storyId }) => {
+          assert.equal(storyId, selected);
+          return { data: story };
+        } };
+        case "@/features/player/utils/readingLine": return loadExports("features/player/utils/readingLine.ts");
+        case "@/shared/hooks/usePlayerQueriesEnabled": return { default: () => true };
+        default: return { default: name };
+      }
+    },
+  });
+  const render = () => Manual({ trackId: track.id });
+  assert.equal(render().props.track, undefined);
+  story = { id: selected, data: { lyricsProvider: "lrclib" } };
+  const ready = render();
+  assert.equal(ready.props.track, track);
+  assert.equal(ready.props.savedStory, story);
+  assert.equal(ready.props.initialLine, 3);
+  story = undefined;
+  selected = undefined;
+  assert.equal(render().props.track, track, "ordinary track loads can still display the original first");
+});
+
+test("a failed search refresh keeps the list and offers a working retry", async () => {
+  const items = [{ source: "saved", trackId: "1", timed: true }];
+  let retries = 0;
+  const results = { data: { items }, isError: true, isFetching: false, refetch: async () => {
+    retries++;
+    return { data: { items } };
+  } };
+  const element = (type, props) => ({ type, props });
+  const Search = loadUtility("features/search/SearchPage.tsx", {
+    require(name) {
+      switch (name) {
+        case "react/jsx-runtime": return { jsx: element, jsxs: element };
+        case "react": return {
+          useState: v => [v === "" ? "Rain" : v, () => {}],
+          useRef: v => ({ current: v }), useCallback: fn => fn, useEffect() {},
+        };
+        case "react-native": return { StyleSheet: { create: v => v }, FlatList: "List", Keyboard: { dismiss() {} } };
+        case "expo-router": return { useFocusEffect() {} };
+        case "@tanstack/react-query": return { useQuery: () => results };
+        case "@/core/functions": return { callable: () => () => {} };
+        case "@/entities/activity/activityStore": return { localActivity() {} };
+        case "@/entities/auth/model/userStore": return { useUserStore: () => ({ user: { uid: "test" } }) };
+        case "@/shared/hooks/usePlayerQueriesEnabled": return { default: () => true };
+        case "@/shared/constants/colors": return { colors: {} };
+        case "@/shared/constants/type": return { face: {} };
+        default: return { default: name };
+      }
+    },
+  });
+  const list = () => Search().props.children.find(node => node?.type === "List").props;
+  const header = list().ListHeaderComponent;
+  assert.equal(list().data, items);
+  assert.match(JSON.stringify(header), /이전 결과/);
+  header.props.children[0].props.onPress();
+  await Promise.resolve();
+  assert.equal(retries, 1);
+  results.isFetching = true;
+  assert.doesNotMatch(JSON.stringify(list().ListHeaderComponent), /이전 결과/);
+  results.isError = results.isFetching = false;
+  assert.doesNotMatch(JSON.stringify(list().ListHeaderComponent), /다시 검색/);
+});
+
 function loadHomeConnect(frequency, insightConsent = false, ready = true, observationError = false) {
   const events = [];
   let setting = { notificationFrequency: frequency, insightConsent };

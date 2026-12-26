@@ -67,12 +67,13 @@ export default function FromManual({ trackId, deviceMedia, resolvedTrack }: From
       />
     );
   }
-  if (track) {
+  // A library link points to one edition. Its provider can differ from
+  // the track default. Wait for the exact story before exposing any lines.
+  if (track && (!storyId || storyQuery.data)) {
     return (
       <StoryRequest
         key={`${trackId}:${language}:${storyId ?? ""}`}
         language={language}
-        selectedStoryId={storyId}
         initialLine={initialLine}
         track={track}
         deviceMedia={deviceMedia}
