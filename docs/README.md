@@ -8,7 +8,7 @@
 
 | 목적 | 먼저 읽기 | 다음에 볼 근거 |
 | --- | --- | --- |
-| 제품과 개발자의 역할 소개 | [1.1.0 사용 흐름](reader.md) · [설계 과정](portfolio.md) | [40초 시연](assets/v1.1/tour.mp4) · [앱 화면](assets/v1.1/) · [실험 기록](verification.md) |
+| 제품과 개발자의 역할 소개 | [다섯 화면 전후 비교](design.md) · [1.1.0 사용 흐름](reader.md) · [설계 과정](portfolio.md) | [예시와 복습 40초](assets/v1.1/tour.mp4) · [음악 연동 30초](assets/v1.1/live.mp4) · [앱 화면](assets/v1.1/) · [실험 기록](verification.md) |
 | 기기 재생이 가사와 맞는 원리 이해 | [시스템 구조](architecture.md) | [재생 상태 계산](../apps/frontend/src/entities/player/utils/playbackFrame.ts) |
 | 새 곡의 조회 실패와 중복 등록 재현 | [곡 검색과 복구](architecture.md) · [운영 대응](operations.md) | [외부 서비스 장애 테스트](../tests/server/trackOutage.unit.test.cjs) |
 | 해석 생성과 출처 확인 | [AI 생성과 검증](generation.md) | [모델 응답 테스트](../tests/server/modelBoundary.unit.test.cjs) |

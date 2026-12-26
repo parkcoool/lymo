@@ -1,8 +1,6 @@
 # Lymo · 음악을 들으면서 읽는 가사 해설
 
-[1.1.0 화면과 설계](reader.md) · [40초 시연](assets/v1.1/tour.mp4) · [검증 기록](verification.md)
-
-아래 개발 기록과 측정값은 1.0.2까지의 과정을 담았습니다. 당시의 [곡 개요](assets/overview.png)와 [가사 설정](assets/settings.png)도 함께 볼 수 있습니다.
+[1.1.0 화면과 설계](reader.md) · [예시와 복습 40초](assets/v1.1/tour.mp4) · [재생 연동 30초](assets/v1.1/live.mp4) · [검증 기록](verification.md)
 
 **곡을 듣다가 한 문장이 궁금해졌을 때, 노래를 멈추거나 검색어를 입력하지 않고 그 줄의 뜻을 볼 수 있을까?**
 
@@ -12,7 +10,23 @@ Lymo는 이 질문에서 출발한 Android 앱입니다. 사용자가 음악 앱
 
 [Google Play](https://play.google.com/store/apps/details?id=com.parkcool.lymoapp) · [GitHub 프로필](https://github.com/parkcoool) · [기술 문서](README.md)
 
-## 한 곡을 따라가 보기
+## 1.1.0에서 바뀐 경험
+
+<p>
+<img width="30%" src="assets/v1.1/home.png" alt="앱을 처음 열면 보이는 달빛 산책 예시와 해석 미리 보기">
+<img width="30%" src="assets/v1.1/live.png" alt="노래에 맞춰 한 줄을 강조해 보여 주는 플레이어">
+<img width="30%" src="assets/v1.1/practice.png" alt="보관함에서 저장한 표현을 가리고 복습하는 카드">
+</p>
+
+처음에는 별도 권한 없이 예시를 읽습니다. 노래와 연결하면 앨범 색과 현재 가사가 눈에 들어옵니다. 표현을 누르면 그 줄에서 쓰인 뜻과 풀이를 확인할 수 있습니다. 저장한 표현은 인터넷이 끊겨도 기기에서 다시 열립니다. [처음부터 따라 하기](reader.md)
+
+갤럭시 S25에서 Google Play 1.1.0(75)으로 새 해석 일곱 건을 요청했습니다. 첫 문장은 중앙값 약 2.2초로 다섯 건이 5초 안에 보였습니다. 전체 완료 신호까지 걸린 시간은 중앙값 11.372초였습니다. 가사를 미리 등록하고 측정했습니다. 아래 1.0.2의 외부 검색 포함 결과와는 조건이 다릅니다. [일곱 곡의 기록](evidence/galaxy-1.1.json)
+
+## 1.0.2까지의 개발 기록
+
+아래 시연은 당시의 [곡 개요](assets/overview.png)와 [가사 설정](assets/settings.png)을 담았습니다.
+
+### 한 곡을 따라가 보기
 
 [발표용 34초 시연](assets/presentation.mp4) · [세로 화면 녹화](assets/tour.mp4) · [브라우저용 파일 만들기](development.md)
 

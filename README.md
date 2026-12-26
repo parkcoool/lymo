@@ -4,7 +4,7 @@
 
 **노래를 따라가며 한 줄의 뜻을 읽고, 마음에 든 표현을 내 것으로 만듭니다.**
 
-[Google Play](https://play.google.com/store/apps/details?id=com.parkcool.lymoapp) · [40초 시연](docs/assets/v1.1/tour.mp4) · [1.1.0 화면과 기능](docs/reader.md) · [실행 방법](docs/development.md) · [검증 기록](docs/verification.md)
+[Google Play](https://play.google.com/store/apps/details?id=com.parkcool.lymoapp) · [예시와 복습 40초](docs/assets/v1.1/tour.mp4) · [음악 연동 30초](docs/assets/v1.1/live.mp4) · [다섯 화면 전후 비교](docs/design.md) · [1.1.0 화면과 기능](docs/reader.md) · [실행 방법](docs/development.md) · [검증 기록](docs/verification.md)
 
 <p>
 <img src="docs/assets/v1.1/home.png" width="30%" alt="달빛 산책의 첫 화면과 권한 없이 볼 수 있는 예시">

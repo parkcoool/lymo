@@ -22,7 +22,7 @@
           <p class="copy">궁금한 표현이 나올 때마다 노래를 멈추고 검색해야 할까요? Lymo는 듣고 있는 곡의 가사를 따라가며, 단어의 뜻과 문단의 맥락을 함께 보여 줍니다.</p>
           <div class="actions">
             <a class="cta" href="https://play.google.com/store/apps/details?id=com.parkcool.lymoapp">Google Play에서 보기 <span aria-hidden="true">↗</span></a>
-            <button class="anchor web" type="button" id="play" aria-haspopup="dialog"><span aria-hidden="true">▶</span> 40초 시연 보기</button>
+            <button class="anchor web" type="button" id="play" aria-controls="movie" aria-haspopup="dialog"><span aria-hidden="true">▶</span> 40초 시연 보기</button>
           </div>
         </div>
         <div class="device">
@@ -59,6 +59,7 @@
       </div>
       <div class="note">
         <p>개발 앱에서 촬영했습니다. ‘달빛 산책’은 직접 쓴 가상 곡입니다. 예시 표지는 이미지 생성 도구로 만들었습니다.</p>
+        <button class="show-live web" type="button" id="play-live" aria-controls="live-demo" aria-haspopup="dialog"><span aria-hidden="true">▶</span> 음악 연동 30초</button>
         <button class="show-settings web" type="button" aria-label="가사 설정 화면 확대">가사 설정 보기 <span aria-hidden="true">↗</span></button>
         <img id="prefs" hidden src="assets/v1.1/reading.png" alt="해석 모드와 글자 크기, 원문과 번역 미리 보기">
       </div>
@@ -110,8 +111,52 @@
         <h3>첫 문장을 읽을 시간은 어떻게 확보했을까요?</h3>
         <p>재생 중인 줄로 자동 이동하면서 해석이 화면 밖으로 밀렸습니다. 이제 새 해석은 첫 문장부터 보여 줍니다. 5초간 읽을 시간을 둔 뒤 가사를 따라갑니다. 문단 해설이 실패해도 개요와 번역은 남습니다.</p>
         <p class="stack">Realtime Database <span>진행 상황</span> <b aria-hidden="true">/</b> Firestore <span>완료된 해석</span></p>
-        <details class="timings web" open>
-          <summary>첫 문장은 10초 안에 보였을까?</summary>
+        <details class="timings phone-test web" open>
+          <summary>1.1.0에서 7곡 중 5곡은 첫 문장이 5초 안에 보였습니다.</summary>
+          <p>갤럭시 S25의 Play 설치본에서 직접 쓴 가사 7편을 한 번씩 열었습니다. 막대는 ‘곡 이야기’ 첫 문장이 보인 시각입니다. 가사를 미리 등록해 외부 검색 시간은 제외했습니다.</p>
+          <div class="scale" aria-hidden="true"><span>0초</span><span>5초 목표</span><span>12초</span></div>
+          <ul>
+            <li>
+              <strong>역 시계 · 8줄</strong>
+              <span>첫 문장 <b>2.038초</b></span><span>전체 완료 <b>8.927초</b></span>
+              <i aria-hidden="true" style="--first: 2038"></i>
+            </li>
+            <li>
+              <strong>세탁소의 허밍 · 6줄</strong>
+              <span>첫 문장 <b>2.044초</b></span><span>전체 완료 <b>8.813초</b></span>
+              <i aria-hidden="true" style="--first: 2044"></i>
+            </li>
+            <li>
+              <strong>옥상 정원 · 48줄</strong>
+              <span>첫 문장 <b>2.204초</b></span><span>전체 완료 <b>12.107초</b></span>
+              <i aria-hidden="true" style="--first: 2204"></i>
+            </li>
+            <li>
+              <strong>주머니 나침반 · 6줄</strong>
+              <span>첫 문장 <b>2.210초</b></span><span>전체 완료 <b>11.372초</b></span>
+              <i aria-hidden="true" style="--first: 2210"></i>
+            </li>
+            <li>
+              <strong>부엌 불빛 · 6줄</strong>
+              <span>첫 문장 <b>2.273초</b></span><span>전체 완료 <b>13.854초</b></span>
+              <i aria-hidden="true" style="--first: 2273"></i>
+            </li>
+            <li class="late">
+              <strong>두 번째 표 · 8줄</strong>
+              <span>첫 문장 <b>5.169초</b></span><span>전체 완료 <b>11.813초</b></span>
+              <i aria-hidden="true" style="--first: 5169"></i>
+            </li>
+            <li class="late">
+              <strong>노란 우비 · 16줄</strong>
+              <span>첫 문장 <b>10.058초</b></span><span>전체 완료 <b>11.298초</b></span>
+              <i aria-hidden="true" style="--first: 10058"></i>
+            </li>
+          </ul>
+          <p>첫 문장 중앙값은 약 2.2초였습니다. 일본어 가사 ‘노란 우비’는 7초대에 번역이 먼저 보였습니다. 곡 이야기는 10초 뒤에 나왔습니다.</p>
+          <p>첫 문장은 기기 녹화에서 확인한 시각을 썼습니다. 전체 완료는 별도로 서버 신호를 받은 시간입니다. 75번 빌드에서 측정했고, 노래를 연동하는 아래 실험과 조건이 다릅니다.</p>
+        </details>
+        <details class="timings web">
+          <summary>1.0.1과 1.0.2에서 첫 문장은 10초 안에 보였을까?</summary>
           <p>갤럭시 S25에서 YouTube Music으로 새 곡을 연동했습니다. 초록색은 연동을 시작한 뒤 첫 문장이 보이기까지 걸린 시간입니다. 그 뒤부터 전체 해석 저장까지는 회색으로 표시했습니다.</p>
           <div class="scale" aria-hidden="true"><span>0초</span><span>10초 목표</span><span>60초</span></div>
           <ul>
@@ -138,9 +183,10 @@
       <div class="checks">
         <h3>어떻게 확인했나요?</h3>
         <dl>
-          <div><dt>자동 검사</dt><dd>앱과 서버 단위 테스트 243개, Firebase 에뮬레이터 테스트 9개, Android 네이티브 테스트 7개를 통과했습니다.</dd></div>
+          <div class="print"><dt>첫 해석</dt><dd>갤럭시 S25의 1.1.0(75)에서 7곡 중 5곡은 5초 이내에 첫 문장이 보였습니다. 중앙값은 약 2.2초였습니다. 미리 등록한 가사로 외부 검색 시간은 제외했습니다.</dd></div>
+          <div><dt>자동 검사</dt><dd>앱과 서버 단위 테스트 260개, Firebase 에뮬레이터 테스트 9개, Android 네이티브 테스트 7개를 통과했습니다.</dd></div>
           <div><dt>재생 연동</dt><dd>무음 재생으로 가사 이동과 이모지 저장을 확인했습니다. 같은 알림 요청 3건이 겹쳐도 테스트 모델은 한 번만 실행됐습니다.</dd></div>
-          <div><dt>출시 검증</dt><dd id="release-proof">Google Play 1.0.2(72)를 갤럭시 S25에 설치해 YouTube Music 두 곡을 연동했습니다. 한 곡은 첫 문장이 8.169초 이내에 보였고 전체 해석은 44.062초에 저장됐습니다. 다른 한 곡은 조회에 실패했습니다.</dd></div>
+          <div><dt>출시 검증</dt><dd id="release-proof">Google Play에서 1.1.0(75)을 한국에 출시했습니다. 갤럭시 S25에서 검색과 세 가지 읽기 모드를 확인했습니다. 심사 중인 77번의 예상 다운로드 크기는 35.6MB에서 21.5MB로 줄었습니다.</dd></div>
         </dl>
       </div>
       <div class="contact"><strong>박시원</strong><a href="https://github.com/parkcoool">GitHub ↗</a><a href="https://play.google.com/store/apps/details?id=com.parkcool.lymoapp">Google Play ↗</a></div>
@@ -149,8 +195,8 @@
   </section>
 </main>
 <dialog aria-labelledby="caption"><div><p id="caption"></p><button type="button" id="dismiss">닫기</button></div><img id="view" alt=""></dialog>
-<dialog id="movie" aria-labelledby="movie-title">
-  <div><p id="movie-title">달빛 산책 · 개발 앱 무음 시연</p><button type="button" id="stop">닫기</button></div>
+<dialog id="movie" class="movie" aria-labelledby="movie-title">
+  <div><p id="movie-title">달빛 산책 · 개발 앱 무음 시연</p><button type="button" id="stop" class="stop">닫기</button></div>
   <section class="player">
     <video src="assets/v1.1/tour.mp4" width="900" height="1950" controls playsinline muted preload="none" aria-label="예시부터 가사 학습, 저장과 복습까지" aria-describedby="scene"></video>
     <div class="chapters">
@@ -162,7 +208,24 @@
         <button type="button" data-at="27" data-text="카드 앞면의 단어로 뜻을 떠올립니다. 모르는 표현만 다시 풀 수 있습니다."><time datetime="PT27S">00:27</time> <span>표현 복습</span></button>
         <button type="button" data-at="35" data-text="검색 화면에서 다른 곡을 둘러본 후 홈으로 돌아옵니다."><time datetime="PT35S">00:35</time> <span>다른 곡 찾기</span></button>
       </nav>
-      <p id="scene"></p>
+      <p id="scene" class="scene"></p>
+    </div>
+  </section>
+</dialog>
+<dialog id="live-demo" class="movie" aria-labelledby="live-title">
+  <div><p id="live-title">달빛 산책 · 음악 연동 시연</p><button type="button" class="stop">닫기</button></div>
+  <section class="player">
+    <video src="assets/v1.1/live.mp4" width="900" height="1950" controls playsinline muted preload="none" aria-label="가사 연동, 곡 정보, 반응과 싱크 조절" aria-describedby="live-scene"></video>
+    <div class="chapters">
+      <nav aria-label="음악 연동 시연에서 원하는 장면으로 이동">
+        <button type="button" data-at="0" data-text="무음 재생 세션이 전달한 곡명과 앨범 표지를 홈에서 확인합니다."><time datetime="PT0S">00:00</time> <span>듣던 곡 열기</span></button>
+        <button type="button" data-at="4" data-text="재생 시간에 맞춰 강조한 문장과 번역이 바뀝니다."><time datetime="PT4S">00:04</time> <span>현재 줄 따라가기</span></button>
+        <button type="button" data-at="8" data-text="읽는 위치를 유지하며 앨범 표지와 곡의 이야기를 펼칩니다."><time datetime="PT8S">00:08</time> <span>곡 이야기 펼치기</span></button>
+        <button type="button" data-at="13" data-text="노래 속 달이 나오는 구간에 이모지로 반응합니다."><time datetime="PT13S">00:13</time> <span>달 이모지 남기기</span></button>
+        <button type="button" data-at="18" data-text="눈금을 움직여 가사가 표시되는 시간을 조절한 뒤 원래대로 되돌립니다."><time datetime="PT18S">00:18</time> <span>싱크 조절하기</span></button>
+        <button type="button" data-at="26" data-text="홈으로 돌아와 방금 읽던 곳의 줄 번호를 확인합니다."><time datetime="PT26S">00:26</time> <span>읽던 위치 확인</span></button>
+      </nav>
+      <p id="live-scene" class="scene"></p>
     </div>
   </section>
 </dialog>

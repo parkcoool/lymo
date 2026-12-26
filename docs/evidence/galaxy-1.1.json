@@ -1,0 +1,225 @@
+{
+  "date": "2026-12-27",
+  "timeZone": "Asia/Seoul",
+  "device": "Galaxy S25, Android 17",
+  "conditions": "Google Play, production Firebase, foreground, deep link, synthetic track with lyrics, Korean output. No external track lookup.",
+  "deviceClock": "deviceStart to sampled frames. For existing results the first frame can contain text during the transition. Use the second frame as the upper bound.",
+  "observerClock": "Host process before dispatch to Realtime Database receipt. Independent of the device clock. A translations event may be absent when no lines require translation.",
+  "serverRevisions": {
+    "72": "324ea5fe5521cdc849d08fbf0d3c42c688e393ab",
+    "75": "5b36524678abb6e37e88b6783bb7fe38de8be77d"
+  },
+  "samples": [
+    {
+      "build": 72,
+      "fixture": "platform",
+      "existing": false,
+      "deviceStart": "05:16:17.671",
+      "frameTimes": [
+        "05:16:22.365",
+        "05:16:22.507"
+      ],
+      "visibleMs": [
+        4694,
+        4836
+      ],
+      "lines": 8,
+      "translated": 8,
+      "words": 2,
+      "observerMs": {
+        "PENDING": 2898,
+        "overview": 4586,
+        "translations": 13907,
+        "FINISHED": 25476
+      }
+    },
+    {
+      "build": 72,
+      "fixture": "platform",
+      "existing": true,
+      "deviceStart": "05:17:03.018",
+      "frameTimes": [
+        "05:17:03.214",
+        "05:17:03.547"
+      ],
+      "visibleMs": [
+        196,
+        529
+      ]
+    },
+    {
+      "build": 75,
+      "fixture": "platform",
+      "existing": false,
+      "deviceStart": "08:25:46.121",
+      "frameTimes": [
+        "08:25:51.257",
+        "08:25:51.290"
+      ],
+      "visibleMs": [
+        5136,
+        5169
+      ],
+      "lines": 8,
+      "translated": 8,
+      "words": 2,
+      "observerMs": {
+        "PENDING": 3812,
+        "overview": 4977,
+        "translations": 8428,
+        "FINISHED": 11813
+      }
+    },
+    {
+      "build": 75,
+      "fixture": "platform",
+      "existing": true,
+      "deviceStart": "08:26:19.519",
+      "frameTimes": [
+        "08:26:19.795",
+        "08:26:19.945"
+      ],
+      "visibleMs": [
+        276,
+        426
+      ]
+    },
+    {
+      "build": 75,
+      "fixture": "kitchen",
+      "existing": false,
+      "deviceStart": "08:26:43.485",
+      "frameTimes": [
+        "08:26:45.716",
+        "08:26:45.758"
+      ],
+      "visibleMs": [
+        2231,
+        2273
+      ],
+      "lines": 6,
+      "translated": 5,
+      "words": 3,
+      "observerMs": {
+        "PENDING": 827,
+        "overview": 2179,
+        "translations": 5392,
+        "FINISHED": 13854
+      }
+    },
+    {
+      "build": 75,
+      "fixture": "raincoat",
+      "existing": false,
+      "deviceStart": "08:27:15.532",
+      "frameTimes": [
+        "08:27:25.573",
+        "08:27:25.590"
+      ],
+      "visibleMs": [
+        10041,
+        10058
+      ],
+      "lines": 16,
+      "translated": 15,
+      "words": 2,
+      "observerMs": {
+        "PENDING": 784,
+        "overview": 10078,
+        "translations": 7140,
+        "FINISHED": 11298
+      }
+    },
+    {
+      "build": 75,
+      "fixture": "mixed",
+      "existing": false,
+      "deviceStart": "08:27:40.633",
+      "frameTimes": [
+        "08:27:42.638",
+        "08:27:42.671"
+      ],
+      "visibleMs": [
+        2005,
+        2038
+      ],
+      "lines": 8,
+      "translated": 5,
+      "words": 1,
+      "observerMs": {
+        "PENDING": 745,
+        "overview": 1972,
+        "translations": 4925,
+        "FINISHED": 8927
+      }
+    },
+    {
+      "build": 75,
+      "fixture": "compass",
+      "existing": false,
+      "deviceStart": "08:28:05.862",
+      "frameTimes": [
+        "08:28:08.047",
+        "08:28:08.072"
+      ],
+      "visibleMs": [
+        2185,
+        2210
+      ],
+      "lines": 6,
+      "translated": 6,
+      "words": 3,
+      "observerMs": {
+        "PENDING": 754,
+        "overview": 2201,
+        "translations": 4802,
+        "FINISHED": 11372
+      }
+    },
+    {
+      "build": 75,
+      "fixture": "roof",
+      "existing": false,
+      "deviceStart": "08:28:33.116",
+      "frameTimes": [
+        "08:28:35.295",
+        "08:28:35.320"
+      ],
+      "visibleMs": [
+        2179,
+        2204
+      ],
+      "lines": 48,
+      "translated": 48,
+      "words": 5,
+      "observerMs": {
+        "PENDING": 770,
+        "overview": 1947,
+        "translations": 10932,
+        "FINISHED": 12107
+      }
+    },
+    {
+      "build": 75,
+      "fixture": "vocals",
+      "existing": false,
+      "deviceStart": "08:29:05.718",
+      "frameTimes": [
+        "08:29:07.737",
+        "08:29:07.762"
+      ],
+      "visibleMs": [
+        2019,
+        2044
+      ],
+      "lines": 6,
+      "translated": 0,
+      "words": 2,
+      "observerMs": {
+        "PENDING": 777,
+        "overview": 1966,
+        "FINISHED": 8813
+      }
+    }
+  ]
+}

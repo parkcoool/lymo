@@ -51,7 +51,7 @@ h1 { font-size: clamp(58px, 6.2vw, 93px); line-height: 1.16; letter-spacing: -.0
 .cta:focus-visible { outline-color: var(--sea) }
 .anchor { text-decoration: none }
 .anchor span { color: var(--sea); font-size: .8em }
-.anchor:hover, .show-settings:hover { text-decoration: underline; text-underline-offset: 4px }
+.anchor:hover, .show-live:hover, .show-settings:hover { text-decoration: underline; text-underline-offset: 4px }
 .cta:hover { background: #ffc4aa }
 .device { isolation: isolate; display: grid; place-items: center; position: relative }
 .record {
@@ -86,18 +86,18 @@ p, dd { text-wrap: pretty }
 .gallery figcaption { max-width: 285px; margin: auto }
 .gallery strong, h3 { display: block; font-size: 1.28rem; letter-spacing: -.04em; line-height: 1.4 }
 .gallery p, .why p, .sequence p, .story p, .checks dd { margin-top: .56em; color: var(--muted) }
-.note { gap: 40px; border-top: 1px solid var(--rule); padding-top: 24px }
+.note { gap: 24px; border-top: 1px solid var(--rule); padding-top: 24px }
 .note p { max-width: 730px }
-.show-settings { color: var(--teal); font-weight: 700; white-space: nowrap; min-height: 44px }
-dialog { padding: 14px 20px 20px; border: 1px solid #555b6f; border-radius: 18px; color: white; background: var(--night); max-width: 94vw }
+.show-live, .show-settings { color: var(--teal); font-weight: 700; white-space: nowrap; min-height: 44px }
+dialog { padding: 14px 20px 20px; border: 1px solid #555b6f; border-radius: 18px; color: white; background: var(--night); max-width: 94vw; max-height: calc(100dvh - 16px) }
 dialog::backdrop { background: #050818db }
 dialog > div { display: flex; gap: 15px; justify-content: space-between; align-items: center; margin-bottom: 12px }
 dialog p { font-weight: 650; font-size: .88rem }
 dialog button { color: var(--sea); white-space: nowrap; padding: .4em; min-height: 44px }
-dialog img { width: min(80vw, 40vh); max-height: 80vh; object-fit: contain; margin: auto; border-radius: 12px }
+dialog img { width: min(77vw, 40dvh); max-height: min(80dvh, calc(100dvh - 120px)); object-fit: contain; margin: auto; border-radius: 12px }
 body:has(dialog[open]) { overflow: hidden }
-#movie { max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px); padding: 8px 18px 18px }
-#movie > div { margin-bottom: 6px }
+.movie { max-width: calc(100vw - 16px); padding: 8px 18px 18px }
+.movie > div { margin-bottom: 6px }
 .player { display: flex; align-items: center; gap: 28px }
 .player video { display: block; width: min(34dvh, 36vw); height: auto; border-radius: 12px; background: #000 }
 .chapters { width: min(300px, 42vw); padding-right: 6px }
@@ -106,24 +106,31 @@ body:has(dialog[open]) { overflow: hidden }
 .chapters button:hover { background: var(--slate) }
 .chapters button[aria-current] { color: var(--sea); background: #392523 }
 .chapters time { margin-right: 12px; font-size: .82rem; font-variant-numeric: tabular-nums }
-#scene { color: #eef0f8; font-weight: 450; min-height: 5em; margin: 22px 10px 0 }
+.scene { color: #eef0f8; font-weight: 450; min-height: 5em; margin: 22px 10px 0 }
 @media screen and (max-width: 660px) and (orientation: portrait) {
-  #movie { padding: 4px 10px 12px }
+  .movie { padding: 4px 10px 12px }
   .player { flex-direction: column; gap: 12px }
   .player video { width: min(75vw, max(18dvh, calc(45dvh - 102px))) }
   .chapters { width: min(84vw, 335px); padding: 0 }
-  .chapters nav { grid-template-columns: repeat(5, 1fr); gap: 2px }
+  .chapters nav { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px }
   .chapters button { text-align: center; padding: 0; min-height: 36px }
   .chapters time { margin: 0; font-size: .75rem }
   .chapters span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
-  #scene { margin: 10px 4px 0; font-size: .82rem }
+  .scene { margin: 10px 4px 0; font-size: .82rem }
 }
 @media screen and (max-height: 510px) and (orientation: landscape) {
-  #movie { padding-block: 0 6px }
+  .movie { padding-block: 0 6px }
   .player video { width: min(35dvh, calc(45dvh - 36px)) }
   .chapters { width: 50vw }
   .chapters button { padding: 0 6px; min-height: 30px; font-size: .78rem }
-  #scene { font-size: .72rem; margin: 8px 5px 0 }
+  .scene { font-size: .72rem; margin: 8px 5px 0 }
+}
+@media screen and (max-height: 360px) and (orientation: landscape) {
+  .chapters nav { grid-template-columns: repeat(3, 1fr); gap: 4px }
+  .chapters button { text-align: center; min-height: 40px }
+  .chapters time { margin-right: 0 }
+  .chapters span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  .scene { min-height: 3.6em; font-size: .82rem }
 }
 .study { display: grid; grid-template-columns: .9fr 1.3fr; gap: 5%; align-items: center; margin: 55px 0 30px }
 .result p { color: var(--muted); font-weight: 560; line-height: 1.45 }
@@ -172,6 +179,11 @@ output { color: var(--sea); font-weight: 700 }
 .timings li b { display: inline-block; min-width: 4.7em; text-align: end; font-weight: 690 }
 .timings li i { grid-row: 1; grid-column: 1 / -1; position: relative; height: 12px; border-radius: 10px;
   background: linear-gradient(to right, #106a53 calc(100% * var(--first) / var(--limit)), #81978f 0 calc(100% * var(--saved) / var(--limit)), #cfddd6 0) }
+.phone-test { --limit: 12000; --goal: calc(100% * 5000 / var(--limit)) }
+.phone-test li { --bar: #106a53 }
+.phone-test li.late { --bar: #a83a23 }
+.phone-test li.late span:first-of-type { color: #8a2f1a }
+.phone-test li i { background: linear-gradient(to right, var(--bar) calc(100% * var(--first) / var(--limit)), #cfddd6 0) }
 .timings li i::after { content: ""; position: absolute; top: -6px; bottom: -6px; left: var(--goal); border-left: 2px dashed #1b302c }
 @media screen and (max-width: 620px) {
   .timings li { grid-template-columns: auto 1fr; gap: 5px 10px }
