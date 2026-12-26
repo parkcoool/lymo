@@ -14,7 +14,12 @@ export default function NormalTrack({ albumArt, title, artists, onPress }: Norma
   const artwork = albumArt?.trim();
 
   return (
-    <TouchableOpacity style={styles.wrapper} onPress={onPress}>
+    <TouchableOpacity
+      accessibilityRole="link"
+      accessibilityLabel={[title, ...artists].join(", ")}
+      style={styles.wrapper}
+      onPress={onPress}
+    >
       {artwork ? (
         <Image source={{ uri: artwork }} style={styles.albumArt} />
       ) : (

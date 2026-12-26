@@ -82,7 +82,7 @@ export default function DeviceMedia({ deviceMedia, onConnect, connectDisabled }:
 
         {/* 감상 버튼 */}
         {isSynced && (
-          <TouchableOpacity style={styles.button} onPress={handleListen}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="감상하기" style={styles.button} onPress={handleListen}>
             <MaterialIcons name="music-note" size={20} style={styles.buttonIcon} />
             <Text style={styles.buttonText}>감상하기</Text>
           </TouchableOpacity>

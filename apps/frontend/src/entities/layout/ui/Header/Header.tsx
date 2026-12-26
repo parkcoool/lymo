@@ -43,7 +43,7 @@ export default function Header({
         <View style={styles.left}>
           {/* 뒤로 가기 버튼 */}
           {back && (
-            <TouchableOpacity onPress={navigation.goBack}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="뒤로 가기" hitSlop={10} onPress={navigation.goBack}>
               <MaterialIcons name="chevron-left" size={28} style={styles.buttonIcon} />
             </TouchableOpacity>
           )}
@@ -55,7 +55,7 @@ export default function Header({
         <View style={styles.right}>
           {/* 설정 버튼 */}
           {onSettingOpen && (
-            <TouchableOpacity onPress={onSettingOpen}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="설정 열기" hitSlop={10} onPress={onSettingOpen}>
               <MaterialIcons name="settings" size={28} style={styles.buttonIcon} />
             </TouchableOpacity>
           )}

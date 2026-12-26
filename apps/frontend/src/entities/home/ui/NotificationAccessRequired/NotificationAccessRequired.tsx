@@ -50,7 +50,12 @@ export default function NotificationAccessRequired() {
         {/* 푸터 */}
         <View style={styles.footer}>
           {/* 권한 부여 버튼 */}
-          <TouchableOpacity style={styles.button} onPress={handleGrant}>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="알림 접근 허용하기"
+            style={styles.button}
+            onPress={handleGrant}
+          >
             <MaterialIcons name="notifications" size={20} style={styles.buttonIcon} />
             <Text style={styles.buttonText}>알림 접근 허용하기</Text>
           </TouchableOpacity>

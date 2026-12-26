@@ -12,7 +12,13 @@ interface MenuItemProps {
 
 export default function MenuItem({ icon, label, content, onPress }: MenuItemProps) {
   return (
-    <TouchableOpacity style={styles.itemWrapper} onPress={onPress}>
+    <TouchableOpacity
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityValue={content ? { text: content } : undefined}
+      style={styles.itemWrapper}
+      onPress={onPress}
+    >
       <View style={styles.itemLeft}>
         <MaterialIcons name={icon} size={24} style={styles.itemIcon} />
         <Text style={styles.itemText}>{label}</Text>

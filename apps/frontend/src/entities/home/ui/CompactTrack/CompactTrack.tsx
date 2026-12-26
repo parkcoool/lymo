@@ -13,7 +13,7 @@ export default function CompactTrack({ albumArt, title, onPress }: CompactTrackP
   const artwork = albumArt?.trim();
 
   return (
-    <TouchableOpacity style={styles.wrapper} onPress={onPress}>
+    <TouchableOpacity accessibilityRole="link" accessibilityLabel={title} style={styles.wrapper} onPress={onPress}>
       {artwork ? (
         <Image source={{ uri: artwork }} style={styles.albumArt} />
       ) : (

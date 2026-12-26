@@ -19,7 +19,12 @@ export default function MoveToCurrent({ currentIsAbove, onPress }: MoveToCurrent
   return (
     <View style={[styles.wrapper, { bottom: bottom + 20 }]}>
       <Animated.View entering={slideInDown} exiting={slideOutDown}>
-        <TouchableOpacity accessibilityRole="button" style={styles.button} onPress={onPress}>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="현재 가사로 이동"
+          style={styles.button}
+          onPress={onPress}
+        >
           <MaterialIcons
             style={styles.icon}
             size={20}

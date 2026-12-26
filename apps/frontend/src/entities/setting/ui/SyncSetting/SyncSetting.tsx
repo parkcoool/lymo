@@ -26,7 +26,7 @@ export default function SyncSetting({ trackId }: { trackId?: string }) {
 
         {/* 리셋 버튼 */}
         <View style={styles.resetButtonWrapper}>
-          <TouchableOpacity style={styles.resetButton} onPress={handlers.onReset}>
+          <TouchableOpacity accessibilityRole="button" style={styles.resetButton} onPress={handlers.onReset}>
             <Text style={styles.resetButtonText}>원래대로</Text>
           </TouchableOpacity>
         </View>
