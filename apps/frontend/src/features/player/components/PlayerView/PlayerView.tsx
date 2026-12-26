@@ -87,10 +87,17 @@ export default function PlayerView({
   const [mark, setMark] = useState<number | undefined>(initialLine);
   const [compact, setCompact] = useState(false);
   const compactRef = useRef(false);
-  const [dragged, setDragged] = useState(false);
+  const manualScroll = useRef(false);
+  const [manualIntro, setManualIntro] = useState(false);
   const handleScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const scrolled = event.nativeEvent.contentOffset.y > 92;
+    const offset = event.nativeEvent.contentOffset.y;
+    const scrolled = offset > 92;
+    if (offset <= 1 && manualScroll.current) {
+      manualScroll.current = false;
+      setManualIntro(true);
+    }
     if (scrolled !== compactRef.current) {
+      if (scrolled) setManualIntro(false);
       compactRef.current = scrolled;
       setCompact(scrolled);
     }
@@ -144,7 +151,13 @@ export default function PlayerView({
   const failure = generation?.requestFailed ? generationProblem(generation.error) : undefined;
   // Only a manual return to the intro clears a bookmark. An unmeasured
   // viewport during startup, loading or a jump must leave it intact.
-  const historyLine = position ?? (dragged && !compact && !tracking.following ? null : undefined);
+  useEffect(() => {
+    if (tracking.following || validMark !== undefined) {
+      manualScroll.current = false;
+      setManualIntro(false);
+    }
+  }, [tracking.following, validMark]);
+  const historyLine = position ?? (manualIntro && !compact && !tracking.following ? null : undefined);
   useReadingHistory(!sample && (isCompleted || generation) ? card : undefined, historyLine, !isCompleted);
 
   const { jumpToLine } = tracking;
@@ -238,10 +251,14 @@ export default function PlayerView({
           // Match FlashList's own anchor, even for the last pixel of a tall note.
           viewabilityConfig={{ minimumViewTime: 0, itemVisiblePercentThreshold: 0 }}
           onScroll={handleScroll}
+          onMomentumScrollEnd={event => {
+            handleScroll(event);
+            manualScroll.current = false;
+          }}
           scrollEventThrottle={16}
           showsVerticalScrollIndicator={false}
           onScrollBeginDrag={() => {
-            setDragged(true);
+            manualScroll.current = true;
             anchor.current = undefined;
             setMark(undefined);
             if (sample) example.setRunning(false);

@@ -108,7 +108,7 @@ export default function LibraryPage() {
       message="연결을 확인해 주세요." onPress={() => void favorites.refetch()} />;
     if (isFavorite && favorites.hasNextPage) return null;
     if (disabled) return <Notice icon="clock" title="최근 기록을 남기지 않아요"
-      message="기록을 켜면 이 기기에서 읽던 곳부터 이어 볼 수 있어요." action="기록 켜기"
+      message="기록을 켜면 읽던 곳부터 이어 볼 수 있어요." action="기록 켜기"
       onPress={() => dispatch({ type: "history", enabled: true })} />;
     if (query) return <Notice title="일치하는 항목이 없어요" action="검색어 지우기" onPress={() => setSearch("")} />;
     return <EmptyShelf category={category} />;

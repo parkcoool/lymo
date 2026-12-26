@@ -15,7 +15,7 @@ let pending = Promise.resolve();
 let booting = false;
 // Child screens can mount before the root reads the saved preference.
 // Keep only bounded, anonymous counters in memory until consent is known.
-const early: Activity[] = [];
+const early: { event: Activity; day: number }[] = [];
 const current = () => state;
 const publish = (next: State) => {
   state = next;
@@ -36,7 +36,7 @@ function save(next: Week) {
 
 export function localActivity(event: Activity) {
   if (!state.loaded) {
-    if (!state.failed && early.length < 32) early.push(event);
+    if (!state.failed && early.length < 32) early.push({ event, day: calendarDay() });
     return;
   }
   if (!state.enabled) return;
@@ -48,11 +48,14 @@ export function visit() {
   if (state.loaded) return localActivity("visit");
   if (booting) return;
   booting = true;
+  early.push({ event: "visit", day: calendarDay() });
   void AsyncStorage.getItem(KEY).then(raw => {
     const day = calendarDay();
     const week = restoreWeek(raw, day);
-    if (week.enabled) save(early.reduce<Week>((snapshot, event) => record(snapshot, event, day),
-      record(week, "visit", day)));
+    if (week.enabled) save(early
+      .filter(item => item.day > day - 7 && item.day <= day)
+      .sort((a, b) => a.day - b.day)
+      .reduce<Week>((snapshot, item) => record(snapshot, item.event, item.day), week));
     else publish({ ...week, loaded: true, failed: false });
   }).catch(() => publish({ ...state, failed: true })).finally(() => {
     early.length = 0;

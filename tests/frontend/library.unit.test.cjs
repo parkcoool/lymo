@@ -195,9 +195,10 @@ test("confirmed reset only replaces the same unreadable shelf and leaves history
 test("a read outage, repaired file or old account cannot trigger an in-app reset", async () => {
   let raw = "[";
   let offline = true;
+  let writes = 0;
   const storage = {
     async getItem() { if (offline) throw new Error("unavailable"); return raw; },
-    async setItem() { assert.fail("Must not overwrite the file"); },
+    async setItem() { writes++; },
   };
   const store = createShelfStore("alice", storage);
   const unmount = store.mount();
@@ -222,6 +223,7 @@ test("a read outage, repaired file or old account cannot trigger an in-app reset
   other.resetCorrupt();
   await nextFrame();
   assert.equal(raw, "[");
+  assert.equal(writes, 0);
 });
 
 test("returning to the intro clears the prior line without deleting the visit", () => {
@@ -264,6 +266,26 @@ test("only a previously enabled activity counter includes an example opened befo
       assert.equal(saved[0].days[0].examples, 0);
     }
   }
+});
+
+test("startup counters keep their local date if the opt-in load crosses midnight", async () => {
+  let day = 99;
+  let saved;
+  const read = Promise.withResolvers();
+  const store = moduleAt("entities/activity/activityStore", {
+    "./week": { ...moduleAt("entities/activity/week"), calendarDay: () => day },
+    react: {},
+    "@react-native-async-storage/async-storage": {
+      default: { getItem: () => read.promise, setItem: async (_, value) => { saved = JSON.parse(value); } },
+    },
+  });
+  store.localActivity("example");
+  store.visit();
+  day++;
+  store.localActivity("open");
+  read.resolve('{"enabled":true,"days":[]}');
+  await nextFrame();
+  assert.deepEqual(saved.days.map(d => [d.day, d.visits, d.examples, d.opens]), [[99, 1, 1, 0], [100, 0, 0, 1]]);
 });
 
 test("reading preferences migrate and never hide both texts", () => {
