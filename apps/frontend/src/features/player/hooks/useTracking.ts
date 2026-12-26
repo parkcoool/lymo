@@ -50,6 +50,9 @@ export default function useTracking(activeIndex: number, opening: Opening = "non
   const [visibleRows, setVisibleRows] = useState<number[]>([]);
   const retryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const scrollTarget = useRef(-1);
+  // A removed note has no key for FlashList to retain. Remember its lyric
+  // through the inverse change until the reader moves somewhere else.
+  const hiddenNote = useRef<number | undefined>(undefined);
 
   const handleViewableItemsChanged = useCallback(({ viewableItems }: { viewableItems: ViewToken<ReaderItem>[] }) => {
     const rows = viewableItems.flatMap(({ index }) => index === null ? [] : [index]);
@@ -73,6 +76,7 @@ export default function useTracking(activeIndex: number, opening: Opening = "non
     const index = lineIndices ? lineIndices[line] : line;
     if (index === undefined || index < 0) return;
     clearTimeout(retryTimer.current);
+    hiddenNote.current = undefined;
     scrollTarget.current = index;
     const align = (attempt: number) => {
       if (scrollTarget.current !== index) return;
@@ -104,14 +108,22 @@ export default function useTracking(activeIndex: number, opening: Opening = "non
     priorLayout.current = { lineIndices, topNote };
     const list = listRef.current;
     if (!list || previous.lineIndices === lineIndices || !lineIndices) return;
+    const restore = hiddenNote.current;
+    if (!following && restore !== undefined && restore < lineIndices.length &&
+      lineIndices[restore] > (restore === 0 ? 0 : lineIndices[restore - 1] + 1)) {
+      // Rounding at a row boundary sometimes leaves a pixel of the previous
+      // row on screen. Preserving that key would insert the entire note below it.
+      jumpToLine(restore, false);
+      return;
+    }
     const line = previous.topNote;
     // If the first visible key itself was removed, anchor to its lyric.
     // Leave a still-visible title or overview alone.
     if (!following && line >= 0 && line < lineIndices.length &&
       lineIndices[line] === (line === 0 ? 0 : lineIndices[line - 1] + 1) &&
       (line > 0 || list.getAbsoluteLastScrollOffset() >= list.getFirstItemOffset())) {
-      // Leave its key at the very top for the reverse transition.
       jumpToLine(line, false, 0);
+      hiddenNote.current = line;
     }
   }, [following, jumpToLine, lineIndices, topNote]);
 
@@ -166,6 +178,7 @@ export default function useTracking(activeIndex: number, opening: Opening = "non
   }, [autoFollow, handleMoveToCurrent]);
   const handleDrag = () => {
     userScrolled.current = true;
+    hiddenNote.current = undefined;
     // A fresh object also restarts the 700ms delay after an early cancellation.
     setDrag({ touching: contact.current });
     setHold(null);
