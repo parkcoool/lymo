@@ -33,24 +33,57 @@ async function withLyrics(input: TrackSearch, metadata: Metadata | null | undefi
   return { id, fields, lyrics: result.lyrics };
 }
 
+interface Lookup {
+  source?: "cache" | "store" | "existing" | "provider" | "fallback";
+  cacheMs?: number;
+  catalogMs?: number;
+  lyricsMs?: number;
+}
+
 export async function getOrCreateTrack(input: RetrieveTrackInput): Promise<{ id: string; data: Track }> {
-  const cached = await getTrackDoc(input);
-  if (cached) return cached;
+  const start = Date.now();
+  const timings: Lookup = {};
+  let code = "unexpected";
+  try {
+    const match = await locate(input, timings);
+    code = "matched";
+    return match;
+  } catch (error) {
+    if (error instanceof KnownError) code = error.code;
+    throw error;
+  } finally {
+    logger.info("Track lookup", {
+      ...timings, mode: "trackId" in input ? "id" : "metadata", code, elapsedMs: Date.now() - start,
+    });
+  }
+}
+
+async function locate(input: RetrieveTrackInput, timings: Lookup) {
+  const cache = Date.now();
+  const cached = await getTrackDoc(input).finally(() => { timings.cacheMs = Date.now() - cache; });
+  if (cached) {
+    timings.source = "trackId" in input ? "store" : "cache";
+    return cached;
+  }
   if ("trackId" in input) throw new KnownError(ERROR_CODES.TRACK_NOT_FOUND);
 
   // Stored tracks need only Firestore. No model registration on the fast path.
   const { resolveTrack, findRecording } = await import("./resolveTrack.js");
-  const { stored, metadata } = await resolveTrack(input);
+  const catalog = Date.now();
+  const { stored, metadata } = await resolveTrack(input).finally(() => { timings.catalogMs = Date.now() - catalog; });
   if (stored) {
+    timings.source = "existing";
     await createRetrieveTrackCacheDoc({ ...input, trackId: stored.id });
     return stored;
   }
 
+  const lookup = Date.now();
+  timings.source = metadata === undefined ? "fallback" : "provider";
   const { id: trackId, fields, lyrics } = await withLyrics(input, metadata).catch((error: unknown) => {
     if (error instanceof KnownError) throw error;
     logger.warn("Synchronized lyrics lookup unavailable");
     throw new KnownError(ERROR_CODES.TRACK_LOOKUP_FAILED);
-  });
+  }).finally(() => { timings.lyricsMs = Date.now() - lookup; });
   // Players frequently uppercase titles or collapse whitespace. Query the original
   // provider spelling too, so a fallback does not split existing likes and stories.
   const verified = providerSearch(fields);

@@ -46,7 +46,7 @@ export async function updateActiveRequest(
   update: (record: Record<string, unknown>, timestamp: string) => object | undefined
 ) {
   const timestamp = new Date().toISOString();
-  await ref.transaction((record) => {
+  const updateResult = await ref.transaction((record) => {
     if (record === null) return null;
     if (
       record?.attempt !== attempt ||
@@ -55,6 +55,7 @@ export async function updateActiveRequest(
     ) return;
     return update(record, timestamp);
   }, undefined, false);
+  return updateResult.committed && updateResult.snapshot.exists();
 }
 
 export function storyFields(track: Track, trackId: string, language: Language, lyricsProvider: LyricsProvider) {
@@ -104,7 +105,7 @@ export async function publishPreview(
 }
 
 export async function publishFinished(request: ActiveRequest, story: FinishedStory) {
-  await updateActiveRequest(request, ({ ownerUid }, updatedAt) => ({
+  return updateActiveRequest(request, ({ ownerUid }, updatedAt) => ({
     ownerUid,
     updatedAt,
     status: "FINISHED",
@@ -113,7 +114,7 @@ export async function publishFinished(request: ActiveRequest, story: FinishedSto
 }
 
 export async function publishFailed(request: ActiveRequest, errorCode: ErrorCode) {
-  await updateActiveRequest(request, ({ ownerUid }, updatedAt) => ({
+  return updateActiveRequest(request, ({ ownerUid }, updatedAt) => ({
     ownerUid,
     updatedAt,
     status: "FAILED",

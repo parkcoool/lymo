@@ -170,7 +170,7 @@ export async function ensureDefaultStory({
       try {
         await showProgress(lease.progress);
       } catch (error) {
-        logger.warn("Story follower preview write failed", { error });
+        logger.warn("Story follower preview write failed", { type: error instanceof Error ? error.name : "unknown" });
       }
     }
 
@@ -212,7 +212,7 @@ export async function ensureDefaultStory({
       try {
         await showProgress(progress);
       } catch (error) {
-        logger.warn("Story preview write failed", { error });
+        logger.warn("Story preview write failed", { type: error instanceof Error ? error.name : "unknown" });
       }
     }
 
@@ -289,7 +289,7 @@ export async function ensureDefaultStory({
     });
   } catch (error) {
     if (error instanceof KnownError) throw error;
-    logger.error("Story generation job failed", { stage, error });
+    logger.error("Story generation job failed", { stage, type: error instanceof Error ? error.name : "unknown" });
     throw new KnownError(stage === "save" ? ERROR_CODES.STORY_SAVE_FAILED : ERROR_CODES.AI_GENERATION_FAILED);
   } finally {
     try {
@@ -298,7 +298,7 @@ export async function ensureDefaultStory({
         if (job?.owner === request.worker) tx.update(jobRef, { owner: null, leaseUntil: 0 });
       });
     } catch (error) {
-      logger.warn("Story generation lease release failed", { error });
+      logger.warn("Story generation lease release failed", { type: error instanceof Error ? error.name : "unknown" });
     }
   }
 }

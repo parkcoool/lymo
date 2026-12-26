@@ -1,3 +1,4 @@
+import { ERROR_CODES } from "@lymo/schemas/error";
 import {
   RetrieveTrackNotiInputSchema as InputSchema,
   RetrieveTrackNotiOutputSchema as OutputSchema,
@@ -69,8 +70,8 @@ export const retrieveTrackNoti = ai.defineFlow(
         logger.info("Track insight request failed", { code: error.code });
         return { success: false as const, error: error.code, message: error.message };
       }
-      logger.error("Unexpected track insight error", { error });
-      throw error;
+      logger.error("Unexpected track insight error", { type: error instanceof Error ? error.name : "unknown" });
+      return { success: false as const, error: ERROR_CODES.TRACK_LOOKUP_FAILED };
     }
   }
 );

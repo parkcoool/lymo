@@ -162,6 +162,8 @@ test("Firebase rules and callables preserve owner boundaries and server-owned st
   const summary = (await summaryRef.get()).data();
   assert.equal(Object.hasOwn(summary, "lyrics"), false);
   assert.deepEqual(summary.stats, fixtureTrack.stats);
+  assert.equal(summary.firstLineAt, 0);
+  assert.equal(summary.lineCount, 2);
   assert.equal(summary.storyCount, 3);
   assert.ok(summary.searchTerms.includes("fixt"));
   const search = (await invoke("searchCatalog", { query: "FIX artist" }, user)).result;

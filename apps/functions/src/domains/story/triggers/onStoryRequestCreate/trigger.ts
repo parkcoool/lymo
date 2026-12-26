@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { ERROR_CODES } from "@lymo/schemas/error";
+import { ERROR_CODES, type ErrorCode } from "@lymo/schemas/error";
 import { RequestStoryInputSchema } from "@lymo/schemas/functions";
 import { StoryRequestSchema } from "@lymo/schemas/rtdb";
 import admin from "firebase-admin";
@@ -112,9 +112,20 @@ export const processStoryRequest = onValueWritten(
     const claimed = await claimPendingRequest(request, startedAt);
     if (!claimed) return;
     if (claimed.overview) logger.info("Story opening activated", { elapsedMs: Date.now() - startedAt });
+    // Report only terminal writes for this attempt. A superseded worker
+    // never counts as a completed story or logs any part of its payload.
+    const queuedAt = Date.parse(claimed.updatedAt);
+    const outcome = (code: ErrorCode | "finished") => logger.info("Story result", {
+      code, elapsedMs: Date.now() - startedAt,
+      queuedMs: Number.isFinite(queuedAt) ? Math.max(0, startedAt - queuedAt) : null,
+      notesRetry: !!claimed.retrySectionNotes,
+    });
+    const fail = async (code: ErrorCode) => {
+      if (await publishFailed(request, code)) outcome(code);
+    };
     const parsed = StoryRequestSchema.safeParse(claimed);
     if (!parsed.success || parsed.data.status !== "PENDING") {
-      await publishFailed(request, ERROR_CODES.INVALID_INPUT);
+      await fail(ERROR_CODES.INVALID_INPUT);
       return;
     }
 
@@ -126,7 +137,7 @@ export const processStoryRequest = onValueWritten(
       ? pending.sectionNotesAttempt
       : undefined;
     if ("retrySectionNotes" in pending && pending.retrySectionNotes && !sectionNotesAttempt) {
-      await publishFailed(request, ERROR_CODES.INVALID_INPUT);
+      await fail(ERROR_CODES.INVALID_INPUT);
       return;
     }
     let story: FinishedStory;
@@ -147,11 +158,10 @@ export const processStoryRequest = onValueWritten(
       });
     } catch (error) {
       const code = error instanceof KnownError ? error.code : ERROR_CODES.TRACK_LOOKUP_FAILED;
-      logger.warn("Story request closed with an error", { requestId: event.params.requestId, code });
-      await publishFailed(request, code);
+      await fail(code);
       return;
     }
 
-    await publishFinished(request, story);
+    if (await publishFinished(request, story)) outcome("finished");
   }
 );

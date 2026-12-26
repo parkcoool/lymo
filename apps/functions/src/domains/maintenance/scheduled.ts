@@ -18,9 +18,11 @@ import {
 
 const SUMMARY_FIELDS = [
   "title", "artists", "album", "albumArt", "durationInSeconds", "publishedAt",
-  "createdAt", "stats", "storyCount", "scores", "lyricsTiming",
+  "createdAt", "stats", "storyCount", "scores", "lyricsTiming", "lyrics",
 ] as const;
-const PAGE_SIZE = 100;
+// The worker needs the lyric count and first timestamp of legacy recordings.
+// Keep the page bounded even when a track approaches Firestore’s document limit.
+const PAGE_SIZE = 25;
 const PAGES_PER_RUN = 10;
 
 export const backfillTrackSummaries = onSchedule("every 5 minutes", async () => {
@@ -42,7 +44,7 @@ export const backfillTrackSummaries = onSchedule("every 5 minutes", async () => 
           tx.set(db.collection("trackSummaries").doc(track.id), trackSummary(track.data() as Track));
         } catch {
           skippedCount++;
-          logger.warn("Track cannot be included in summary backfill", { trackId: track.id });
+          logger.warn("Track cannot be included in summary backfill");
         }
       }
 

@@ -20,8 +20,7 @@ export async function createRetrieveTrackCacheDoc(input: CreateRetrieveTrackCach
     });
   } catch (error) {
     logger.warn("Track already stored but its lookup cache could not be saved", {
-      trackId: input.trackId,
-      error,
+      type: error instanceof Error ? error.name : "unknown",
     });
   }
 }

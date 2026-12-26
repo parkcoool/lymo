@@ -79,18 +79,24 @@ export function mergeResults(saved: CatalogItem[], provider: CatalogItem[]) {
 export const searchCatalog = onCall({ enforceAppCheck }, async (request): Promise<CatalogSearchOutput> => {
   const { uid, input } = authenticatedInput(request, CatalogSearchInputSchema);
   await takeQuota("searchCatalog", uid, 90, HOUR, 2000);
+  const started = Date.now();
   const { query } = input;
   const [saved, provider] = await Promise.allSettled([
     savedItems(query),
     input.catalogOnly ? Promise.resolve([]) : searchCatalogProvider(query),
   ]);
   if (saved.status === "rejected" && (provider.status === "rejected" || !provider.value.length)) {
+    logger.warn("Catalog search", { elapsedMs: Date.now() - started, resultCount: 0,
+      providerUnavailable: true, localOnly: !!input.catalogOnly, outcome: "error" });
     throw new HttpsError("unavailable", "곡 목록을 불러오지 못했어요.");
   }
   const items = mergeResults(saved.status === "fulfilled" ? saved.value : [],
     provider.status === "fulfilled" ? provider.value : []);
   const providerUnavailable = provider.status === "rejected" || saved.status === "rejected";
-  logger.info("Catalog search", { resultCount: items.length, providerUnavailable });
+  logger.info("Catalog search", {
+    elapsedMs: Date.now() - started, resultCount: items.length, providerUnavailable,
+    localOnly: !!input.catalogOnly, outcome: items.length ? "matched" : providerUnavailable ? "error" : "empty",
+  });
   return { items, providerUnavailable };
 });
 
