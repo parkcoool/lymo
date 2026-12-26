@@ -1,9 +1,10 @@
 import { vertexAI } from "@genkit-ai/google-genai";
+import { INVALID_SPAN_CONTEXT, trace } from "@opentelemetry/api";
 import dotenv from "dotenv";
 import { logger } from "firebase-functions";
 import { genkit } from "genkit";
 import { logger as genkitLogger } from "genkit/logging";
-import { disableGenkitOTelInitialization } from "genkit/tracing";
+import { configureInstrumentation, disableGenkitOTelInitialization, setTelemetryServerUrl } from "genkit/tracing";
 
 import { isDemoFunctionsEmulator } from "./firebaseRuntime";
 
@@ -14,6 +15,17 @@ dotenv.config({ quiet: true });
 process.env.OTEL_PROPAGATORS = "tracecontext";
 process.env.ENABLE_FIREBASE_MONITORING = "false";
 disableGenkitOTelInitialization();
+// Genkit also has a direct exporter and can reuse a host's global OTel
+// providers. Allow the inspector only in an explicit local Genkit session.
+if (process.env.GENKIT_ENV !== "dev" || process.env.K_SERVICE || process.env.FUNCTION_TARGET) {
+  delete process.env.GENKIT_TELEMETRY_SERVER;
+  setTelemetryServerUrl("");
+  configureInstrumentation({
+    runInNewSpan: (_info, next) => next(trace.wrapSpanContext(INVALID_SPAN_CONTEXT), {
+      traceId: "", spanId: "", setMetadata() {},
+    }),
+  });
+}
 // Provider exceptions may quote input. Never pass through SDK messages,
 // metadata or exception stacks, even on timeouts and retries.
 genkitLogger.init({

@@ -21,7 +21,22 @@ test("production Genkit initialization and provider errors keep input and output
     process.env.GCLOUD_PROJECT = "fixture-lymo";
     delete process.env.FUNCTIONS_EMULATOR;
     process.env.ENABLE_FIREBASE_MONITORING = "true";
-    require("./lib/apps/functions/src/config/genkit");
+    process.env.K_SERVICE = "fixture";
+    process.env.GENKIT_TELEMETRY_SERVER = "http://localhost.invalid";
+    const { logs } = require("@opentelemetry/api-logs");
+    const { trace } = require("@opentelemetry/api");
+    const { BasicTracerProvider, InMemorySpanExporter, SimpleSpanProcessor } = require("@opentelemetry/sdk-trace-base");
+    const exporter = new InMemorySpanExporter();
+    const processor = new SimpleSpanProcessor(exporter);
+    const provider = new BasicTracerProvider({ spanProcessors: [processor] });
+    provider.addSpanProcessor?.(processor);
+    trace.setGlobalTracerProvider(provider);
+    logs.setGlobalLoggerProvider({ getLogger: () => ({ emit: record => console.log(JSON.stringify(record)) }) });
+    global.fetch = async (url, opts) => {
+      console.log("unexpected-export", url, opts.body);
+      return new Response("ok");
+    };
+    const ai = require("./lib/apps/functions/src/config/genkit").default;
     if (process.env.ENABLE_FIREBASE_MONITORING !== "false") process.exit(2);
     if (Object.keys(require.cache).some(key => key.includes("@genkit-ai/firebase/"))) process.exit(3);
     const { logger } = require("genkit/logging");
@@ -29,6 +44,14 @@ test("production Genkit initialization and provider errors keep input and output
       logger[level]("private-marker", { output: "private-reply" }, new Error("private-exception"));
       logger[level]({ message: "private-object", metadata: { lyric: "private-lyric" } });
     }
+    const flow = ai.defineFlow({ name: "privacyCheck" }, async value => value + "-reply");
+    (async () => {
+      const output = await flow("private-lyric");
+      if (output !== "private-lyric-reply") process.exit(4);
+      await require("genkit/tracing").flushTracing();
+      await provider.forceFlush();
+      console.log("flow-finished", JSON.stringify(exporter.getFinishedSpans().map(s => s.attributes)));
+    })().catch(error => { console.error(error); process.exitCode = 1; });
   `;
   const result = spawnSync(process.execPath, ["-e", script], {
     cwd: require("node:path").resolve(__dirname, "../../apps/functions"), encoding: "utf-8", timeout: 20_000,
@@ -36,6 +59,8 @@ test("production Genkit initialization and provider errors keep input and output
   const logs = result.stdout + result.stderr;
   assert.equal(result.status, 0, logs);
   assert.doesNotMatch(logs, /private-(marker|reply|exception|object|lyric)/);
+  assert.doesNotMatch(logs, /unexpected-export/);
+  assert.match(logs, /flow-finished/);
   assert.match(logs, /Genkit error/);
   assert.match(logs, /Genkit warning/);
 });
