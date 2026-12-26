@@ -14,6 +14,7 @@ import {
   isRequestStale,
   REQUEST_RETENTION_MS,
   storyRequestRef,
+  storyResult,
 } from "../story/triggers/onStoryRequestCreate/utils";
 
 const SUMMARY_FIELDS = [
@@ -27,7 +28,7 @@ const PAGES_PER_RUN = 10;
 
 export const backfillTrackSummaries = onSchedule("every 5 minutes", async () => {
   const db = admin.firestore();
-  const stateRef = db.collection("maintenance").doc("trackSummariesV2");
+  const stateRef = db.collection("maintenance").doc("trackSummariesV3");
   for (let page = 0; page < PAGES_PER_RUN; page++) {
     const done = await db.runTransaction(async (tx) => {
       const state = (await tx.get(stateRef)).data();
@@ -115,9 +116,10 @@ export const maintainStoryRequests = onSchedule("every 5 minutes", async () => {
     if (typeof attempt !== "string" || !/^[0-9a-f-]{36}$/.test(attempt)) return;
     operations.push((async () => {
       const receipt = (await db.collection("storyCompletionReceipts").doc(attempt).get()).data();
-      await storyRequestRef(key).transaction((current) => {
+      const result = await storyRequestRef(key).transaction((current) => {
         if (current === null) return null;
-        if (current.attempt !== attempt || !isRequestStale(current, now)) return;
+        if (current.attempt !== attempt || !isRequestStale(current, now) ||
+          (current.status !== "PENDING" && current.status !== "IN_PROGRESS")) return;
         const terminal = receipt?.storyId
           ? {
             status: "FINISHED",
@@ -129,6 +131,10 @@ export const maintainStoryRequests = onSchedule("every 5 minutes", async () => {
           : { status: "FAILED", errorCode: ERROR_CODES.AI_GENERATION_FAILED };
         return { ownerUid: current.ownerUid, updatedAt: new Date(now).toISOString(), ...terminal };
       }, undefined, false);
+      if (result.committed && result.snapshot.exists()) {
+        const code = receipt?.storyId ? "finished" : ERROR_CODES.AI_GENERATION_FAILED;
+        logger.info("Story result", storyResult(snapshot.val(), code, true, now));
+      }
     })());
   });
   await Promise.all(operations);

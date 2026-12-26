@@ -9,6 +9,23 @@ export const STORY_WORKER_TIMEOUT_SECONDS = 300;
 export const STALE_REQUEST_MS = 330_000;
 export const REQUEST_RETENTION_MS = 24 * 60 * 60 * 1000;
 
+// Only allow numeric durations and an enumerated result into the operational
+// counters. "updatedAt" also advances with the opening and every checkpoint.
+export function storyResult(
+  record: { queuedAt?: number; startedAt?: number; retrySectionNotes?: boolean },
+  code: ErrorCode | "finished", recovered: boolean, endedAt: number
+) {
+  const { queuedAt, startedAt } = record;
+  const duration = (from?: number, to?: number) =>
+    from !== undefined && to !== undefined && Number.isFinite(from) && Number.isFinite(to)
+      ? Math.max(0, to - from) : null;
+  return {
+    code, recovered, notesRetry: record.retrySectionNotes === true,
+    elapsedMs: duration(startedAt, endedAt), queuedMs: duration(queuedAt, startedAt),
+    totalMs: duration(queuedAt, endedAt),
+  };
+}
+
 export interface ActiveRequest {
   ref: Reference;
   attempt: string;

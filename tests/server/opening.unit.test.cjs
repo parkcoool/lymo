@@ -5,7 +5,7 @@ const admin = require("firebase-admin");
 const built = "../../apps/functions/lib/apps/functions/src/";
 const { generateOpening, openingBody, readOpening } = require(built + "domains/story/flows/generateOpening/flow");
 const { publishOpening } = require(built + "domains/story/triggers/onStoryRequestCreate/opening");
-const { claimPendingRequest, publishPreview, publishFinished, storyFields } =
+const { claimPendingRequest, publishPreview, publishFinished, storyFields, storyResult } =
   require(built + "domains/story/triggers/onStoryRequestCreate/utils");
 const { StoryRequestSchema } = require("../../apps/functions/lib/packages/schemas/src/rtdb");
 
@@ -98,7 +98,7 @@ const publish = ref => publishOpening({ ...base, ref }, fields, "story", ko, Abo
 
 for (const first of ["opening", "worker"]) {
   test(first + " first preserves ownership and shows a provisional overview until full results arrive", async () => {
-    const ref = pending({ activeUntil: 123 });
+    const ref = pending({ activeUntil: 123, queuedAt: 50 });
     const request = { ...base, ref, worker: "worker" };
     if (first === "opening") {
       assert.equal(await publish(ref), "queued");
@@ -111,6 +111,9 @@ for (const first of ["opening", "worker"]) {
     const firstScreen = StoryRequestSchema.parse(ref.val());
     assert.equal(firstScreen.status, "IN_PROGRESS");
     assert.equal(firstScreen.overview, ko);
+    assert.deepEqual(storyResult(ref.val(), "finished", false, 1700), {
+      code: "finished", elapsedMs: 1500, queuedMs: 150, totalMs: 1650, recovered: false, notesRetry: false,
+    });
     assert.equal(firstScreen.readyFields, undefined);
     assert.equal(firstScreen.generation, undefined);
     assert.equal(ref.val().worker, "worker");
@@ -145,4 +148,13 @@ test("a late opening never rewrites a terminal, stale, unrelated or authoritativ
   assert.deepEqual(ref.val().lyricTranslations, ["번역"]);
   assert.equal(ref.val().sectionNotesStatus, "READY");
   assert.equal(ref.val().progressRevision, 5);
+});
+
+test("recovery counters omit page content and never invent a missing start or admission time", () => {
+  const record = { ownerUid: "sensitive", retrySectionNotes: true, updatedAt: "2026-01-01", trackTitle: "sensitive" };
+  assert.deepEqual(storyResult(record, "AI_GENERATION_FAILED", true, 9000), {
+    code: "AI_GENERATION_FAILED", recovered: true, notesRetry: true,
+    elapsedMs: null, queuedMs: null, totalMs: null,
+  });
+  assert.equal(storyResult({ ...record, queuedAt: 4800 }, "finished", true, 9000).totalMs, 4200);
 });

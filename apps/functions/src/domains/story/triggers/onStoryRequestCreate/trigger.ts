@@ -23,6 +23,7 @@ import {
   publishFailed,
   publishFinished,
   storyRequestRef,
+  storyResult,
 } from "./utils";
 
 const databaseRegion = defineString("LYMO_DATABASE_REGION", { default: "us-central1" });
@@ -73,6 +74,7 @@ export const requestStory = onCall({ enforceAppCheck }, async (request) => {
         language,
         ownerUid: uid,
         status: "PENDING",
+        queuedAt: now,
         updatedAt: new Date(now).toISOString(),
         activeUntil: now + STALE_REQUEST_MS,
         attempt,
@@ -114,12 +116,8 @@ export const processStoryRequest = onValueWritten(
     if (claimed.overview) logger.info("Story opening activated", { elapsedMs: Date.now() - startedAt });
     // Report only terminal writes for this attempt. A superseded worker
     // never counts as a completed story or logs any part of its payload.
-    const queuedAt = Date.parse(claimed.updatedAt);
-    const outcome = (code: ErrorCode | "finished") => logger.info("Story result", {
-      code, elapsedMs: Date.now() - startedAt,
-      queuedMs: Number.isFinite(queuedAt) ? Math.max(0, startedAt - queuedAt) : null,
-      notesRetry: !!claimed.retrySectionNotes,
-    });
+    const outcome = (code: ErrorCode | "finished") =>
+      logger.info("Story result", storyResult(claimed, code, false, Date.now()));
     const fail = async (code: ErrorCode) => {
       if (await publishFailed(request, code)) outcome(code);
     };

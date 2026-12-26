@@ -150,13 +150,14 @@ test("Firebase rules and callables preserve owner boundaries and server-owned st
   });
 
   // The CLI gives background endpoints a generation suffix during emulator discovery.
+  await db.doc("maintenance/trackSummariesV2").set({ complete: true, cursor: "zzz" });
   const backfill = await fetch(functionsURL("backfillTrackSummaries-0"), {
     method: "POST",
     headers: { "X-CloudScheduler-JobName": "demo-track-summary-backfill" },
     signal: AbortSignal.timeout(15_000),
   });
   assert.ok(backfill.ok, await backfill.clone().text());
-  const backfillState = (await db.doc("maintenance/trackSummariesV2").get()).data();
+  const backfillState = (await db.doc("maintenance/trackSummariesV3").get()).data();
   assert.equal(backfillState?.complete, true);
   assert.equal(backfillState?.skippedCount, 0);
   const summary = (await summaryRef.get()).data();
@@ -624,3 +625,38 @@ test("manual versions stay separate from automatic lookup and survive a second s
   const joined = await invoke("searchCatalog", { query: "짧은산책두가지리듬", catalogOnly: true }, user);
   assert.deepEqual(joined.result.items.map(i => i.trackId).sort(), [selected.id, first.id].sort());
 });
+
+test("stalled attempts recover only a committed receipt, leave active work alone and close once",
+  { timeout: 30_000 }, async t => {
+    assert.match(process.env.FIRESTORE_EMULATOR_HOST ?? "", /^(?:127\.0\.0\.1|localhost|0\.0\.0\.0):8080$/);
+    assert.match(process.env.FIREBASE_DATABASE_EMULATOR_HOST ?? "", /^(?:127\.0\.0\.1|localhost|0\.0\.0\.0):9000$/);
+    const app = initializeApp({ projectId, databaseURL });
+    t.after(() => deleteApp(app));
+    const { maintainStoryRequests } = require("../../apps/functions/lib/apps/functions/src/domains/maintenance/scheduled");
+    const ref = getDatabase(app).ref("storyRequestsV2");
+    const now = Date.now();
+    const job = {
+      queuedAt: now - 500_000, startedAt: now - 490_000, activeUntil: now - 10_000,
+      updatedAt: new Date(now - 400_000).toISOString(), status: "IN_PROGRESS",
+      ownerUid: "fixture-owner", worker: "fixture-worker",
+    };
+    const reserved = "ab615e55-0ee0-4192-931d-c3c7d50561d5";
+    const done = { storyId: "fixture-existing", sectionNotesAttempt: reserved };
+    await getFirestore(app).doc("storyCompletionReceipts/" + reserved).set(done);
+    await ref.update({
+      recovered: { ...job, attempt: reserved },
+      interrupted: { ...job, attempt: "b1d0d2ea-439e-4a54-82ad-38c302c6c313" },
+      fresh: { ...job, startedAt: now, activeUntil: now + 300_000, attempt: "98f3f321-ee17-45b4-abef-36db1bab2b45" },
+    });
+    await maintainStoryRequests.run({});
+    const read = async name => (await ref.child(name).get()).val();
+    const before = await read("recovered");
+    assert.deepEqual(before, { ...done, ownerUid: job.ownerUid, updatedAt: before.updatedAt, status: "FINISHED" });
+    const failed = await read("interrupted");
+    assert.equal(failed.status, "FAILED");
+    assert.equal(failed.errorCode, "AI_GENERATION_FAILED");
+    assert.equal((await read("fresh")).status, "IN_PROGRESS");
+    await maintainStoryRequests.run({});
+    assert.deepEqual(await read("recovered"), before);
+    assert.deepEqual(await read("interrupted"), failed);
+  });
