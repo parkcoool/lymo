@@ -150,14 +150,14 @@ test("Firebase rules and callables preserve owner boundaries and server-owned st
   });
 
   // The CLI gives background endpoints a generation suffix during emulator discovery.
-  await db.doc("maintenance/trackSummariesV4").set({ complete: true, cursor: "zzz" });
+  await db.doc("maintenance/trackSummariesV5").set({ complete: true, cursor: "zzz" });
   const backfill = await fetch(functionsURL("backfillTrackSummaries-0"), {
     method: "POST",
     headers: { "X-CloudScheduler-JobName": "demo-track-summary-backfill" },
     signal: AbortSignal.timeout(15_000),
   });
   assert.ok(backfill.ok, await backfill.clone().text());
-  const backfillState = (await db.doc("maintenance/trackSummariesV5").get()).data();
+  const backfillState = (await db.doc("maintenance/trackSummariesV6").get()).data();
   assert.equal(backfillState?.complete, true);
   assert.equal(backfillState?.skippedCount, 0);
   const summary = (await summaryRef.get()).data();

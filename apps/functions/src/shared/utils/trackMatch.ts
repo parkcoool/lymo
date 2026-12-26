@@ -113,13 +113,42 @@ function symbolCredits(names: string | string[], guest?: string) {
   return symbolsInCredits(names, guest).join("\n");
 }
 
+// A nested pair can belong to the artist, as in "feat. f(x)" or
+// "(feat. (G)I-DLE)". For a delimited credit scan to its matching close.
+// An inline credit instead ends before a separate edition label.
+function splitPrintedCredit(raw: string) {
+  const prefix = /([([]|\s+[-–—]\s+|\s+)\s*(?:feat(?:uring)?|ft)\.?\s+/iu.exec(raw);
+  if (!prefix) return;
+  const start = prefix.index + prefix[0].length;
+  const wrapper = prefix[1];
+  let end = raw.length;
+  let after = end;
+  if (wrapper === "(" || wrapper === "[") {
+    const close = wrapper === "(" ? ")" : "]";
+    let depth = 1;
+    for (let i = start; i < raw.length; i++) {
+      if (raw[i] === wrapper) depth++;
+      if (raw[i] === close && --depth === 0) {
+        end = i;
+        after = i + 1;
+        break;
+      }
+    }
+    if (depth) return;
+  } else {
+    const edition = raw.slice(start).search(/\s+(?:[-–—]\s+|[([](?=[^()[\]]*(?:live|remix|version|acoustic|instrumental|버전|라이브|리믹스|ver\b)))/iu);
+    if (edition >= 0) end = after = start + edition;
+  }
+  const guest = raw.slice(start, end).trim();
+  const bare = (raw.slice(0, prefix.index) + " " + raw.slice(after)).replace(/\s+/gu, " ").trim();
+  return guest && bare ? { guest, bare } : undefined;
+}
+
 // Search is deliberately more permissive than automatic session matching:
 // the printed title and a credit-free spelling are both searchable.
 export function catalogCredits(title: string, artists: string[]) {
   const raw = title.normalize("NFKC").trim();
-  const printed = raw.match(credit) ?? raw.match(/\s+(?:feat(?:uring)?|ft)\.?\s+(.+?)(?=\s[-–—]\s|[([]|$)/iu);
-  const bare = printed && raw.replace(printed[0], " ").replace(/\s+/gu, " ").trim();
-  const guest = printed?.[1]?.trim();
+  const { bare, guest } = splitPrintedCredit(raw) ?? {};
   const names = new Set(symbolsInCredits(artists, guest));
   if (guest) names.add(guest);
   return {

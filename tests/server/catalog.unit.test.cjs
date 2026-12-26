@@ -228,6 +228,10 @@ test("exact catalog keys and final filtering agree on title and guest pairs in b
     ["? Love [Ft. !!!]", "Lead", "? Love", "!!!"],
     ["Something feat. !!!", "Lead", "Something", "!!!"],
     ["Something feat. !!! - Live", "Lead", "Something - Live", "!!!"],
+    ["Song feat. f(x)", "Lead", "Song", "f(x)"],
+    ["Song (feat. f(x))", "Lead", "Song", "f(x)"],
+    ["Song [ft. (G)I-DLE] - Live", "Lead", "Song - Live", "(G)I-DLE"],
+    ["Song feat. f(x) (Acoustic)", "Lead", "Song (Acoustic)", "f(x)"],
     ["Something (feat. 달) - Live", "Lead", "Something - Live", "달"],
   ]) {
     const index = catalogTerms(title, [artist]);
@@ -239,6 +243,10 @@ test("exact catalog keys and final filtering agree on title and guest pairs in b
     }
   }
   assert.equal(catalogQuery("!!! ? Love").matches("Love", ["Lead feat. !!!"]), false);
+  for (const title of ["Song feat. f(x)", "Song (feat. f(x))"]) {
+    assert.equal(catalogQuery("LeadSong").matches(title, ["Lead"]), true);
+    assert.ok(catalogTerms(title, ["Lead"]).includes(catalogQuery("LeadSong").exact));
+  }
   assert.equal(catalogQuery("!!! Train").matches("Rain (feat. !!!)", ["Lead"]), false);
   assert.equal(catalogQuery("！ ！！ ? Love").matches("? Love (feat. !!!)", ["Lead"]), true);
   assert.equal(catalogQuery("!!!").matches("Song feat. !!! - Live", ["Lead"]), true);
