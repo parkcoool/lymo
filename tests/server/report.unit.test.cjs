@@ -25,3 +25,15 @@ test("a whole draft and its completed reading retain the same AI text, never rep
   });
   assert.equal(reportedOutput({ sectionNotes: ["null"] }, 0), undefined);
 });
+
+test("legacy paragraph boundaries keep the exact same note and sources as the player", () => {
+  const sectionBreaks = [1, 0, 1, -1, 3, 4, 1.5];
+  const source = { sectionBreaks,
+    sectionNotes: Array.from({ length: 8 }, (_, i) => "문단" + i),
+    sectionFacts: Array.from({ length: 8 }, (_, sectionIndex) => ({ sectionIndex, claim: "근거" + sectionIndex })) };
+  for (const [line, index] of [1, 0, 7, 7].entries()) {
+    assert.deepEqual(reportedOutput(source, line, 4), {
+      sections: [{ index, note: "문단" + index }], sectionFacts: [source.sectionFacts[index]],
+    });
+  }
+});

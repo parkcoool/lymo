@@ -422,11 +422,12 @@ test("AI flags are private, bounded, idempotent and available during generation"
   const claim = db.doc("storyOpeningClaims/" + previewId);
   const job = db.doc("storyGenerationJobs/" + previewId);
   await claim.set({ createdAt: new Date() });
+  await track.update({ "lyrics.lrclib": [{ start: 0, end: 5, text: "private text" },
+    { start: 5, end: 10, text: "private text" }] });
   await job.set({ expiresAt: new Date(Date.now() + 86400000), reviewVersion: "shared", checkpoint: {
     overview: { value: "검토할 개요", groundedFacts: [] },
     lyricTranslations: ["해당 번역", "다른 줄"],
     sectionBreaks: [0], sectionNotes: { value: ["첫 문단", "다른 문단"], groundedFacts: [] },
-    wordNotes: [{ lyricIndex: 0, word: "private text", note: "첫 풀이" }],
   } });
   assert.equal((await call(preview)).error.status, "NOT_FOUND");
   const owned = getDatabase(app).ref("storyRequestsV2/" + requestId);
@@ -447,6 +448,14 @@ test("AI flags are private, bounded, idempotent and available during generation"
   const secondary = getDatabase(app).ref("storyRequestsV2/" + otherId);
   await secondary.set({ ...(await owned.get()).val(), ownerUid: other.localId });
   assert.deepEqual((await call({ ...partial, requestId: otherId }, other)).result, { accepted: true });
+  const lineRef = flags.doc(documentKey(previewId, "preview", "shared", 0, "unsafe"));
+  const initialReport = (await lineRef.get()).data();
+  assert.equal(initialReport.output.explanations, undefined);
+  await job.update({ "checkpoint.wordNotes": [{ lyricIndex: 0, word: "private text", note: "첫 풀이" }] });
+  assert.deepEqual((await call({ ...partial, requestId: otherId, line: 0 }, other)).result, { accepted: true });
+  const revised = (await lineRef.get()).data();
+  assert.deepEqual(revised, { ...initialReport, output: { ...initialReport.output,
+    explanations: [{ index: 0, note: "첫 풀이" }] } });
   await secondary.remove();
   // A report started before completion can finish after the shared job disappears.
   await job.delete();

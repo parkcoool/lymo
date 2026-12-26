@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from "node:util";
+
 import type { Story, Track } from "@lymo/schemas/doc";
 import { ReportStoryInputSchema, type ReportStoryOutput } from "@lymo/schemas/functions";
 import admin from "firebase-admin";
@@ -48,26 +50,35 @@ export const reportStory = onCall({ enforceAppCheck }, async (request): Promise<
     if (!track) throw unavailable();
     if (story && (story.trackId !== trackId || story.language !== language || story.userId !== "bot")) throw unavailable();
     if (stage === "saved" && (!story || story.updatedAt !== version)) throw unavailable();
-    if (line !== undefined) {
-      const lyrics = track.lyrics;
-      const rows = story ? lyrics?.[story.lyricsProvider] : lyrics?.lrclib?.length ? lyrics.lrclib : lyrics?.none;
-      if (!rows?.[line]) throw new HttpsError("invalid-argument", "가사 위치를 확인해 주세요.");
-    }
+    const lyrics = track.lyrics;
+    const rows = story ? lyrics?.[story.lyricsProvider] : lyrics?.lrclib?.length ? lyrics.lrclib : lyrics?.none;
+    if (line !== undefined && !rows?.[line]) throw new HttpsError("invalid-argument", "가사 위치를 확인해 주세요.");
     const now = Date.now();
-    if (previous.exists && previous.data()?.expiresAt?.toMillis() > now) return;
-    let output = stage === "saved" && story ? reportedOutput(story, line) : undefined;
+    const prior = previous.data();
+    const retained = prior && prior.expiresAt?.toMillis() > now;
+    if (retained && stage !== "preview") return;
+    let output = stage === "saved" && story ? reportedOutput(story, line, rows?.length) : undefined;
     if (stage === "preview") {
       // The generation transaction atomically moves a draft from the job to
       // the saved story. Resolve either form inside this same consistent read.
       if (story?.previewVersion === version) {
-        output = reportedOutput(story, line);
+        output = reportedOutput(story, line, rows?.length);
       } else {
         const job = (await tx.get(db.collection("storyGenerationJobs")
           .doc(documentKey(trackId, language, "bot")))).data();
         if (!job?.checkpoint || (job.reviewVersion ?? documentKey("legacy", job.inputKey)) !== version) {
+          if (retained) return;
           throw unavailable();
         }
-        output = reportedOutput(draftOutput(job.checkpoint as StoryCheckpoint), line);
+        output = reportedOutput(draftOutput(job.checkpoint as StoryCheckpoint), line, rows?.length);
+      }
+      if (retained) {
+        // A checkpoint grows field by field under one version. Keep evidence
+        // from the first report and only add newly reported fields. The
+        // original creation time and expiration must never move.
+        const merged = { ...output, ...prior.output };
+        if (output && !isDeepStrictEqual(merged, prior.output)) tx.update(ref, { output: merged });
+        return;
       }
       if (!output) throw unavailable();
     }

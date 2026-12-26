@@ -21,13 +21,28 @@ export function draftOutput(checkpoint: StoryCheckpoint): Output {
   };
 }
 
+// Equivalent to the player's groupLyricsIntoSections. The first occurrence
+// of the smallest valid end at or beyond this line owns the original note.
+// A final-line break is invalid and the tail uses the original array length.
+function noteIndex(breaks: number[], line: number, count: number) {
+  let next = count - 1;
+  let index = breaks.length;
+  breaks.forEach((end, i) => {
+    if (Number.isInteger(end) && end >= line && end < next) {
+      next = end;
+      index = i;
+    }
+  });
+  return index;
+}
+
 // A single-line report needs only the AI output attached to that line.
 // A whole-story report retains the generated reading, including citations,
 // even after the original draft expires or a new revision replaces it.
-export function reportedOutput(source: Output, line?: number) {
+export function reportedOutput(source: Output, line?: number, count = source.lyricTranslations?.length ?? Infinity) {
   const whole = line === undefined;
   const breaks = source.sectionBreaks ?? [];
-  const section = whole ? undefined : breaks.filter(end => end < line).length;
+  const section = whole ? undefined : noteIndex(breaks, line, count);
   const overview = whole && source.overview;
   const overviewFacts = whole ? source.overviewFacts ?? source.generation?.overview?.groundedFacts : undefined;
   const sectionFacts = (source.sectionFacts ?? source.generation?.sectionNotes?.groundedFacts ?? [])
