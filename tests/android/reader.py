@@ -37,6 +37,23 @@ def press_back():
     time.sleep(0.4)
 
 
+def target_height():
+    line = next(n for n in smoke.nodes() if n.get("text") == TARGET)
+    _, top, _, bottom = map(int, re.findall(r"\d+", line.get("bounds")))
+    return bottom - top
+
+
+def navigation_top():
+    info = smoke.shell("dumpsys", "window", "displays")
+    frame = re.search(r"DisplayFrames w=(\d+) h=(\d+)", info)
+    if not frame:
+        raise RuntimeError("Missing current display size")
+    _, height = map(int, frame.groups())
+    bar = re.search(r"(?:ITYPE_NAVIGATION_BAR|navigationBars) [^\n]*?(?:frame|mFrame)=\[0,(\d+)\]\[\d+,\d+\].*?visible=true",
+                    info, re.I)
+    return int(bar.group(1)) if bar and int(bar.group(1)) > 0 else height
+
+
 def example():
     smoke.start()
     tap("재생 중인 음악 연결하기")
@@ -57,6 +74,7 @@ def example():
     tap("읽기 설정")
     tap("해석")
     press_back()
+    smoke.wait_for("나중에 돌려받을 생각으로 잠시 빌려주다")
     print("PASS  Learn, reveal, listen and interpretation", flush=True)
     tap("가사에서 찾기")
     tap("2, " + LINE, prefix=True)
@@ -97,11 +115,17 @@ def long_track():
     tap("117, " + TARGET, prefix=True)
     smoke.wait_for(TARGET, selected=True)
     print("PASS  Catalog search and jump to line 117 in a 128-line untimed track", flush=True)
+    original = target_height()
     for size in ("더 크게", "기본"):
         tap("읽기 설정")
         tap(size)
         press_back()
         smoke.wait_for(TARGET, selected=True)
+        height = target_height()
+        if size == "더 크게" and height <= original:
+            raise RuntimeError("Chosen line did not enlarge")
+        if size == "기본" and abs(height - original) > 1:
+            raise RuntimeError("Original size did not return")
     smoke.start()
     tap("이어서 보기, Rain Archive")
     smoke.wait_for(TARGET, selected=True)
@@ -112,8 +136,8 @@ def long_track():
     tap("128, Window 128", prefix=True)
     smoke.wait_for("Window 128 holds the afternoon rain", selected=True)
     last = next(n for n in smoke.nodes() if n.get("text") == "128번째 유리창에 오후의 비가 맺혀")
-    height = int(smoke.shell("wm", "size").split()[-1].split("x")[-1])
-    if int(re.findall(r"\d+", last.get("bounds"))[-1]) > height * 0.94:
+    height = navigation_top()
+    if int(re.findall(r"\d+", last.get("bounds"))[-1]) > height:
         raise RuntimeError("Last translation is too close to the system bar")
     print("PASS  Last translation above bottom overlay", flush=True)
 

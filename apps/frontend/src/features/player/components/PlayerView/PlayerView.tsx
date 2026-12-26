@@ -100,6 +100,7 @@ export default function PlayerView({
       lyric, sectionIndex, note: index === 0 ? section.note : null,
       facts: index === 0 ? section.facts : undefined, startsSection: index === 0,
     }))), [sections]);
+  const listRows = useMemo(() => rows.length ? [...rows, null] : rows, [rows]);
   const { frame, getReactionTime } = usePlaybackFrame(
     device && track ? deviceMedia?.sessionKey : undefined, rows, delay, track?.data.durationInSeconds ?? 0
   );
@@ -110,7 +111,7 @@ export default function PlayerView({
   const opening = noOverview || listen ? "unavailable" : !isCompleted && device && track
     ? !generation ? "lookup" : overviewReady ? "readable" : "waiting"
     : "none";
-  const tracking = useTracking<LyricRow>(activeIndex, opening, menu !== undefined ||
+  const tracking = useTracking<LyricRow | null>(activeIndex, opening, menu !== undefined ||
     (device && paused) || (sample && !example.running), sample);
   useIncreaseViews(isCompleted && !sample ? story?.id : undefined);
   const readable = useMemo(() => !!story && hasReadableInterpretation(setting, story.data.overview, sections),
@@ -203,8 +204,8 @@ export default function PlayerView({
           renderScrollComponent={ScrollView}
           style={styles.content}
           contentContainerStyle={{ paddingBottom: sample ? 0 : bottom }}
-          data={rows}
-          keyExtractor={(_row, index) => String(index)}
+          data={listRows}
+          keyExtractor={(row, index) => row ? String(index) : "inset"}
           drawDistance={530}
           viewabilityConfig={{ minimumViewTime: 0, itemVisiblePercentThreshold: 1 }}
           onScroll={handleScroll}
@@ -249,9 +250,10 @@ export default function PlayerView({
           }
           // FlashList clamps programmatic moves to the end of the last item,
           // excluding footers. Keep its translation clear of floating controls.
-          getItemType={(item, index) => index === rows.length - 1 ? "last" : item.note ? "annotated" : "line"}
-          renderItem={({ item, index }) => <Lyrics row={item} index={index} activeSection={activeSection === item.sectionIndex}
-            tailSpace={index === rows.length - 1 ? (sample ? 35 : bottom + (device ? 98 : 46)) : 0}
+          getItemType={(item) => !item ? "inset" : item.note ? "annotated" : "line"}
+          renderItem={({ item, index }) => !item ?
+            <View style={{ height: sample ? 35 : bottom + (device ? 98 : 46) }} /> :
+            <Lyrics row={item} index={index} activeSection={activeSection === item.sectionIndex}
             activeLine={validMark === undefined && index === activeIndex} marked={validMark === index} saved={saved.has(index)} onSelect={showLine} />}
           ListFooterComponent={<>
             {story && !sample && <StoryInfo story={story} isCompleted={isCompleted} />}

@@ -49,7 +49,7 @@ export default function useTracking<Item>(activeIndex: number, opening: Opening 
   const scrollTarget = useRef(-1);
 
   const handleViewableItemsChanged = useCallback(({ viewableItems }: { viewableItems: ViewToken[] }) => {
-    const indices = viewableItems.flatMap(({ index }) => index === null ? [] : [index]);
+    const indices = viewableItems.flatMap(({ index, item }) => index === null || item === null ? [] : [index]);
     const first = indices.length ? Math.min(...indices) : 0;
     const last = indices.length ? Math.max(...indices) : -1;
     setVisible((old) => old.first === first && old.last === last ? old : { first, last });
