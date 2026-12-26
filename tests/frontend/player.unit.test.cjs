@@ -1179,3 +1179,13 @@ test("a stored story returned during lookup skips the generation hold", t => {
   player.tick(1);
   assert.deepEqual(player.scrolls, [0]);
 });
+
+test("opening halfway through a track follows an offscreen line unless the user browses away", t => {
+  const player = trackingPlayer(t, "none");
+  player.update("none", 72);
+  player.tick(700);
+  assert.deepEqual(player.scrolls, [72]);
+  player.view.handleDrag();
+  player.tick(2000);
+  assert.deepEqual(player.scrolls, [72]);
+});

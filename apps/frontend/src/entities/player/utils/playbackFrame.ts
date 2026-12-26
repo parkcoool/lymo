@@ -36,15 +36,15 @@ export function nextPlaybackDelay(
   delaySeconds: number
 ): number {
   if (!clock.hasSession) return 500;
-  if (!clock.isPlaying) return 2000;
+  if (!clock.isPlaying) return clock.isMoving ? 100 : 2000;
   const { position, playbackSpeed } = clock;
   if (position == null || !Number.isFinite(position) || position < 0 ||
     !Number.isFinite(playbackSpeed) || playbackSpeed <= 0) return 500;
-  const offset = position + delaySeconds * 1000;
+  const offset = position + Math.round(delaySeconds * 1000);
   let remaining = 5000 - (position % 5000);
   for (const { lyric } of rows) {
-    const start = lyric.start * 1000 - offset;
-    const end = lyric.end * 1000 - offset;
+    const start = Math.round(lyric.start * 1000) - offset;
+    const end = Math.round(lyric.end * 1000) - offset;
     if (start > 0 && start < remaining) remaining = start;
     if (end > 0 && end < remaining) remaining = end;
   }
@@ -70,8 +70,9 @@ export function samplePlayback(
   const seek = last && (position < last.position - 200 ||
     position - last.position > (now - last.sampledAt) * Math.max(1, clock.playbackSpeed) + 500);
   const seekVersion = (before?.seekVersion ?? 0) + (seek ? 1 : 0);
-  const time = position / 1000 + delaySeconds;
-  const activeIndex = rows.findIndex(({ lyric }) => lyric.start <= time && time < lyric.end);
+  const time = position + Math.round(delaySeconds * 1000);
+  const activeIndex = rows.findIndex(({ lyric }) =>
+    Math.round(lyric.start * 1000) <= time && time < Math.round(lyric.end * 1000));
   const seconds = reactionTime(clock, expectedSessionKey, durationSeconds);
   const bucketIndex = seconds === undefined ? undefined : Math.floor(seconds / 5);
   const frame = before && before.activeIndex === activeIndex &&

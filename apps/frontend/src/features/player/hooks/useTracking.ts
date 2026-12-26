@@ -112,12 +112,14 @@ export default function useTracking<Item>(activeIndex: number, opening: Opening 
   const hasCurrent = activeIndex >= 0;
   const isVisible = activeIndex >= visible.first && activeIndex <= visible.last;
   useEffect(() => {
-    const start = walkthrough && !userScrolled.current;
+    // The first visible page may be far from the current line on a mid-song
+    // launch. Only hold there if the listener has actually browsed away.
+    const start = !userScrolled.current;
     if (tracking || (!isVisible && !start) || !hasCurrent || !active || drag?.touching) return;
     const timer = setTimeout(() => {
       setDrag(null);
       setTracking(true);
-    }, start ? (isVisible ? 3400 : 1500) : 700);
+    }, start && walkthrough ? (isVisible ? 3400 : 1500) : 700);
     return () => clearTimeout(timer);
   }, [active, drag, isVisible, tracking, walkthrough, hasCurrent]);
 

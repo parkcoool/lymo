@@ -1,6 +1,7 @@
 import { useUserStore } from "@/entities/auth/model/userStore";
 import { useDeviceMediaStore } from "@/entities/deviceMedia/models/deviceMediaStore";
 import { useSettingStore } from "@/entities/setting/models/settingStore";
+import { SessionConfirmed } from "@/shared/hooks/usePlayerQueriesEnabled";
 
 import ErrorIndicator from "../ErrorIndicator";
 import PlayerView from "../PlayerView";
@@ -29,7 +30,11 @@ export default function PlayerPage({ trackId, source }: PlayerPageProps) {
     return <FromManual key={trackId} trackId={trackId} />;
   }
   if (source === "device") {
-    if (deviceMedia) return <FromDevice key={deviceMedia.sessionKey} {...deviceMedia} />;
+    if (deviceMedia) return (
+      <SessionConfirmed.Provider value={!observing}>
+        <FromDevice key={deviceMedia.sessionKey} {...deviceMedia} />
+      </SessionConfirmed.Provider>
+    );
     if (observing) return <PlayerView isCompleted={false} />;
     return (
       <ErrorIndicator

@@ -34,15 +34,17 @@ internal object InsightWork {
   private var hasScheduled = false
 
   @Synchronized
-  fun schedule(context: Context, media: CurrentMedia?) {
+  fun schedule(context: Context, media: CurrentMedia?, reconnected: Boolean = false) {
     val settings = InsightSettings.configuration(context)
     val eligible = media?.takeIf { it.isPlaying && InsightSettings.canWork(context, settings) }
       ?.takeIf { InsightSettings.canSend(context, it, settings) }
     val key = eligible?.workIdentity
     val next = key?.let { "$NAME:$it:${settings.revision}" }
-    if (hasScheduled && next == lastWorkName) return
+    // On a fresh connection let KEEP consult the durable queue. The previous
+    // worker might have finished without delivery while we were detached.
+    if (hasScheduled && next == lastWorkName && (!reconnected || next == null)) return
     val manager = WorkManager.getInstance(context)
-    lastWorkName?.let { manager.cancelUniqueWork(it) }
+    lastWorkName?.takeIf { it != next }?.let { manager.cancelUniqueWork(it) }
     if (next == null || key == null) {
       if (!hasScheduled) manager.cancelAllWorkByTag(NAME)
     } else {

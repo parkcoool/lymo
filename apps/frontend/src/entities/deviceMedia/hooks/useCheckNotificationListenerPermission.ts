@@ -18,6 +18,7 @@ export default function useCheckNotificationListenerPermission(poll = false) {
     refetchOnWindowFocus: "always",
     staleTime: CHECK_INTERVAL_MS,
     initialData: false,
+    initialDataUpdatedAt: 0,
   });
 
   return granted;

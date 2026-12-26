@@ -15,9 +15,15 @@ export default function useSyncDeviceMedia() {
   const queryClient = useQueryClient();
 
   useEffect(() => {
-    if (!granted || !foreground) {
+    if (!granted) {
       setData(null);
-      setObserving(granted);
+      setObserving(false);
+      return;
+    }
+    if (!foreground) {
+      // Keep the player mounted. Its queries stay paused until a fresh
+      // foreground snapshot confirms which session is playing.
+      setObserving(true);
       return;
     }
 

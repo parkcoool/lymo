@@ -64,8 +64,10 @@ class MediaNotificationListenerService : NotificationListenerService() {
       clearObserver()
       return
     }
+    var reconnected = true
     val activeObserver = observer ?: MediaSessions.Observer(this) { media ->
-      InsightWork.schedule(applicationContext, media)
+      InsightWork.schedule(applicationContext, media, reconnected)
+      reconnected = false
     }.also { observer = it }
     try {
       activeObserver.start()

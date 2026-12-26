@@ -159,6 +159,8 @@ internal data class CurrentMedia(
 ) {
   val state: Int get() = playback.state
   val isPlaying: Boolean get() = state == PlaybackState.STATE_PLAYING
+  val isMoving: Boolean get() = isPlaying || state == PlaybackState.STATE_FAST_FORWARDING ||
+    state == PlaybackState.STATE_REWINDING
   val playbackSpeed: Float get() = playback.playbackSpeed.takeIf(Float::isFinite) ?: 0f
   val lastPositionUpdateTime: Long? get() = playback.lastPositionUpdateTime.takeIf { it > 0 }
 
@@ -189,8 +191,7 @@ internal data class CurrentMedia(
   fun position(): Long? =
     playbackPositionAt(
       playback.position, duration, playbackSpeed,
-      state == PlaybackState.STATE_PLAYING ||
-        state == PlaybackState.STATE_FAST_FORWARDING || state == PlaybackState.STATE_REWINDING,
+      isMoving,
       lastPositionUpdateTime, SystemClock.elapsedRealtime()
     )
 
@@ -203,8 +204,7 @@ internal data class CurrentMedia(
       val title = mediaLabel(metadata.getString(MediaMetadata.METADATA_KEY_TITLE),
         metadata.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)) ?: return null
       val artist = mediaLabel(metadata.getString(MediaMetadata.METADATA_KEY_ARTIST),
-        metadata.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST),
-        metadata.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE)) ?: return null
+        metadata.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)) ?: return null
       val duration = metadata.getLong(MediaMetadata.METADATA_KEY_DURATION).takeIf { it / 1000 in 1L..3600L }
         ?: return null
       return CurrentMedia(

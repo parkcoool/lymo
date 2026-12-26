@@ -4,6 +4,7 @@ export interface PlaybackClock {
   lastPositionUpdateTime: number | null;
   playbackSpeed: number;
   isPlaying: boolean;
+  isMoving: boolean;
 }
 
 export interface MediaSession extends PlaybackClock {

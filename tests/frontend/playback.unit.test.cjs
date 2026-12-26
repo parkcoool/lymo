@@ -95,3 +95,12 @@ test("adaptive clock keeps every visual transition with 80% fewer reads on a 60 
   assert.equal(changes, 28);
   assert.equal(samples, 120);
 });
+
+test("use the same clock for offset boundaries, and poll rewind without allowing reactions", () => {
+  const rows = [{ lyric: { start: 0.8, end: 1.1 } }];
+  assert.equal(nextPlaybackDelay(clock(645), rows, 0.1), 55);
+  assert.equal(samplePlayback(undefined, clock(700), "A", 0, rows, 0.1, 60).frame.activeIndex, 0);
+  const rewind = clock(811, { isPlaying: false, isMoving: true, playbackSpeed: -2 });
+  assert.equal(nextPlaybackDelay(rewind, rows, 0), 100);
+  assert.equal(reactionTime(rewind, "A", 60), undefined);
+});

@@ -125,6 +125,7 @@ class MediaNotificationListenerModule : Module() {
       "position" to media.position(),
       "lastPositionUpdateTime" to media.lastPositionUpdateTime,
       "playbackSpeed" to media.playbackSpeed,
+      "isMoving" to media.isMoving,
       "isPlaying" to media.isPlaying
     )
   }
