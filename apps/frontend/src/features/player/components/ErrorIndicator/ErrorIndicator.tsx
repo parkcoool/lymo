@@ -1,5 +1,5 @@
 import { LinearGradient } from "expo-linear-gradient";
-import { Stack, useRouter } from "expo-router";
+import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -20,12 +20,15 @@ interface ErrorIndicatorProps {
 
 export default function ErrorIndicator({ error, retry, retrying, suggestion }: ErrorIndicatorProps) {
   const router = useRouter();
+  const { source, trackId } = useLocalSearchParams();
   const { setIsSynced } = useSyncStore();
   const { height, width } = useWindowDimensions();
   const { title, detail, searchFirst } = playerProblem(error);
   const search = () => {
     if (suggestion) suggestSearch(suggestion.title, suggestion.artist);
-    setIsSynced(false);
+    // A manual search/library route can sit on top of an active
+    // device session. Leave the listener connected when it does.
+    if (source === "device" && !trackId) setIsSynced(false);
     router.dismissTo("/search");
   };
   const lookup = searchFirst || !retry;
