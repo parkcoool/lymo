@@ -47,6 +47,7 @@ import HeaderConfig from "./HeaderConfig";
 import LineDetails from "./LineDetails";
 import LineFinder from "./LineFinder";
 import PlaybackReactions from "./PlaybackReactions";
+import ReportStory, { type ReportTarget } from "./ReportStory";
 import SampleControls, { useSample } from "./SampleControls";
 import { styles } from "./styles";
 
@@ -56,6 +57,7 @@ interface PlayerViewProps {
   deviceMedia?: DeviceMedia;
   isCompleted?: boolean;
   overviewReady?: boolean;
+  openingVisible?: boolean;
   generation?: GenerationStatusProps;
   initialLine?: number;
   selectedStoryId?: string;
@@ -63,11 +65,11 @@ interface PlayerViewProps {
   sample?: boolean;
 }
 
-type Menu = "settings" | "reading" | "find" | number;
+type Menu = "settings" | "reading" | "find" | number | ReportTarget;
 
 export default function PlayerView({
   track, story, deviceMedia, isCompleted = true, overviewReady = isCompleted, generation,
-  initialLine, selectedStoryId, sample = false, language,
+  initialLine, selectedStoryId, sample = false, language, openingVisible = false,
 }: PlayerViewProps) {
   const { setting } = useSettingStore();
   const { setIsSynced } = useSyncStore();
@@ -197,11 +199,26 @@ export default function PlayerView({
     router.dismissTo("/search");
   };
   const header = compact && title ? title : sample ? "무음 예시" : emptyLyrics ? "곡 정보" : !timed ? "읽기 전용" : device ? paused ? "자동 이동 꺼짐" : "가사 연동 중" : "가사 해석";
+  const previewLines = !!story && (!!story.data.lyricTranslations?.some(Boolean) ||
+    !!story.data.sectionNotes?.some(Boolean) || !!story.data.wordNotes?.length);
+  const report = !sample && track && story?.data.userId === "bot" &&
+    (isCompleted || previewLines || !!story.data.overview?.trim())
+    ? (back?: ReportTarget["back"]) => setMenu({
+      back, title: track.data.title, artwork: track.data.albumArt,
+      input: {
+        storyId: story.id, trackId: track.id, language: target,
+        stage: isCompleted ? "saved" : typeof back !== "number" && openingVisible && !listen ? "opening" : "preview",
+        ...(isCompleted && { savedAt: story.data.updatedAt }),
+        ...(typeof back === "number" && { line: back }),
+      },
+    }) : undefined;
+  const reportWhole = isCompleted || previewLines || !listen ? report : undefined;
   const detailIndex = typeof menu === "number" ? menu : undefined;
   return (
     <View style={styles.wrapper}>
       <HeaderConfig backgroundColor={compact ? colors.background : background} title={header} trackId={timed && !emptyLyrics && !track?.id.startsWith("choice-") ? track?.id : undefined}
         language={target} position={position} sample={sample} settingsOpen={menu === "settings"} onSettingsChange={open => setMenu(open ? "settings" : undefined)}
+        onReport={reportWhole && (() => reportWhole("settings"))}
         onDisplay={() => setMenu("reading")} onFind={rows.length ? () => setMenu("find") : undefined}
         onToggle={device && track ? toggleFollow : undefined} paused={paused} />
       <View style={[styles.viewport, { paddingLeft: left, paddingRight: right }]}>
@@ -266,7 +283,7 @@ export default function PlayerView({
               marked={validMark === item.line} saved={saved.has(item.line)} onSelect={showLine}
               sectionSpace={item.row.startsSection && listRows[indices[item.line] - 1]?.kind !== "note"} />}
           ListFooterComponent={<>
-            {story && !sample && <StoryInfo story={story} isCompleted={isCompleted} />}
+            {story && !sample && <StoryInfo story={story} isCompleted={isCompleted} onReport={reportWhole && (() => reportWhole())} />}
             <LyricsFooter provider={sample || emptyLyrics ? undefined : story?.data.lyricsProvider} />
           </>}
         />
@@ -294,9 +311,12 @@ export default function PlayerView({
         setMark(undefined);
         jumpToLine(line);
       }} />}
+      {typeof menu === "object" && <ReportStory target={menu} onClose={close}
+        onBack={menu.back === undefined ? undefined : () => setMenu(menu.back)} />}
       {menu === "reading" && <ReadingOptions onClose={close} />}
       {menu === "find" && <LineFinder rows={rows} onClose={close} onMove={goTo} />}
       {detailIndex !== undefined && card && rows[detailIndex] && <LineDetails line={detailIndex}
+        onReport={report && (isCompleted || previewLines) ? () => report(detailIndex) : undefined}
         row={rows[detailIndex]} card={card} allowWord={isCompleted} note={sections[rows[detailIndex].sectionIndex]?.note} onClose={close} />}
     </View>
   );

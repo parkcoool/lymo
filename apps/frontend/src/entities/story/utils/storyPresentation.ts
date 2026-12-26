@@ -120,6 +120,7 @@ export function getStoryPresentation(
   return {
     story,
     isStored: !!stored,
+    openingVisible: !stored && !matchingPreview?.readyFields?.overview && !!matchingPreview?.data.overview?.trim(),
     overviewReady,
     translationsReady,
     sectionNotesStatus,

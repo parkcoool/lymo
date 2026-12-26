@@ -14,7 +14,8 @@ import { colors } from "@/shared/constants/colors";
 import { face } from "@/shared/constants/type";
 import { feedback } from "@/shared/utils/feedback";
 
-export default function LineDetails({ line, card, row, note, onClose, allowWord }: {
+export default function LineDetails({ line, card, row, note, onClose, allowWord, onReport }: {
+  onReport?: () => void;
   line: number; allowWord: boolean; card: AlbumCard; row: LyricRow; note?: string | null; onClose: () => void;
 }) {
   const { setting } = useSettingStore();
@@ -72,6 +73,11 @@ export default function LineDetails({ line, card, row, note, onClose, allowWord 
         <Text accessibilityLiveRegion="polite" style={styles.hint}>{!ready ? "보관함 연결을 기다리고 있어요." :
           notice ?? "저장한 가사와 표현은 이 기기에만 남아요."}</Text>
       </View>}
+      {onReport && <Pressable accessibilityRole="button" onPress={onReport}
+        style={({ pressed }) => [styles.report, pressed && styles.pressed]}>
+        <Glyph name="flag" color={colors.onBackgroundSubtle} size={16} />
+        <Text style={styles.hint}>이 줄의 해석 신고</Text>
+      </Pressable>}
     </ScrollView>
   </Sheet>;
 }
@@ -90,6 +96,7 @@ const styles = StyleSheet.create({
   head: { flexDirection: "row", gap: 6, alignItems: "center" },
   heading: { color: colors.onBackground, fontFamily: face.medium, fontSize: 15, letterSpacing: -0.35 },
   content: { color: "#D9D5D4", fontFamily: face.regular, letterSpacing: -0.3 },
+  report: { minHeight: 48, alignItems: "center", gap: 8, flexDirection: "row", alignSelf: "flex-start" },
   feedback: { paddingVertical: 9, minHeight: 42 },
   issue: { color: colors.danger, fontSize: 15, fontFamily: face.medium },
   hint: { fontSize: 14, color: colors.onBackgroundSubtle, lineHeight: 20, fontFamily: face.regular, letterSpacing: -0.3 },

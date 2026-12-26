@@ -14,9 +14,10 @@ interface SettingMenuProps {
   setView: (view: SettingViews) => void;
   trackId?: string;
   language?: Language;
+  onReport?: () => void;
 }
 
-export default function BottomSheetMenu({ setView, trackId, language }: SettingMenuProps) {
+export default function BottomSheetMenu({ setView, trackId, language, onReport }: SettingMenuProps) {
   const { setting, updateSetting } = useSettingStore();
 
   return (
@@ -45,6 +46,7 @@ export default function BottomSheetMenu({ setView, trackId, language }: SettingM
         value={setting.showSectionNotes}
         onValueChange={(value) => updateSetting((prev) => ({ ...prev, showSectionNotes: value }))}
       />}
+      {onReport && <MenuItem icon="flag" label="AI 해석 신고" onPress={onReport} />}
     </View>
   );
 }

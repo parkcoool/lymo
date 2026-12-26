@@ -14,20 +14,21 @@ interface SettingBottomSheetProps {
   trackId?: string;
   language?: ReadingLanguage;
   onSelectLanguage?: (language: ReadingLanguage) => void;
+  onReport?: () => void;
   onDismiss: () => void;
 }
 
 const titles = { menu: "감상 설정", language: "번역 대상 언어", sync: "곡별 가사 싱크" };
 
 export default function SettingBottomSheet({
-  defaultView = "menu", trackId, language, onSelectLanguage, onDismiss,
+  defaultView = "menu", trackId, language, onSelectLanguage, onDismiss, onReport,
 }: SettingBottomSheetProps) {
   const [view, setView] = useState<SettingViews>(defaultView);
   const current = view === "sync" && !trackId ? "menu" : view;
   const back = current !== defaultView ? () => setView(defaultView) : undefined;
   return <Sheet title={titles[current]} onClose={onDismiss} onBack={back}>
     <ScrollView key={current} contentContainerStyle={{ paddingBottom: 8 }}>
-      {current === "menu" && <SettingMenu setView={setView} trackId={trackId} language={language} />}
+      {current === "menu" && <SettingMenu setView={setView} trackId={trackId} language={language} onReport={onReport} />}
       {current === "sync" && <Sync trackId={trackId} />}
       {current === "language" && <Language current={language} onSelect={next => {
         onDismiss();

@@ -871,11 +871,14 @@ test("the installed player reads an opening without marking other work or views 
   assert.equal(screen.isStored, false);
   assert.equal(screen.translationsReady, false);
   assert.equal(screen.story.data.overview, input.overview);
+  assert.equal(screen.openingVisible, true);
   const next = mergeStoryProgress(first, getStoryPreview({ ...input, overview: undefined, sectionBreaks: [1] }));
   assert.equal(getStoryPresentation(null, next, true).story.data.overview, input.overview);
   const full = mergeStoryProgress(next,
     getStoryPreview({ ...input, overviewFull: "상세 개요", readyFields: { overview: true } }));
   assert.equal(getStoryPresentation(null, full, true).story.data.overview, "상세 개요");
+  assert.equal(getStoryPresentation(null, full, true).openingVisible, false);
+  assert.equal(getStoryPresentation(full, undefined, false).openingVisible, false);
 });
 
 const readUpdate = loadUtility("entities/story/apis/readStoryUpdate.ts", {

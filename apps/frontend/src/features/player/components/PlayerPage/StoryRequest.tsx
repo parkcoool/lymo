@@ -45,6 +45,7 @@ export default function StoryRequest({ track, deviceMedia, savedStory, selectedS
       track={track}
       story={result.story}
       isCompleted={result.isStored}
+      openingVisible={result.openingVisible}
       overviewReady={result.overviewReady || (!hasLyrics && !lookup) || (!!error && !isFetching)}
       generation={lookup || !hasLyrics ? undefined : {
         translationsReady: result.translationsReady,
