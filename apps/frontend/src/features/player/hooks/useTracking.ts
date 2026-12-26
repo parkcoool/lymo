@@ -49,7 +49,11 @@ export default function useTracking(activeIndex: number, opening: Opening = "non
 
   const [visibleRows, setVisibleRows] = useState<number[]>([]);
   const retryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const scrollTarget = useRef(-1);
+  const request = useRef(0);
+  const cancelJump = useCallback(() => {
+    request.current++;
+    clearTimeout(retryTimer.current);
+  }, []);
   const handleViewableItemsChanged = useCallback(({ viewableItems }: { viewableItems: ViewToken<ReaderItem>[] }) => {
     const rows = viewableItems.flatMap(({ index }) => index === null ? [] : [index]);
     setVisibleRows(old => rows.length === old.length && rows.every((row, i) => old[i] === row) ? old : rows);
@@ -71,10 +75,10 @@ export default function useTracking(activeIndex: number, opening: Opening = "non
   const jumpToLine = useCallback((line: number, animated = true, viewPosition = 0.3) => {
     const index = lineIndices ? lineIndices[line] : line;
     if (index === undefined || index < 0) return;
-    clearTimeout(retryTimer.current);
-    scrollTarget.current = index;
+    cancelJump();
+    const id = request.current;
     const align = (attempt: number) => {
-      if (scrollTarget.current !== index) return;
+      if (request.current !== id) return;
       const list = listRef.current;
       if (list && list.getLayout(index)) {
         // Stay just inside the first row's padding when pinning it to the
@@ -88,23 +92,18 @@ export default function useTracking(activeIndex: number, opening: Opening = "non
       }
     };
     align(0);
-  }, [lineIndices]);
+    return () => {
+      if (request.current === id) cancelJump();
+    };
+  }, [cancelJump, lineIndices]);
 
-  const scrollToActive = useCallback(() => {
-    jumpToLine(activeIndex);
-  }, [activeIndex, jumpToLine]);
+  // A pending row number is only meaningful for the layout that issued it.
+  useEffect(() => cancelJump, [cancelJump, lineIndices]);
 
+  // A playback tick can cancel its own retry, never a later manual jump.
   useEffect(() => {
-    if (!following) return;
-    scrollToActive();
-  }, [following, scrollToActive]);
-
-  // A manual alignment survives playback ticking under the settings sheet.
-  // Only unmount, a real drag or the next jump should cancel it.
-  useEffect(() => () => {
-    scrollTarget.current = -1;
-    clearTimeout(retryTimer.current);
-  }, []);
+    if (following) return jumpToLine(activeIndex);
+  }, [activeIndex, following, jumpToLine]);
 
   // A viewability report belongs to the layout in which it was measured.
   // Keep the logical line until FlashList reports a new range, even if the
@@ -122,7 +121,7 @@ export default function useTracking(activeIndex: number, opening: Opening = "non
     if (line < 0 || line >= previous.lineIndices.length || line >= lineIndices.length) return;
     if (lineIndices[line] === previous.lineIndices[line]) return;
     // The hero may still be visible when the first lyric appears.
-    if (line === 0 && list.getAbsoluteLastScrollOffset() < list.getFirstItemOffset()) return;
+    if (list.getAbsoluteLastScrollOffset() < list.getFirstItemOffset()) return;
     // Native anchoring can lose the viewport entirely when the old first
     // item is deleted, even if the deleted note was just above the screen.
     jumpToLine(line, false, 0);
@@ -183,8 +182,7 @@ export default function useTracking(activeIndex: number, opening: Opening = "non
     setDrag({ touching: contact.current });
     setHold(null);
     setTracking(false);
-    scrollTarget.current = -1;
-    clearTimeout(retryTimer.current);
+    cancelJump();
   };
 
   return {

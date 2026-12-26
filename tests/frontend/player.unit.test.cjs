@@ -1015,7 +1015,10 @@ function trackingPlayer(t, opening = "waiting", indices) {
   }
   function unmount() { hooks.forEach(h => h.cleanup?.()); }
   render();
-  view.listRef.current = { getLayout: () => ({}), scrollToIndex: target => scrolls.push(target.index) };
+  view.listRef.current = {
+    getLayout: () => ({}), scrollToIndex: target => scrolls.push(target.index),
+    getAbsoluteLastScrollOffset: () => 200, getFirstItemOffset: () => 100,
+  };
   view.handleViewableItemsChanged({ viewableItems: [{ index: 0 }] });
   render();
   return {
@@ -1166,6 +1169,49 @@ test("a rapid hide and show keeps the original lyric across row renumbering and 
   player.layout([0, 1, 2, 3, 4]);
   player.tick(300);
   assert.deepEqual(player.scrolls, [2, 4, 4, 2, 2]);
+  player.unmount();
+});
+
+test("the settling correction cannot outlive its layout when the new first lyric did not move", t => {
+  const plain = [0, 1, 2, 3, 4, 5];
+  const player = trackingPlayer(t, "none", plain);
+  player.settings(true);
+  player.view.handleViewableItemsChanged({ viewableItems: [{ index: 2 }, { index: 3 }] });
+  player.tick(1);
+  player.layout([0, 1, 3, 4, 5, 6]);
+  player.view.handleViewableItemsChanged({ viewableItems: [{ index: 1 }, { index: 2 }, { index: 3 }] });
+  player.tick(1);
+  player.layout(plain);
+  player.tick(400);
+  assert.deepEqual(player.scrolls, [3]);
+  player.unmount();
+});
+
+test("reading the intro after a fast fling never restores an old lyric", t => {
+  const player = trackingPlayer(t, "none", [0, 1, 3, 4]);
+  player.settings(true);
+  player.view.handleViewableItemsChanged({ viewableItems: [{ index: 3 }, { index: 4 }] });
+  player.tick(1);
+  player.view.listRef.current.getAbsoluteLastScrollOffset = () => 0;
+  player.view.handleViewableItemsChanged({ viewableItems: [] });
+  player.tick(1);
+  player.layout([0, 1, 2, 3]);
+  player.tick(400);
+  assert.deepEqual(player.scrolls, []);
+  player.unmount();
+});
+
+test("opening settings stops playback retries before a pending line is measured", t => {
+  const player = trackingPlayer(t, "none");
+  player.view.listRef.current.getLayout = () => undefined;
+  player.tick(701);
+  assert.equal(player.view.following, true);
+  player.settings(true);
+  player.view.listRef.current.getLayout = () => ({});
+  player.tick(100);
+  assert.deepEqual(player.scrolls, []);
+  player.settings(false);
+  assert.deepEqual(player.scrolls, [0]);
   player.unmount();
 });
 
