@@ -49,8 +49,9 @@ export async function takeQuota(
   const global = globalLimit === undefined ? null : quotas.doc(documentKey(operation));
 
   await db.runTransaction(async (tx) => {
-    const usage = (await tx.get(ref)).data();
-    const globalUsage = global ? (await tx.get(global)).data() : null;
+    const [userSnapshot, globalSnapshot] = global ? await tx.getAll(ref, global) : [await tx.get(ref)];
+    const usage = userSnapshot.data();
+    const globalUsage = globalSnapshot?.data();
     const count: number = usage?.window === window ? usage.count : 0;
     const globalCount: number = globalUsage?.window === window ? globalUsage.count : 0;
 

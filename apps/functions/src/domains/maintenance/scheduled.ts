@@ -66,8 +66,9 @@ export const syncTrackSummary = onDocumentWritten(
     const trackRef = db.collection("tracks").doc(trackId);
     const summaryRef = db.collection("trackSummaries").doc(trackId);
     await db.runTransaction(async (tx) => {
-      const track = (await tx.get(trackRef)).data() as Track | undefined;
-      const currentSummary = (await tx.get(summaryRef)).data();
+      const [trackSnapshot, summarySnapshot] = await tx.getAll(trackRef, summaryRef);
+      const track = trackSnapshot.data() as Track | undefined;
+      const currentSummary = summarySnapshot.data();
       if (!track) {
         if (currentSummary) tx.delete(summaryRef);
         return;

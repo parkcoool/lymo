@@ -12,9 +12,7 @@ import { defineString } from "firebase-functions/params";
 import { spotifyClientSecret } from "@/config/secrets";
 import KnownError from "@/shared/errors/KnownError";
 import { authenticatedInput, documentKey, enforceAppCheck, takeQuota } from "@/shared/http/callable";
-import { getOrCreateTrack } from "@/shared/tools/getOrCreateTrack";
 
-import { ensureDefaultStory } from "./helpers";
 import {
   FinishedStory,
   STORY_WORKER_TIMEOUT_SECONDS,
@@ -130,6 +128,9 @@ export const processStoryRequest = onValueWritten(
     }
     let story: FinishedStory;
     try {
+      // All 11 functions share one entry point. Only a claimed job needs the AI stack.
+      const { getOrCreateTrack } = await import("@/shared/tools/getOrCreateTrack.js");
+      const { ensureDefaultStory } = await import("./helpers.js");
       const track = await getOrCreateTrack(target);
       story = await ensureDefaultStory({
         track: track.data,

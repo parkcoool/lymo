@@ -39,10 +39,10 @@ export const setFavorite = onCall({ enforceAppCheck }, async (request) => {
   const favoriteRef = storyRef.collection("favorites").doc(uid);
 
   return db.runTransaction(async (tx) => {
-    const story = (await tx.get(storyRef)).data() as Story | undefined;
+    const [snapshot, previousFavorite] = await tx.getAll(storyRef, favoriteRef);
+    const story = snapshot.data() as Story | undefined;
     if (!story) throw missingStory();
 
-    const previousFavorite = await tx.get(favoriteRef);
     if (previousFavorite.exists === input.favorite) {
       return { favorite: input.favorite, favoriteCount: countAfter(story.stats.favoriteCount, 0) };
     }
@@ -69,10 +69,11 @@ export const recordStoryView = onCall({ enforceAppCheck }, async (request) => {
   const now = Date.now();
 
   return db.runTransaction(async (tx) => {
-    const story = (await tx.get(storyRef)).data() as Story | undefined;
+    const [snapshot, previousView] = await tx.getAll(storyRef, viewRef);
+    const story = snapshot.data() as Story | undefined;
     if (!story) throw missingStory();
 
-    const view = (await tx.get(viewRef)).data();
+    const view = previousView.data();
     if (typeof view?.viewedAt === "number" && view.viewedAt + VIEW_WINDOW > now) {
       return { viewCount: countAfter(story.stats.viewCount, 0) };
     }
@@ -101,14 +102,17 @@ export const createReaction = onCall({ enforceAppCheck }, async (request) => {
     const story = (await tx.get(storyRef)).data() as Story | undefined;
     if (!story) throw missingStory();
 
-    const track = (await tx.get(db.collection("tracks").doc(story.trackId))).data();
+    const [trackSnapshot, reactionSnapshot, bucketSnapshot] = await tx.getAll(
+      db.collection("tracks").doc(story.trackId), reactionRef, bucketRef
+    );
+    const track = trackSnapshot.data();
     const duration = track?.durationInSeconds;
     if (typeof duration !== "number" || input.timestampInSeconds >= duration) {
       throw new HttpsError("invalid-argument", "곡의 재생 범위를 벗어났습니다.");
     }
 
-    const existing = (await tx.get(reactionRef)).data();
-    const previousBucket = (await tx.get(bucketRef)).data() as Bucket | undefined;
+    const existing = reactionSnapshot.data();
+    const previousBucket = bucketSnapshot.data() as Bucket | undefined;
     const counts = validBucketCounts(previousBucket);
     if (existing) {
       if (
