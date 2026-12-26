@@ -100,6 +100,9 @@ test("translation retries omitted Japanese and Chinese lines without translating
     ["しあわせになれなれなれ", "행복해져라", "ko"],
     ["パラパラパラとふってきた", "후드득 비가 내렸어", "ko"],
     ["どこにもいかないいい", "아무 데도 안 갈 거야", "ko"],
+    ["どこにもいかないー", "아무 데도 안 갈 거야", "ko"],
+    ["どこにもいかない", "아무 데도 안 갈 거야", "ko"],
+    ["一緒に映画を見に行かない？", "같이 영화 보러 갈래?", "ko"],
     ["どこにもいかないいいー", "아무 데도 안 갈 거야", "ko"],
     ["このまちからいかないい！", "여기서 떠나지 않아!", "ko"],
     ["あなたも出ていかないで", "너도 떠나지 마", "ko"],
@@ -115,9 +118,18 @@ test("translation retries omitted Japanese and Chinese lines without translating
     assert.deepEqual(await generateLyricsTranslationsFlow({ lyrics: [line(text)], config: { language } }), [value]);
     assert.equal(requests.at(-1).system.includes("Xのうちに"), language === "ko");
     assert.equal(requests.at(-1).system.includes("Preserve sentence mood"),
-      ["どこにもいかないいい", "どこにもいかないいいー", "このまちからいかないい！"].includes(text));
+      ["どこにもいかないいい", "どこにもいかないー", "どこにもいかないいいー", "このまちからいかないい！"].includes(text));
+    if (text === "どこにもいかないー") assert.match(requests.at(-1).system, /Keep questions and invitations/);
     assert.equal(modelReplies.length, 0);
   }
+  const pair = ["どこにもいかないー", "一緒に映画を見に行かない？"];
+  const rendered = ["아무 데도 안 가", "같이 영화 보러 갈래?"];
+  modelReplies.push(JSON.stringify(rendered.map((text, index) => ({ index, text }))));
+  assert.deepEqual(await generateLyricsTranslationsFlow({
+    lyrics: pair.map(line), config: { language: "ko" },
+  }), rendered);
+  assert.match(requests.at(-1).system, /In declarative lines only/);
+  assert.match(requests.at(-1).system, /Keep questions and invitations/);
   for (const text of [
     "ルラルラルラシュビドゥバ", "シュビドゥバルラルラルラ", "るらるらるらしゅびどぅば", "ルラルラルラーシュビドゥバ",
     "シュビドゥバ シュビドゥバ パパパ", "パパパ シュビドゥバシュビドゥバ", "シュビドゥバラ ラララ", "パパパパシュビドゥバラララ",
