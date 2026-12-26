@@ -880,7 +880,7 @@ test("a normal worker event still publishes the full overview and the final rece
 
 // Run the hook with a fake list and the Node test clock. Each render retains
 // refs, state, memoized callbacks and the previous cleanup for each effect.
-function trackingPlayer(t, opening = "waiting") {
+function trackingPlayer(t, opening = "waiting", indices) {
   const hooks = [];
   const scrolls = [];
   let cursor;
@@ -923,7 +923,7 @@ function trackingPlayer(t, opening = "waiting") {
   });
   function render() {
     cursor = 0;
-    view = useTracking(index, opening, covered);
+    view = useTracking(index, opening, covered, false, indices);
   }
   function unmount() { hooks.forEach(h => h.cleanup?.()); }
   render();
@@ -962,6 +962,29 @@ test("existing stories keep their 700ms follow behavior", t => {
   assert.deepEqual(player.scrolls, [0]);
   player.update("waiting", 1);
   assert.deepEqual(player.scrolls, [0, 1]);
+});
+
+test("the player scrolls to the lyric itself and counts neither tall annotations nor the bottom spacer", t => {
+  const { readerItems } = loadExports("features/player/utils/readerItems.ts");
+  const rows = [{ note: "long ".repeat(300) }, { note: null }, { note: "another note" }];
+  const { items, indices } = readerItems(rows, true);
+  assert.deepEqual(Array.from(indices), [1, 2, 4]);
+  assert.deepEqual(Array.from(readerItems(rows, false).indices), [0, 1, 2]);
+  assert.deepEqual(Array.from(readerItems([], true).items), []);
+  const player = trackingPlayer(t, "none", indices);
+  player.view.jumpToLine(0);
+  player.view.jumpToLine(2);
+  player.view.jumpToLine(3);
+  assert.deepEqual(player.scrolls, [1, 4]);
+  const visible = (...ids) => {
+    player.view.handleViewableItemsChanged({ viewableItems: ids.map(index => ({ index, item: items[index] })) });
+    player.tick(1);
+  };
+  visible(3);
+  assert.equal(player.view.firstVisible, undefined);
+  visible(3, 4, 5);
+  assert.equal(player.view.firstVisible, 2);
+  player.unmount();
 });
 
 test("a slow or unavailable opening cannot hold playback indefinitely", t => {

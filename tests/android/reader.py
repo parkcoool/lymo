@@ -99,6 +99,11 @@ def example():
         raise RuntimeError("Expression answer is visible before reveal")
     tap("뜻 보기")
     smoke.wait_for(meaning)
+    smoke.shell("input", "keyevent", "KEYCODE_HOME")
+    time.sleep(0.7)
+    smoke.shell("am", "start", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER",
+                "-n", "com.parkcool.lymoapp/.MainActivity")
+    smoke.wait_for(meaning)
     tap("한 번 더")
     tap("1장 다시 보기")
     tap("뜻 보기")

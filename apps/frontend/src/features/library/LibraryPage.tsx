@@ -1,4 +1,5 @@
 import type { FavoriteItem, FavoritePage, FavoritePageInput } from "@lymo/schemas/functions";
+import { useIsFocused } from "@react-navigation/native";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
@@ -67,6 +68,7 @@ export default function LibraryPage() {
   const [category, setCategory] = useState<Category>("recent");
   const [search, setSearch] = useState("");
   const active = usePlayerQueriesEnabled();
+  const focused = useIsFocused();
   const uid = user?.uid;
   const favorites = useInfiniteQuery({
     queryKey: ["favorite-page", uid],
@@ -151,7 +153,7 @@ export default function LibraryPage() {
           {!!search && <Remove label="검색어 지우기" onPress={() => setSearch("")} />}
         </View>}
         {!isFavorite && !!entries.length && <View style={styles.toolbar}>
-          {uid && active && !!cards.length
+          {uid && focused && !!cards.length
             ? <Practice key={uid} cards={cards} />
             : <Text style={styles.track}>{query ? "검색 결과 " + visible.length + "개" : entries.length + "개 · 이 기기에 저장됨"}</Text>}
           {!query && <Pressable accessibilityRole="button" accessibilityLabel={labels[category] + " 전체 삭제"} style={styles.clear}

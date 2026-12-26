@@ -20,17 +20,22 @@ export interface LyricRow {
 interface LyricsProps {
   row: LyricRow;
   index: number;
-  activeSection: boolean;
+  sectionSpace: boolean;
   activeLine: boolean;
   marked: boolean;
   saved: boolean;
   onSelect: (index: number) => void;
 }
 
-const Lyrics = memo(function Lyrics({ row, index, activeSection, activeLine, marked, saved, onSelect }: LyricsProps) {
-  const { lyric, note, facts, startsSection } = row;
-  return <View style={[styles.row, startsSection && styles.section]}>
-    {note && <Paragraph key={row.sectionIndex} note={note} facts={facts} active={activeSection} />}
+export function SectionNote({ row, active }: { row: LyricRow; active: boolean }) {
+  return <View style={styles.section}>
+    <Paragraph key={row.sectionIndex} note={row.note} facts={row.facts} active={active} />
+  </View>;
+}
+
+const Lyrics = memo(function Lyrics({ row, index, sectionSpace, activeLine, marked, saved, onSelect }: LyricsProps) {
+  const { lyric } = row;
+  return <View style={sectionSpace && styles.section}>
     <Sentence index={index} sentence={lyric.text} translation={lyric.translation} wordNotes={lyric.wordNotes}
       active={activeLine} saved={saved} marked={marked} onOpen={() => onSelect(index)} />
   </View>;
@@ -45,7 +50,6 @@ export function LyricsFooter({ provider }: { provider?: LyricsProvider }) {
 }
 
 const styles = StyleSheet.create({
-  row: { paddingVertical: 0 },
   section: { paddingTop: 7 },
   footer: { paddingTop: 20, paddingBottom: 120, paddingHorizontal: 22 },
   label: { color: colors.onBackgroundSubtle, fontFamily: face.regular, fontSize: 13 },

@@ -17,7 +17,7 @@ import useProcessLyrics from "@/entities/player/hooks/useProcessLyrics";
 import useTimestampDelayInSeconds from "@/entities/player/hooks/useTimestampDelay";
 import Intro from "@/entities/player/ui/Intro";
 import Lyrics from "@/entities/player/ui/Lyrics";
-import { LyricsFooter, type LyricRow } from "@/entities/player/ui/Lyrics/Lyrics";
+import { LyricsFooter, SectionNote, type LyricRow } from "@/entities/player/ui/Lyrics/Lyrics";
 import Overview from "@/entities/player/ui/Overview";
 import StoryInfo from "@/entities/player/ui/StoryInfo";
 import Favorite from "@/entities/player/ui/StoryInfo/Favorite";
@@ -37,6 +37,7 @@ import useIncreaseViews from "../../hooks/useIncreaseViews";
 import usePlaybackFrame from "../../hooks/usePlaybackFrame";
 import useReadingHistory from "../../hooks/useReadingHistory";
 import useTracking from "../../hooks/useTracking";
+import { readerItems } from "../../utils/readerItems";
 import MoveToCurrent from "../MoveToCurrent";
 
 import GenerationStatus, { type GenerationStatusProps } from "./GenerationStatus";
@@ -100,7 +101,8 @@ export default function PlayerView({
       lyric, sectionIndex, note: index === 0 ? section.note : null,
       facts: index === 0 ? section.facts : undefined, startsSection: index === 0,
     }))), [sections]);
-  const listRows = useMemo(() => rows.length ? [...rows, null] : rows, [rows]);
+  const annotations = setting.showSectionNotes && setting.readingMode !== "listen";
+  const { items: listRows, indices } = useMemo(() => readerItems(rows, annotations), [rows, annotations]);
   const { frame, getReactionTime } = usePlaybackFrame(
     device && track ? deviceMedia?.sessionKey : undefined, rows, delay, track?.data.durationInSeconds ?? 0
   );
@@ -111,8 +113,8 @@ export default function PlayerView({
   const opening = noOverview || listen ? "unavailable" : !isCompleted && device && track
     ? !generation ? "lookup" : overviewReady ? "readable" : "waiting"
     : "none";
-  const tracking = useTracking<LyricRow | null>(activeIndex, opening, menu !== undefined ||
-    (device && paused) || (sample && !example.running), sample);
+  const tracking = useTracking(activeIndex, opening, menu !== undefined ||
+    (device && paused) || (sample && !example.running), sample, indices);
   useIncreaseViews(isCompleted && !sample ? story?.id : undefined);
   const readable = useMemo(() => !!story && hasReadableInterpretation(setting, story.data.overview, sections),
     [setting, story, sections]);
@@ -194,7 +196,7 @@ export default function PlayerView({
   const detailIndex = typeof menu === "number" ? menu : undefined;
   return (
     <View style={styles.wrapper}>
-      <HeaderConfig backgroundColor={compact ? colors.background : background} title={header} trackId={timed ? track?.id : undefined}
+      <HeaderConfig backgroundColor={compact ? colors.background : background} title={header} trackId={timed && !track?.id.startsWith("choice-") ? track?.id : undefined}
         language={target} sample={sample} settingsOpen={menu === "settings"} onSettingsChange={open => setMenu(open ? "settings" : undefined)}
         onDisplay={() => setMenu("reading")} onFind={rows.length ? () => setMenu("find") : undefined}
         onToggle={device && track ? toggleFollow : undefined} paused={paused} />
@@ -205,7 +207,7 @@ export default function PlayerView({
           style={styles.content}
           contentContainerStyle={{ paddingBottom: sample ? 0 : bottom }}
           data={listRows}
-          keyExtractor={(row, index) => row ? String(index) : "inset"}
+          keyExtractor={item => item ? item.kind + item.line : "inset"}
           drawDistance={530}
           viewabilityConfig={{ minimumViewTime: 0, itemVisiblePercentThreshold: 1 }}
           onScroll={handleScroll}
@@ -250,11 +252,13 @@ export default function PlayerView({
           }
           // FlashList clamps programmatic moves to the end of the last item,
           // excluding footers. Keep its translation clear of floating controls.
-          getItemType={(item) => !item ? "inset" : item.note ? "annotated" : "line"}
-          renderItem={({ item, index }) => !item ?
+          getItemType={item => item?.kind ?? "inset"}
+          renderItem={({ item }) => !item ?
             <View style={{ height: sample ? 35 : bottom + (device ? 98 : 46) }} /> :
-            <Lyrics row={item} index={index} activeSection={activeSection === item.sectionIndex}
-            activeLine={validMark === undefined && index === activeIndex} marked={validMark === index} saved={saved.has(index)} onSelect={showLine} />}
+            item.kind === "note" ? <SectionNote row={item.row} active={activeSection === item.row.sectionIndex} /> :
+            <Lyrics row={item.row} index={item.line} activeLine={validMark === undefined && item.line === activeIndex}
+              marked={validMark === item.line} saved={saved.has(item.line)} onSelect={showLine}
+              sectionSpace={item.row.startsSection && listRows[indices[item.line] - 1]?.kind !== "note"} />}
           ListFooterComponent={<>
             {story && !sample && <StoryInfo story={story} isCompleted={isCompleted} />}
             <LyricsFooter provider={sample ? undefined : story?.data.lyricsProvider} />

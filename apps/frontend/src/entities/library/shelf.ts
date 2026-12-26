@@ -108,7 +108,9 @@ export function updateShelf(shelf: Shelf, action: ShelfAction): Shelf {
       const key = visitKey(visit);
       const current = shelf.visits.find(item => visitKey(item) === key);
       if (current && current.viewedAt > visit.viewedAt) return shelf;
-      const next: Visit = { ...sanitizeCard(visit), line: visit.line ?? current?.line,
+      // A different interpretation may use a different set of lyrics.
+      const resume = current?.storyId === visit.storyId || (current?.pending && current.viewedAt === visit.viewedAt);
+      const next: Visit = { ...sanitizeCard(visit), line: visit.line ?? (resume ? current?.line : undefined),
         viewedAt: visit.viewedAt, pending: visit.pending };
       return { ...shelf, visits: [next, ...shelf.visits.filter(item => visitKey(item) !== key)].slice(0, visitLimit) };
     }

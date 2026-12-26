@@ -5,14 +5,17 @@ import type { ViewToken } from "react-native";
 import usePlayerQueriesEnabled from "@/shared/hooks/usePlayerQueriesEnabled";
 import useWindowFocus from "@/shared/hooks/useWindowFocus";
 
+import type { ReaderItem } from "../utils/readerItems";
+
 type Opening = "lookup" | "waiting" | "readable" | "unavailable" | "none";
 const WAIT_FOR_OPENING_MS = 10_000;
 const READ_OPENING_MS = 5_000;
 
-export default function useTracking<Item>(activeIndex: number, opening: Opening = "none", covered = false, walkthrough = false) {
+export default function useTracking(activeIndex: number, opening: Opening = "none", covered = false,
+  walkthrough = false, lineIndices?: readonly number[]) {
   const focused = useWindowFocus();
   const active = usePlayerQueriesEnabled() && focused && !covered;
-  const listRef = useRef<FlashListRef<Item>>(null);
+  const listRef = useRef<FlashListRef<ReaderItem>>(null);
   const [tracking, setTracking] = useState(false);
   // A new track/language mounts a new player. Never interrupt an existing
   // playback session for later generation updates or a retry.
@@ -48,8 +51,8 @@ export default function useTracking<Item>(activeIndex: number, opening: Opening 
   const retryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const scrollTarget = useRef(-1);
 
-  const handleViewableItemsChanged = useCallback(({ viewableItems }: { viewableItems: ViewToken[] }) => {
-    const indices = viewableItems.flatMap(({ index, item }) => index === null || item === null ? [] : [index]);
+  const handleViewableItemsChanged = useCallback(({ viewableItems }: { viewableItems: ViewToken<ReaderItem>[] }) => {
+    const indices = viewableItems.flatMap(({ index, item }) => index === null || item === null || item?.kind === "note" ? [] : [item?.line ?? index]);
     const first = indices.length ? Math.min(...indices) : 0;
     const last = indices.length ? Math.max(...indices) : -1;
     setVisible((old) => old.first === first && old.last === last ? old : { first, last });
@@ -57,8 +60,9 @@ export default function useTracking<Item>(activeIndex: number, opening: Opening 
 
   // FlashList measures variable-height lines and resolves distant targets itself.
   // On the very first frame the list can still be waiting for a measured viewport.
-  const jumpToLine = useCallback((index: number, animated = true) => {
-    if (index < 0) return;
+  const jumpToLine = useCallback((line: number, animated = true) => {
+    const index = lineIndices ? lineIndices[line] : line;
+    if (index === undefined || index < 0) return;
     clearTimeout(retryTimer.current);
     scrollTarget.current = index;
     const align = (attempt: number) => {
@@ -71,7 +75,7 @@ export default function useTracking<Item>(activeIndex: number, opening: Opening 
       }
     };
     align(0);
-  }, []);
+  }, [lineIndices]);
 
   const scrollToActive = useCallback(() => {
     jumpToLine(activeIndex);

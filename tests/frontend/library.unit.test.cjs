@@ -45,6 +45,17 @@ test("a reopened edition wins over a late playback or generation callback", () =
   assert.equal(restored.visits[0].language, "en");
 });
 
+test("a new story does not inherit another edition's position, but completing the active one does", () => {
+  const first = updateShelf(readShelf(null), open(100, { storyId: "first", line: 34 }));
+  assert.equal(updateShelf(first, open(200, { storyId: "first" })).visits[0].line, 34);
+  assert.equal(updateShelf(first, open(200, { storyId: "second" })).visits[0].line, undefined);
+  assert.equal(updateShelf(first, open(300, { storyId: "second", line: 5 })).visits[0].line, 5);
+  const pending = updateShelf(first, open(400, { pending: true }));
+  assert.equal(pending.visits[0].line, undefined);
+  const moved = updateShelf(pending, move(400, 7));
+  assert.equal(updateShelf(moved, open(400, { storyId: "second" })).visits[0].line, 7);
+});
+
 test("history removal does not erase saved expressions or accept old positions", () => {
   let shelf = updateShelf(readShelf(null), open(100, { line: 11 }));
   shelf = updateShelf(shelf, { type: "toggle", clip });
