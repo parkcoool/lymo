@@ -9,12 +9,12 @@ import ReactionTrigger from "../ReactionTrigger";
 
 interface PlaybackReactionsProps {
   storyId: string;
-  seconds?: number;
+  bucketIndex?: number;
+  getReactionTime: () => number | undefined;
 }
 
-export default function PlaybackReactions({ storyId, seconds }: PlaybackReactionsProps) {
+export default function PlaybackReactions({ storyId, bucketIndex, getReactionTime }: PlaybackReactionsProps) {
   const { items, addBucket } = useEmojiQueue();
-  const bucketIndex = seconds === undefined ? undefined : Math.floor(seconds / 5);
   useReactionBucket(storyId, bucketIndex, addBucket);
 
   const { mutate, isPending } = useCreateEmojiReactionMutation((result) => {
@@ -24,16 +24,20 @@ export default function PlaybackReactions({ storyId, seconds }: PlaybackReaction
   return (
     <>
       <Emojis items={items} />
-      {seconds !== undefined && (
+      {bucketIndex !== undefined && (
         <ReactionTrigger
           isPending={isPending}
-          onReact={(emoji) => mutate({
-            storyId,
-            timestampInSeconds: seconds,
-            type: "emoji",
-            content: emoji,
-            operationId: Crypto.randomUUID(),
-          })}
+          onReact={(emoji) => {
+            const seconds = getReactionTime();
+            if (seconds === undefined) return;
+            mutate({
+              storyId,
+              timestampInSeconds: seconds,
+              type: "emoji",
+              content: emoji,
+              operationId: Crypto.randomUUID(),
+            });
+          }}
         />
       )}
     </>

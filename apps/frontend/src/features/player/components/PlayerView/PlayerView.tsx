@@ -3,7 +3,6 @@ import { useMemo } from "react";
 import { FlatList, View } from "react-native";
 import Animated, { FadeIn, LayoutAnimationConfig } from "react-native-reanimated";
 
-import usePlaybackClock from "@/entities/deviceMedia/hooks/usePlaybackClock";
 import useProcessLyrics from "@/entities/player/hooks/useProcessLyrics";
 import useTimestampDelayInSeconds from "@/entities/player/hooks/useTimestampDelay";
 import Intro from "@/entities/player/ui/Intro";
@@ -18,6 +17,7 @@ import type { DeviceMedia } from "@/shared/types/DeviceMedia";
 import mixColors from "@/shared/utils/mixColors";
 
 import useIncreaseViews from "../../hooks/useIncreaseViews";
+import usePlaybackFrame from "../../hooks/usePlaybackFrame";
 import useTracking from "../../hooks/useTracking";
 import MoveToCurrent from "../MoveToCurrent";
 
@@ -50,8 +50,6 @@ export default function PlayerView({
     [coverColor]
   );
 
-  const clock = usePlaybackClock(track ? deviceMedia?.sessionKey : undefined);
-  const timestamp = clock === undefined ? undefined : clock.position / 1000;
   const delay = useTimestampDelayInSeconds(track?.id);
   const sections = useProcessLyrics({ story: story?.data, track: track?.data });
   const rows = useMemo<LyricRow[]>(
@@ -67,21 +65,13 @@ export default function PlayerView({
       ),
     [sections]
   );
-  const lyricTimestamp = timestamp === undefined ? -1 : timestamp + delay;
-  const activeIndex = rows.findIndex(
-    ({ lyric }) => lyric.start <= lyricTimestamp && lyricTimestamp < lyric.end
+  const { frame, getReactionTime } = usePlaybackFrame(
+    track ? deviceMedia?.sessionKey : undefined, rows, delay, track?.data.durationInSeconds ?? 0
   );
+  const activeIndex = frame?.activeIndex ?? -1;
   const activeSection = rows[activeIndex]?.sectionIndex;
   const tracking = useTracking<LyricRow>(activeIndex);
   useIncreaseViews(isCompleted ? story?.id : undefined);
-  const reactionTime =
-    isCompleted &&
-    clock?.isPlaying &&
-    timestamp !== undefined &&
-    timestamp >= 0 &&
-    timestamp < (track?.data.durationInSeconds ?? 0)
-      ? timestamp
-      : undefined;
 
   return (
     <>
@@ -138,11 +128,12 @@ export default function PlayerView({
               onPress={tracking.handleMoveToCurrent}
             />
           )}
-          {story && clock && isCompleted && (
+          {story && frame && isCompleted && (
             <PlaybackReactions
-              key={`${story.id}:${clock.sessionKey}:${clock.seekVersion}`}
+              key={`${story.id}:${frame.sessionKey}:${frame.seekVersion}`}
               storyId={story.id}
-              seconds={reactionTime}
+              bucketIndex={frame.bucketIndex}
+              getReactionTime={getReactionTime}
             />
           )}
         </LayoutAnimationConfig>
