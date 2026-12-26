@@ -119,8 +119,8 @@ export default function PlayerView({
   const tracking = useTracking(activeIndex, opening, menu !== undefined ||
     (device && paused) || (sample && !example.running), sample, indices, device ? setting.autoFollow : undefined);
   useIncreaseViews(isCompleted && !sample ? story?.id : undefined);
-  const readable = useMemo(() => !!story && hasReadableInterpretation(setting, story.data.overview, sections),
-    [setting, story, sections]);
+  const readable = useMemo(() => !!story && hasReadableInterpretation(setting, story.data.overview, sections, !listen),
+    [setting, story, sections, listen]);
   useReadingResult(!!generation && !isCompleted, readable, isCompleted, menu !== undefined);
 
   const storyId = isCompleted ? story?.id : selectedStoryId;
@@ -250,7 +250,7 @@ export default function PlayerView({
               {!emptyLyrics && generation && <GenerationStatus {...generation} failure={failure} onSearch={findVersion} />}
               {emptyLyrics && <Text style={styles.helper}>이 버전에는 가사가 없어요.</Text>}
               {!timed && !emptyLyrics && <Text style={styles.helper}>시간 정보가 없어요. 원하는 줄로 직접 이동할 수 있어요.</Text>}
-              {(emptyLyrics || deviceMedia) && (!failure?.searchFirst || emptyLyrics) && <Pressable accessibilityRole="button" onPress={findVersion} style={styles.alternate}>
+              {(emptyLyrics || (deviceMedia && !failure?.searchFirst)) && <Pressable accessibilityRole="button" onPress={findVersion} style={styles.alternate}>
                 <Glyph name="search" color={colors.accent} size={17} />
                 <Text style={styles.action}>다른 버전 찾기</Text>
               </Pressable>}
@@ -267,7 +267,7 @@ export default function PlayerView({
               sectionSpace={item.row.startsSection && listRows[indices[item.line] - 1]?.kind !== "note"} />}
           ListFooterComponent={<>
             {story && !sample && <StoryInfo story={story} isCompleted={isCompleted} />}
-            {!emptyLyrics && <LyricsFooter provider={sample ? undefined : story?.data.lyricsProvider} />}
+            <LyricsFooter provider={sample || emptyLyrics ? undefined : story?.data.lyricsProvider} />
           </>}
         />
         {compact && <LinearGradient pointerEvents="none" colors={[colors.background, "#0E0E1000"]} style={styles.topShade} />}

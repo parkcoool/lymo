@@ -89,6 +89,8 @@ test("only interpretation visible in the current mode counts as ready", () => {
   const line = [{ note: null, lyrics: [{ text: "하늘", translation: "Sky" }] }];
   const note = [{ note: "이야기", lyrics: [] }];
   assert.equal(readable(mode, "이야기", note), false);
+  assert.equal(readable(mode, "이야기", [], true), true);
+  assert.equal(readable(mode, "", [], true), false);
   assert.equal(readable(mode, "", line), true);
   assert.equal(readable({ ...mode, showTranslation: false }, "", line), false);
   const learn = { ...mode, readingMode: "learn" };

@@ -7,10 +7,10 @@ import type { Activity } from "./week";
 // in a practice session is counted only if the reader actually reveals it.
 export function hasReadableInterpretation(
   setting: Pick<Setting, "readingMode" | "showOriginal" | "showTranslation" | "showSectionNotes">,
-  overview: string | null | undefined, sections: Section[],
+  overview: string | null | undefined, sections: Section[], showOverview = setting.readingMode !== "listen",
 ) {
   const notes = setting.readingMode !== "listen";
-  if (notes && overview?.trim()) return true;
+  if (showOverview && overview?.trim()) return true;
   return sections.some(section => {
     if (notes && setting.showSectionNotes && section.note?.trim() && section.note !== "null") return true;
     return section.lyrics.some(line => {
