@@ -1,0 +1,49 @@
+{
+  "measuredOn": "2026-12-26",
+  "method": "scripts/measure-track-load.mjs",
+  "warmupsPerRevision": 1,
+  "baseline": {
+    "revision": "801d3136eba3fc6f0e3e6bf79907ea28e6858974",
+    "node": "v22.24.0",
+    "platform": "darwin",
+    "arch": "arm64",
+    "samples": 9,
+    "medianLoadMs": 367,
+    "medianRssMiB": 158,
+    "modules": 2594,
+    "loadedGenkit": true,
+    "loadMs": [
+      401,
+      374,
+      369,
+      367,
+      366,
+      359,
+      359,
+      367,
+      381
+    ]
+  },
+  "candidate": {
+    "revision": "b1d66205899c667c69693af2fe4af4c39cbcfeec",
+    "node": "v22.24.0",
+    "platform": "darwin",
+    "arch": "arm64",
+    "samples": 9,
+    "medianLoadMs": 88,
+    "medianRssMiB": 87,
+    "modules": 543,
+    "loadedGenkit": false,
+    "loadMs": [
+      88,
+      88,
+      87,
+      88,
+      88,
+      89,
+      92,
+      90,
+      89
+    ]
+  }
+}

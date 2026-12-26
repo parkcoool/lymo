@@ -108,15 +108,15 @@
       </div>
       <div class="story">
         <h3>문단 해설이 실패해도 먼저 나온 번역은 남깁니다.</h3>
-        <p>곡 개요, 줄별 번역, 단어 풀이, 문단 나누기를 함께 시작합니다. 문단이 정해지면 해설을 만듭니다. 끝난 단계를 저장하기 때문에 문단 풀이가 실패해도 다른 결과를 읽고 실패한 부분만 다시 요청할 수 있습니다.</p>
+        <p>첫 문장을 먼저 보여 주고, 가사로 이동하기 전에 5초간 읽을 시간을 둡니다. 전체 해석은 다섯 단계로 나눠 저장합니다. 문단 해설이 실패해도 개요와 번역을 읽고 실패한 부분만 다시 요청할 수 있습니다.</p>
         <p class="stack">Realtime Database <span>진행 상황</span> <b aria-hidden="true">/</b> Firestore <span>완료된 해석</span></p>
       </div>
       <div class="checks">
         <h3>어떻게 확인했나요?</h3>
         <dl>
-          <div><dt>자동 검사</dt><dd>앱과 서버 단위 테스트 105개, Firebase 에뮬레이터 테스트 4개, Android 네이티브 테스트 3개를 통과했습니다.</dd></div>
+          <div><dt>자동 검사</dt><dd>앱과 서버 단위 테스트 154개, Firebase 에뮬레이터 테스트 6개, Android 네이티브 테스트 3개를 통과했습니다.</dd></div>
           <div><dt>재생 연동</dt><dd>무음 재생으로 가사 이동과 이모지 저장을 확인했습니다. 같은 알림 요청 3건이 겹쳐도 테스트 모델은 한 번만 실행됐습니다.</dd></div>
-          <div><dt>출시 검증</dt><dd id="release-proof">갤럭시 S25에서 Google Play로 1.0.1(69)을 받았습니다. 새 해석의 다섯 단계가 끝났고, 좋아요를 누른 뒤 취소하자 앱과 서버의 집계가 모두 돌아왔습니다.</dd></div>
+          <div><dt>출시 검증</dt><dd id="release-proof">갤럭시 S25의 Google Play 1.0.1(69)에서 YouTube Music을 연동했습니다. 외부 검색이 거절돼도 새 곡을 찾아 다섯 단계의 해석을 저장했습니다.</dd></div>
         </dl>
       </div>
       <div class="contact"><strong>박시원</strong><a href="https://github.com/parkcoool">GitHub ↗</a><a href="https://play.google.com/store/apps/details?id=com.parkcool.lymoapp">Google Play ↗</a></div>

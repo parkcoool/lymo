@@ -51,6 +51,17 @@ npm exec -- firebase deploy --project "${FIREBASE_PROJECT_ID:?대상 Firebase �
 npm exec -- firebase deploy --project "${FIREBASE_PROJECT_ID:?대상 Firebase 프로젝트 ID를 설정하세요}" --only "$targets" --non-interactive
 ```
 
+**첫 문장과 곡 검색을 함께 배포한 경우**에는 아래 곡 검색 대상에 `functions:default:requestStory`를 추가합니다. 첫 문장만 수정하면 `requestStory`와 `processStoryRequest`의 변경 여부를 확인합니다. 함수 2개가 서로 다른 시점에 바뀌는 동안에도 첫 문장 때문에 본문 작업이 생략되면 안 됩니다.
+
+**곡 검색 코드만 바꾼 경우**에는 아래 세 개를 지정합니다. 앱의 수동 조회와 알림 조회가 같은 곡 검색 코드를 씁니다. 작업자도 곡 번호 없이 제목과 가수, 길이가 들어온 해석 요청을 받을 수 있습니다. `recordingKeys`는 함수만 접근하는 Firestore 문서입니다. 기존 접근 규칙은 유지합니다.
+
+```sh
+targets=functions:default:retrieveTrackV2,functions:default:retrieveTrackNotiV2,functions:default:processStoryRequest
+npm exec -- firebase deploy --project "${FIREBASE_PROJECT_ID:?대상 Firebase 프로젝트 ID를 설정하세요}" --only "$targets" --non-interactive --dry-run
+# 같은 소스와 대상으로 운영에 배포
+npm exec -- firebase deploy --project "${FIREBASE_PROJECT_ID:?대상 Firebase 프로젝트 ID를 설정하세요}" --only "$targets" --non-interactive
+```
+
 **규칙과 색인은 별도로 배포합니다.** 예를 들어 Realtime Database 규칙만 바뀐 경우 운영 규칙과 이전 커밋의 차이를 먼저 확인합니다. 다른 사람이 변경한 규칙이 있으면 통합한 뒤 다시 테스트합니다.
 
 ```sh
@@ -74,6 +85,17 @@ eas build --platform android --profile production --non-interactive
 
 빌드에 기록된 소스 커밋, 패키지명 `com.parkcool.lymoapp`, 버전 코드, 서명, SDK와 ABI를 확인합니다. 내려받은 번들은 `jarsigner -verify`와 `bundletool validate`로 확인할 수 있습니다. 네 가지 ABI별로 `libreanimated.so`와 `libworklets.so`가 모두 있어야 합니다. 빌드가 여러 개라면 **검증한 빌드 ID**를 사용합니다.
 
+**Mac에서 빌드할 때**는 [Expo 로컬 빌드](https://docs.expo.dev/build-reference/local-builds/)를 사용합니다. 클라우드 전용 비밀 파일을 자동으로 가져올 수 없으므로, 대상 앱의 Android SDK 설정을 저장소 밖의 비공개 임시 디렉터리에 준비합니다. 관리자 서비스 계정과 용도가 다릅니다. `GOOGLE_SERVICES_JSON`에 절대 경로를 지정합니다. 에뮬레이터 호스트 설정은 제거합니다.
+
+```sh
+# apps/frontend에서 실행합니다. 빌드 번호는 로컬 빌드도 증가합니다.
+unset EXPO_PUBLIC_FIREBASE_EMULATOR_HOST
+test -s "$GOOGLE_SERVICES_JSON" && eas build --platform android --profile production \
+  --local --non-interactive --output "$HOME/lymo-release.aab"
+```
+
+운영용 파일, 서명 정보와 원본 로그는 공유하지 않습니다. 임시 파일은 검증 후 지웁니다. 실패하거나 제출하지 않은 빌드 번호가 생겨도 이미 사용된 번호를 재사용하지 않습니다.
+
 **제출 경로는 한 번에 하나만 사용합니다.** 현재 Google Play 제출 계정의 권한이 확인되지 않았다면 Play Console에서 직접 업로드합니다. 제출 권한이 있는 EAS 계정에서는 아래 명령을 쓸 수 있습니다. 이 프로필은 프로덕션 전체 출시를 요청합니다.
 
 ```sh
@@ -94,6 +116,7 @@ eas submit:list --platform android --limit 3 --json
 | 기기 | Play에서 업데이트한 버전 코드와 설치 출처 일치 | 계정과 대상 국가, 배포 비율, 기기 호환성을 확인합니다. |
 | 인증 | 새 버전에서 보호된 호출 성공, App Check 유효 | 앱 서명, 프로젝트, 익명 로그인과 기기 시간을 확인합니다. 운영 검증을 해제하지 않습니다. |
 | 플레이어 | 홈 → 곡 → 기존 해석이 열리고 좋아요가 갱신됨 | 클라이언트 오류 코드와 같은 시각의 호출 상태를 확인합니다. 테스트 좋아요는 원래대로 돌립니다. |
+| 연동한 새 곡 | 저장된 곡이 없어도 시간 가사가 일치하면 해석 단계로 진행 | 아래 순서로 외부 검색, 저장 결과, 해석 접수 여부를 확인합니다. |
 | 새 해석 | 진행 단계와 최종 해석이 일치 | [요청 시간과 복구](architecture.md), [모델 검증](generation.md), 작업 완료 기록을 확인합니다. |
 | 알림 | 동의와 재생 상태에 맞게 동작 | 알림 접근, 알림 권한과 채널, 언어, 빈도, 서버의 표시 기준을 차례로 봅니다. |
 
@@ -111,6 +134,22 @@ gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.serv
   --project="${FIREBASE_PROJECT_ID:?대상 Firebase 프로젝트 ID를 설정하세요}" --freshness=30m --limit=50 \
   --format='table(timestamp,resource.labels.service_name,resource.labels.revision_name,severity,httpRequest.status,httpRequest.latency,jsonPayload.verifications.app,jsonPayload.code)'
 ```
+
+### 저장된 곡은 열리는데 연동한 새 곡에서 오류가 날 때
+
+1. 같은 시각의 `retrieveTrackV2`와 `requestStory`를 차례로 봅니다. 곡 조회에서 끝났다면 생성 모델을 바꾸기 전에 앱 인증, 외부 검색 응답과 시간 가사 유무를 확인합니다. HTTP 200도 앱이 처리할 오류 코드를 담을 수 있습니다.
+2. `Spotify catalog unavailable` 경고의 상태를 확인합니다. 토큰을 받아도 곡 검색은 거절될 수 있습니다. 403이면 [Spotify 접근 등급](https://developer.spotify.com/personal/documentation/web-api/concepts/access-tiers)에서 개발자 앱의 사용 범위와 소유자 계정 조건을 확인합니다. 사용자의 음악 앱이나 구독을 변경할 필요가 없습니다. 403과 429에서는 같은 서버 인스턴스가 재시도 대기 시간을 지킵니다. 유효한 초 단위 안내가 없으면 5분간 해당 검색을 쉽니다.
+3. `Matched recording using synchronized lyrics`는 가사 서비스에서 일치하는 후보를 확인했다는 뜻입니다. 저장 성공 여부는 별도로 봅니다. [곡 식별 방식](architecture.md)과 [장애 재현 검사](../tests/server/trackOutage.unit.test.cjs)를 참고합니다. 대체 경로에서 못 찾는 곡도 있으므로 공급자 복구를 별도로 확인합니다.
+4. 출시 앱에서 같은 곡을 한 번만 다시 시도합니다. 새 곡 등록, 해석 접수, 작업 완료, 문단 해설 상태와 화면 표시를 대조합니다. 기존 곡 ID로 직접 연 화면만으로 이 경로를 검증할 수 없습니다.
+
+### 첫 해석이 늦을 때
+
+1. 저장된 해석은 생성 시간을 재는 데 쓸 수 없습니다. 같은 곡과 언어에 완성본이 없는지 먼저 확인합니다. 새 요청을 여러 번 누르면 비용과 측정 조건이 달라집니다.
+2. 안드로이드에서 곡을 여는 시점부터 개요의 본문과 ‘자세히 보기’가 보일 때까지 잽니다. ‘AI가 생성한 해석’ 제목만 있거나 로딩 막대만 보이는 상태는 제외합니다. 재생에 맞춰 화면이 다른 위치로 자동 이동했다면 측정을 별도로 표시합니다.
+3. 서버 로그에서 `retrieveTrackV2`와 `requestStory`의 응답 시간, `Story opening`의 `elapsedMs`, `processStoryRequest` 종료 순서를 대조합니다. 작업자와 첫 문장 생성은 동시에 진행되므로 각 시간을 단순히 합산하지 않습니다.
+4. `published`는 요청자 상태에 첫 문장을 썼다는 뜻입니다. `queued`는 먼저 작성해 둔 문장을 작업자가 인수할 차례입니다. 이 경우 `Story opening activated`도 확인합니다. 1.0.2는 활성화 전에도 조건이 맞으면 첫 문장을 표시합니다. [로컬 재현](../tests/android/README.md)에서 `--opening`으로 개요가 가려지지 않는지 확인합니다. 실제 표시 시간은 기기에서 잽니다.
+5. `skipped`는 기존 해석, 중복 호출 또는 입력 조건으로 생략한 경우입니다. `superseded`는 다른 결과가 먼저 도착했거나 시도가 바뀐 경우입니다. `timeout`, `unavailable`, `failed`면 상세 해석이 계속되는지 확인합니다. `storyOpeningClaims` 문서를 지우면 중복 결제가 생길 수 있습니다. 개요가 누락됐다는 이유로 이 문서를 삭제하지 않습니다.
+6. [모델 호출 제한](generation.md)과 [통합 테스트](../tests/server/firebase.emulator.test.cjs)를 확인합니다. 대기 인스턴스나 상위 모델은 이 배포에 추가하지 않았습니다. 서버의 요청 처리, 문서 읽기와 쓰기, 저장 공간과 모델 사용량에는 각 서비스 요금이 적용될 수 있습니다.
 
 ## 5. 복구와 이전 설치 앱
 

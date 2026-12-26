@@ -48,11 +48,12 @@ for (const file of list("docs/assets", ".mp4")) {
   assert.ok(data.includes("moov") && data.includes("mdat"), "Missing movie data " + file);
 }
 
-for (const file of list("docs/assets", ".png")) {
+for (const file of [...list("docs/assets", ".png"), ...list("docs/evidence", ".png")]) {
   assert.ok(images.has(file.replaceAll("/", sep)), "Unused screenshot " + file);
   const data = readFileSync(resolve(root, file));
   assert.equal(data.subarray(0, 8).toString("hex"), "89504e470d0a1a0a", file);
-  const expected = file.endsWith("icon.png") ? [160, 160] : [720, 1600];
+  const expected = file.startsWith("docs/evidence/") ? [278, 602] :
+    file.endsWith("icon.png") ? [160, 160] : [720, 1600];
   assert.deepEqual([data.readUInt32BE(16), data.readUInt32BE(20)], expected, file);
 }
 
@@ -75,9 +76,39 @@ for (const record of [evidence.baseline, evidence.candidate]) {
   }
 }
 
+const verification = read("docs/verification.md");
+const track = JSON.parse(read("docs/evidence/track-load.json"));
+for (const sample of [track.baseline, track.candidate]) {
+  assert.match(sample.revision, /^[a-f0-9]{40}$/);
+  assert.equal(sample.loadMs.length, sample.samples);
+  assert.equal(sample.samples, 9);
+  assert.equal(sample.loadMs.toSorted((a, b) => a - b)[4], sample.medianLoadMs);
+  for (const text of [verification, read("docs/portfolio.md")]) {
+    assert.ok(text.includes(sample.medianLoadMs + "ms"), "Track load median out of sync");
+  }
+}
+
+const visibility = JSON.parse(read("docs/evidence/first-visible.json"));
+assert.match(visibility.serverRevision, /^[a-f0-9]{40}$/);
+assert.ok(verification.includes(visibility.serverRevision));
+assert.equal(visibility.goalMs, 10_000);
+assert.ok(visibility.samples.length >= 2);
+for (const sample of visibility.samples) {
+  const [start, end] = sample.firstVisibleSampleMs;
+  assert.ok(start >= 0 && end >= start);
+  assert.equal(sample.visibleByMs, end);
+  const row = verification.split("\n").find(line => line.startsWith("| 1.") &&
+    line.includes(`(${sample.versionCode})`) && line.includes((end / 1000).toFixed(3) + "초"));
+  assert.ok(row, "Missing first visible sample for Android " + sample.versionCode);
+  for (const ms of [sample.trackDurationMs, sample.openingDurationMs, sample.savedMs]) {
+    assert.ok(row.includes((ms / 1000).toFixed(3) + "초"), "Check timing " + ms);
+  }
+  if (end > visibility.goalMs) assert.ok(row.includes("미달"), "Flag missed first visible goal");
+}
+
 // The portfolio follows the verified release, even while a new version is in development.
 const release = html.match(/id="release-proof">[^<]*?(\d+\.\d+\.\d+\(\d+\))/)?.[1];
-assert.ok(release && read("docs/verification.md").includes(release), "Check release evidence");
+assert.ok(release && verification.includes(release), "Check release evidence");
 execFileSync(process.execPath, ["--check", "docs/portfolio.js"], { cwd: root });
 console.log("Checked", files.length, "documents,", links, "local links,", images.size, "images,", videos.size,
   "videos and benchmark data for", release);

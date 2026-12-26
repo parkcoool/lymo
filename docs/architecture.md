@@ -38,7 +38,14 @@ flowchart LR
 
 **기기와 연동하면** [FromDevice](../apps/frontend/src/features/player/components/PlayerPage/FromDevice.tsx)가 곡명, 가수, 길이를 `retrieveTrackV2`에 보냅니다. [저장된 곡 조회](../apps/functions/src/shared/tools/getTrackDoc.ts)는 검색 키로 저장한 캐시와 과거 임의 ID 캐시를 차례로 확인합니다. 곡이 있으면 같은 표시 경로로 들어갑니다.
 
-캐시에 없을 때만 [외부 검색](../apps/functions/src/shared/tools/getOrCreateTrack.ts)을 실행합니다. Spotify에서 곡 정보를 확인하고 식별자로 저장된 곡을 한 번 더 찾습니다. 새 곡에는 시간 정보가 있는 가사가 필요합니다. LRCLIB 검색 결과는 길이 차이 2초 이내에서 제목, 참여 가수와 버전 표기를 비교합니다. 유효한 시간 줄이 없거나 허용 크기를 넘은 후보는 건너뜁니다. [비교 규칙](../apps/functions/src/shared/utils/trackMatch.ts)은 추정 방식입니다. 기존에 잘못 연결된 캐시를 자동 교체하지 않습니다.
+### 외부 곡 검색이 실패할 때
+
+1. 캐시에 없으면 [저장된 녹음](../apps/functions/src/shared/tools/resolveTrack.ts)을 먼저 찾습니다. 제목과 가수의 대소문자와 공백을 통일한 키로 찾고, 과거 자료는 길이와 제목 또는 가수로 범위를 좁힙니다. 늦게 갱신된 홈 요약의 영향을 받지 않도록 원본에서 제목, 가수, 길이만 읽습니다. 한 번에 후보를 최대 12개씩 두 번까지 읽습니다. 첫 결과가 가득 차면 제목이나 가수로 좁혀 한 번 더 찾습니다. 원본과 색인에서 후보가 없을 때만 과거 홈 요약의 표기를 확인합니다. 유력한 후보의 본문을 다시 대조하고 동점이면 선택을 보류합니다.
+2. 새 곡이면 Spotify에 곡 정보를 요청합니다. 응답이 정상이면 식별자로 기존 곡을 한 번 더 찾습니다. 새로 등록할 때는 LRCLIB에서 길이 차이 2초 이내인 후보의 제목, 참여 가수와 버전 표기를 비교합니다. Spotify가 정상 응답으로 검색 결과가 없다고 알려 오면 그 상태를 그대로 전달합니다.
+3. Spotify 접근이 거절되거나 통신이 실패하면 [시간 가사 검색](../apps/functions/src/integrations/lrclib/tools/searchLRCLib.ts)으로 한 번 더 확인합니다. 이때 제목과 가수 이름을 정규화한 뒤 참여 가수와 버전 표기까지 모두 같아야 합니다. 길이 차이는 최대 2초이며 유효한 시간 가사가 있어야 합니다. 일치하는 곡이 없으면 기존 오류 화면에서 곡 정보를 불러오지 못했다고 안내합니다. 백그라운드 알림은 이미 저장된 곡만 사용합니다.
+4. [등록 처리](../apps/functions/src/shared/tools/createTrackDoc.ts)는 검색 서비스마다 다른 곡 번호를 받을 수 있습니다. 같은 녹음을 가리키는 요청은 [공통 키](../apps/functions/src/shared/tools/recordingIndex.ts)를 한 트랜잭션에서 읽고 갱신합니다. 제목과 가수가 같아도 길이가 다른 녹음은 구분합니다.
+
+[비교 규칙](../apps/functions/src/shared/utils/trackMatch.ts)은 추정 방식입니다. 잘못된 기존 캐시를 자동으로 교체하지 않습니다. LRCLIB에서만 확인한 곡은 서버에 표지와 발매일이 없습니다. 기기 연동 시에는 음악 앱이 제공하는 표지를 쓸 수 있습니다.
 
 ## 해석이 없을 때
 
@@ -51,11 +58,18 @@ sequenceDiagram
     participant Store as Firestore
     App->>API: 곡 ID와 해석 언어
     API->>DB: 소유자와 시도 번호를 넣어 PENDING 등록
-    API-->>App: requestId
-    App->>DB: 요청자 본인만 상태 구독
-    DB-->>Job: attempt 변경 이벤트
-    Job->>DB: 현재 시도인지 확인하고 담당자 지정
-    Job->>Store: 기존 결과와 같은 곡의 생성 작업 확인
+    par 전체 해석
+        DB-->>Job: attempt 변경 이벤트
+        Job->>DB: 현재 시도인지 확인하고 담당자 지정
+        Job->>Store: 기존 결과와 같은 곡의 생성 작업 확인
+    and 첫 문장
+        opt 새 곡 ID 요청이고 같은 언어의 해석이 없을 때
+            API->>Store: 곡과 언어별 최초 호출 권한 확인
+            API->>DB: 확인된 한 문장만 요청자 상태에 반영
+        end
+        API-->>App: 첫 문장 또는 읽을 수 있는 결과가 오면 requestId
+        App->>DB: 요청자 본인만 현재 상태와 이후 변경 구독
+    end
     loop 새로 필요한 단계
         Job->>Store: 검증된 단계 저장
         Job->>DB: IN_PROGRESS 및 진행 번호 갱신
@@ -73,6 +87,9 @@ sequenceDiagram
 
 요청은 사용자, 언어와 곡을 기준으로 구분합니다. 같은 곡과 언어의 생성 작업은 여러 사용자가 공유할 수 있습니다. [작업 소유권](../apps/functions/src/domains/story/triggers/onStoryRequestCreate/helpers.ts)을 얻은 작업자만 결과를 씁니다. 새 시도와 담당자 번호가 맞지 않으면 과거 응답으로 덮어쓰지 않습니다. 먼저 끝난 항목은 [구독 코드](../apps/frontend/src/entities/story/hooks/useRequestStoryQuery.ts)가 받아 화면에 보냅니다.
 
+- **첫 문장**은 [별도 처리](../apps/functions/src/domains/story/triggers/onStoryRequestCreate/opening.ts)합니다. 작업자 지정 전에는 요청을 `PENDING`으로 유지합니다. 작업자가 맡으며 `IN_PROGRESS`로 바꾸거나, 이미 맡았다면 그 상태에서 즉시 공개합니다. 준비된 번역이나 문단 해설, 상세 개요가 먼저 오면 대기를 끝냅니다. 첫 문장을 확인하는 시간은 최대 3.5초입니다. 곡 조회, 인증, 작업자 시작, 통신과 화면 표시 시간은 별도로 걸립니다.
+- **작업자가 늦게 시작해도** 1.0.2는 [수신 상태 검사](../apps/frontend/src/entities/story/apis/readStoryUpdate.ts)에서 요청자, 언어, 곡, 작성자와 문장 형식을 확인한 뒤 대기 중인 첫 문장을 표시합니다. 서버의 `PENDING` 상태는 바꾸지 않습니다. 조회 수는 저장된 해석을 열었을 때만 기록합니다.
+- **현재 가사 자동 이동**은 [재생 화면](../apps/frontend/src/features/player/hooks/useTracking.ts)에서 제어합니다. 새로 만드는 해석은 첫 문장을 최대 10초 기다립니다. 그 안에 개요가 오면 읽을 시간 5초를 둡니다. 현재 가사로 바로 이동할 수 있으며, 스크롤을 시작하면 대기를 해제합니다. ‘자세히 보기’를 누르면 직접 움직일 때까지 본문을 유지합니다. 저장된 곡은 기존 동작을 따릅니다.
 - **서버 작업**은 최대 300초입니다. 종료 전 정리 시간을 남깁니다.
 - **진행이 끊긴 요청**은 시작 기준 330초 뒤 다시 접수할 수 있습니다. 5분마다 도는 정리 함수가 완료 기록을 보고 성공 또는 실패로 복구합니다.
 - **앱의 상태 구독**은 6분 뒤 시간이 초과됩니다. 화면에서 벗어나면 구독과 타이머를 정리합니다. 화면 이탈로 서버의 작업까지 취소하진 않습니다.
@@ -98,6 +115,8 @@ sequenceDiagram
 | `stories/{id}/favorites/{uid}` | 본인 문서 한 건만 조회 | `setFavorite` |
 | `stories/{id}/buckets` | 인증 사용자가 구간 합계를 읽음 | `createReaction` |
 | 원본 `reactions`, 최근 조회, 호출 제한, 생성 작업과 완료 기록 | 클라이언트 접근 차단 | 서버 내부 처리 |
+| `recordingKeys` | 클라이언트 접근 차단 | 곡을 새로 등록할 때 서버가 같은 녹음의 ID를 확인하고 길이별로 기록 |
+| `storyOpeningClaims` | 앱에서 읽거나 쓰지 못함 | 곡과 언어별 첫 문장 호출을 중복 과금하지 않도록 생성 시각만 계속 보관 |
 | `notificationJobs` | 앱에서 읽거나 쓰지 못함 | `retrieveTrackNotiV2`와 `cleanExpiredServerData` |
 | `storyRequestsV2/{requestId}` | 소유자 본인만 구독 | 요청 함수와 작업자 |
 | `stage0_waitlist`, `stage0_events` | 읽기 차단 | 별도 랜딩 페이지가 형식에 맞는 새 항목만 작성 |

@@ -10,7 +10,9 @@
 | --- | --- | --- |
 | 제품과 개발자의 역할 소개 | [포트폴리오](portfolio.md) | [발표용 영상](assets/presentation.mp4) · [앱 화면](assets/) · [실험 기록](verification.md) |
 | 기기 재생이 가사와 맞는 원리 이해 | [시스템 구조](architecture.md) | [재생 상태 계산](../apps/frontend/src/entities/player/utils/playbackFrame.ts) |
+| 새 곡의 조회 실패와 중복 등록 재현 | [곡 검색과 복구](architecture.md) · [운영 대응](operations.md) | [외부 서비스 장애 테스트](../tests/server/trackOutage.unit.test.cjs) |
 | 해석 생성과 출처 확인 | [AI 생성과 검증](generation.md) | [모델 응답 테스트](../tests/server/modelBoundary.unit.test.cjs) |
+| 첫 문장이 늦거나 화면 위로 사라질 때 | [기기 측정과 재현](verification.md) | [읽기 시간과 대기 처리](../apps/frontend/src/features/player/hooks/useTracking.ts) · [첫 문장 재현](../tests/android/README.md) |
 | 운영 키 없이 시작 | [개발 환경](development.md) | [Android 무음 연동 테스트](../tests/android/README.md) |
 | 새 버전 출시와 문제 대응 | [배포와 복구](operations.md) | [출시 검증 기록](verification.md) |
 
@@ -19,7 +21,7 @@
 - 화면이 바뀌면 [예시 데이터](../tests/android/seed.mjs)로 새로 촬영합니다. 기기 소유자의 알림, 계정, 실제 청취 기록은 넣지 않습니다.
 - 앱과 서버의 약속을 바꾸면 [공통 스키마](../packages/schemas/src/), [구조 문서](architecture.md), 서버와 앱의 테스트를 같이 고칩니다.
 - 모델이나 프롬프트가 바뀌면 [모델 설정](../apps/functions/src/config/aiModels.ts)과 [생성 문서](generation.md)를 맞춥니다. 모의 응답과 운영 호출 기록을 나눕니다.
-- 성능 수치에는 실행 환경, 입력 크기, 반복 횟수와 비교 대상을 적습니다. 실험에 쓴 두 커밋과 [측정 원본](evidence/functions-load.json)을 남깁니다.
+- 성능 수치에는 실행 환경, 입력 크기, 반복 횟수와 비교 대상을 적습니다. 실험에 쓴 두 커밋과 [함수 로딩 측정](evidence/functions-load.json), [새 곡 조회 측정](evidence/track-load.json)을 남깁니다.
 - 릴리스마다 앱의 버전 코드, 서버 배포 대상, 스토어 상태, 설치 확인, 남은 한계를 [검증 기록](verification.md)에 추가합니다.
 - 저장소 루트에서 `npm run docs:check`로 연결과 자료를 확인합니다. `npm run docs:portfolio`로 공유용 파일을 다시 만들 수 있습니다.
 

@@ -1,0 +1,43 @@
+{
+  "serverRevision": "03a74d1b68a856516e0db8fff7e56cd2ee1533d1",
+  "device": "Galaxy S25",
+  "platform": "Android 17",
+  "source": "YouTube Music",
+  "goalMs": 10000,
+  "samples": [
+    {
+      "versionCode": 69,
+      "start": "playerIntent",
+      "trackDurationMs": 2789,
+      "openingDurationMs": 1238,
+      "openingState": "queued",
+      "openingLogOffsetMs": 6364,
+      "firstVisibleSampleMs": [
+        8162,
+        9092
+      ],
+      "visibleByMs": 9092,
+      "manualScrollBeforeObservation": false,
+      "savedMs": 50176,
+      "stages": 5,
+      "notes": "READY"
+    },
+    {
+      "versionCode": 69,
+      "start": "playerIntent",
+      "trackDurationMs": 710,
+      "openingDurationMs": 1322,
+      "openingState": "published",
+      "openingLogOffsetMs": 2831,
+      "firstVisibleSampleMs": [
+        19251,
+        20498
+      ],
+      "visibleByMs": 20498,
+      "manualScrollBeforeObservation": true,
+      "savedMs": 36739,
+      "stages": 5,
+      "notes": "READY"
+    }
+  ]
+}
