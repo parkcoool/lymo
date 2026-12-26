@@ -91,7 +91,8 @@ export default function PlayerView({
           windowSize={7}
           onScrollBeginDrag={tracking.handleDrag}
           onScrollEndDrag={tracking.handleDragEnd}
-          onTouchCancel={tracking.handleDragEnd}
+          onScroll={tracking.handleScroll}
+          onMomentumScrollBegin={tracking.handleDragEnd}
           onViewableItemsChanged={tracking.handleViewableItemsChanged}
           onScrollToIndexFailed={tracking.handleScrollToIndexFailed}
           ListHeaderComponent={

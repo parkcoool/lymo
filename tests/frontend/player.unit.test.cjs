@@ -834,6 +834,7 @@ function trackingPlayer(t, opening = "waiting") {
   let now = 0;
   let active = true;
   let covered = false;
+  let windowFocused = true;
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const changed = (old, next) => !old || next.some((value, i) => !Object.is(value, old[i]));
   const react = {
@@ -857,7 +858,12 @@ function trackingPlayer(t, opening = "waiting") {
     },
   };
   const useTracking = loadUtility("features/player/hooks/useTracking.ts", {
-    require: name => name === "react" ? react : { default: () => active },
+    require(name) {
+      if (name === "react") return react;
+      if (name === "./usePlayerWindowFocus") return { default: () => windowFocused };
+      if (name === "@/shared/hooks/usePlayerQueriesEnabled") return { default: () => active };
+      throw new Error(name);
+    },
     performance: { now: () => now }, setTimeout, clearTimeout,
   });
   function render() {
@@ -874,6 +880,7 @@ function trackingPlayer(t, opening = "waiting") {
     tick(ms) { now += ms; t.mock.timers.tick(ms); render(); },
     focus(focused) { active = focused; render(); },
     settings(open) { covered = open; render(); },
+    windowFocus(value) { windowFocused = value; render(); },
     update(value, active = index) { opening = value; index = active; render(); },
   };
 }
@@ -1014,4 +1021,55 @@ test("a failed generation with no opening does not delay readable translations",
   assert.deepEqual(player.scrolls, [0]);
   player.update("waiting", 1);
   assert.deepEqual(player.scrolls, [0, 1]);
+});
+
+test("Android blur pauses reading while the route and app stay active", t => {
+  const player = trackingPlayer(t, "readable");
+  player.tick(2000);
+  player.windowFocus(false);
+  player.tick(30000);
+  player.windowFocus(true);
+  player.tick(2999);
+  assert.deepEqual(player.scrolls, []);
+  player.tick(1);
+  assert.deepEqual(player.scrolls, [0]);
+});
+
+test("native cancellation with no drag end cannot leave follow permanently disabled", t => {
+  const player = trackingPlayer(t);
+  player.view.handleDrag();
+  player.tick(0);
+  player.tick(2500);
+  player.view.handleScroll();
+  player.tick(2500);
+  assert.deepEqual(player.scrolls, []);
+  player.tick(500);
+  player.tick(700);
+  assert.deepEqual(player.scrolls, [0]);
+  assert.equal(player.view.handleScroll, undefined);
+});
+
+test("the route observes window blur and focus and removes both listeners", () => {
+  const listeners = new Map();
+  let focused, cleanup;
+  const { useObserveWindowFocus } = loadExports("features/player/hooks/usePlayerWindowFocus.ts", {
+    require(name) {
+      if (name === "react") return {
+        createContext: value => value,
+        useEffect: effect => { cleanup = effect(); },
+        useState(initial) { focused = initial; return [focused, value => { focused = value; }]; },
+      };
+      return { AppState: { addEventListener(event, handler) {
+        listeners.set(event, handler);
+        return { remove() { listeners.delete(event); } };
+      } } };
+    },
+  });
+  assert.equal(useObserveWindowFocus(), true);
+  listeners.get("blur")();
+  assert.equal(focused, false);
+  listeners.get("focus")();
+  assert.equal(focused, true);
+  cleanup();
+  assert.equal(listeners.size, 0);
 });
