@@ -8,6 +8,7 @@ import { FlatList } from "react-native-gesture-handler";
 import { LayoutAnimationConfig } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useReadingResult } from "@/entities/activity/ReadingActivity";
 import { visitKey } from "@/entities/library/shelf";
 import { useShelf } from "@/entities/library/ShelfProvider";
 import useProcessLyrics from "@/entities/player/hooks/useProcessLyrics";
@@ -109,6 +110,9 @@ export default function PlayerView({
   const tracking = useTracking<LyricRow>(activeIndex, opening, menu !== undefined ||
     (device && paused) || (sample && !example.running), sample);
   useIncreaseViews(isCompleted && !sample ? story?.id : undefined);
+  const readable = !!story && (isCompleted || !!story.data.overview?.trim() ||
+    !!story.data.lyricTranslations?.some(Boolean) || !!story.data.sectionNotes?.some(Boolean));
+  useReadingResult(!!generation && !isCompleted, readable, isCompleted, menu !== undefined);
 
   const storyId = isCompleted ? story?.id : selectedStoryId;
   const card = useMemo(() => track ? {

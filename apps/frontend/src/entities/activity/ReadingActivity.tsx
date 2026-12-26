@@ -1,0 +1,43 @@
+import { createContext, useContext, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+
+import usePlayerQueriesEnabled from "@/shared/hooks/usePlayerQueriesEnabled";
+import useWindowFocus from "@/shared/hooks/useWindowFocus";
+
+import { localActivity } from "./activityStore";
+import { createReading } from "./reading";
+
+const Reader = createContext<ReturnType<typeof createReading> | null>(null);
+
+export function ReadingActivity({ children }: { children: ReactNode }) {
+  const [reading] = useState(() => createReading(localActivity, () => performance.now()));
+  const focused = useWindowFocus();
+  const active = usePlayerQueriesEnabled() && focused;
+  useLayoutEffect(() => {
+    reading.active(active);
+    return () => reading.active(false);
+  }, [active, reading]);
+  useEffect(() => () => reading.close(), [reading]);
+  return <Reader.Provider value={reading}>{children}</Reader.Provider>;
+}
+
+export function useRecognitionResult(result?: "identified" | "unknown" | "lookupError") {
+  const reading = useContext(Reader);
+  const focused = useWindowFocus();
+  const active = usePlayerQueriesEnabled() && focused;
+  useEffect(() => {
+    if (active && result) reading?.identify(result);
+  }, [active, reading, result]);
+}
+
+export function useReadingResult(pending: boolean, readable: boolean, completed: boolean, covered: boolean) {
+  const reading = useContext(Reader);
+  const focused = useWindowFocus();
+  const active = usePlayerQueriesEnabled() && focused && !covered;
+  useEffect(() => {
+    if (!reading) return;
+    if (pending) reading.pending();
+    if (!readable || !active) return;
+    const frame = requestAnimationFrame(() => reading.present(completed));
+    return () => cancelAnimationFrame(frame);
+  }, [active, completed, pending, reading, readable]);
+}

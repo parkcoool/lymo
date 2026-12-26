@@ -1,0 +1,67 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useSyncExternalStore } from "react";
+
+import { calendarDay, record, restoreWeek, type Activity, type Week } from "./week";
+
+const KEY = "lymo-local-week-v1";
+const listeners = new Set<() => void>();
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+};
+type State = Week & { loaded: boolean; failed: boolean };
+let state: State = { loaded: false, failed: false, enabled: false, days: [] };
+let pending = Promise.resolve();
+let booting = false;
+const current = () => state;
+const publish = (next: State) => {
+  state = next;
+  listeners.forEach(listener => listener());
+};
+function save(next: Week) {
+  const snapshot = { ...next, loaded: true, failed: false };
+  publish(snapshot);
+  pending = pending.then(async () => {
+    try {
+      if (next.enabled) await AsyncStorage.setItem(KEY, JSON.stringify({ enabled: true, days: next.days }));
+      else await AsyncStorage.removeItem(KEY);
+    } catch {
+      if (state === snapshot) publish({ ...snapshot, failed: true });
+    }
+  });
+}
+
+export function localActivity(event: Activity) {
+  if (!state.enabled || !state.loaded) return;
+  const next = record(state, event, calendarDay());
+  if (next !== state) save(next);
+}
+
+export function visit() {
+  if (state.loaded) return localActivity("visit");
+  if (booting) return;
+  booting = true;
+  void AsyncStorage.getItem(KEY).then(raw => {
+    const week = restoreWeek(raw, calendarDay());
+    if (week.enabled) save(record(week, "visit", calendarDay()));
+    else publish({ ...week, loaded: true, failed: false });
+  }).catch(() => publish({ ...state, failed: true })).finally(() => { booting = false; });
+}
+
+export function useLocalActivity() {
+  const snapshot = useSyncExternalStore(subscribe, current);
+  return {
+    ...snapshot,
+    change: (enabled: boolean) => {
+      if (!state.loaded || enabled === state.enabled) return;
+      save(record({ enabled, days: [] }, "visit", calendarDay()));
+    },
+    retry: () => {
+      if (state.loaded) save({ enabled: state.enabled, days: state.days });
+      else visit();
+    },
+    clear: () => {
+      if (!booting) save({ enabled: false, days: [] });
+    },
+  };
+}

@@ -8,6 +8,7 @@ import { ActivityIndicator, FlatList, Keyboard, Pressable, StyleSheet, Text, Tex
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { callable } from "@/core/functions";
+import { localActivity } from "@/entities/activity/activityStore";
 import { useUserStore } from "@/entities/auth/model/userStore";
 import Glyph from "@/shared/components/Glyph";
 import Notice from "@/shared/components/Notice";
@@ -68,7 +69,16 @@ export default function SearchPage() {
   const enabled = !!term && !!uid && active;
   const results = useQuery({
     queryKey: ["catalog", uid, term, catalogOnly],
-    queryFn: async ({ signal }) => (await searchCatalog({ query: term, catalogOnly }, signal, uid)).data,
+    queryFn: async ({ signal }) => {
+      try {
+        const { data } = await searchCatalog({ query: term, catalogOnly }, signal, uid);
+        if (!signal.aborted) localActivity(data.items.length ? "matched" : data.providerUnavailable ? "outage" : "empty");
+        return data;
+      } catch (error) {
+        if (!signal.aborted) localActivity("outage");
+        throw error;
+      }
+    },
     enabled, staleTime: 2 * 60_000, gcTime: 5 * 60_000, retry: false,
   });
 

@@ -4,6 +4,7 @@ import { Alert, Text, TouchableOpacity } from "react-native";
 
 import { retryTransient } from "@/core/callableRecovery";
 import { userMutation } from "@/core/functions";
+import { localActivity } from "@/entities/activity/activityStore";
 import { useUserStore } from "@/entities/auth/model/userStore";
 import updateCachedStoryStats from "@/entities/story/utils/updateCachedStoryStats";
 import Glyph from "@/shared/components/Glyph";
@@ -39,6 +40,7 @@ export default function Favorite({ storyId, favoriteCount }: FavoriteProps) {
     },
     retry: retryTransient,
     onSuccess: async (result, { uid, input: { storyId } }, _context, { client }) => {
+      if (result.favorite) localActivity("like");
       const queryKey = ["favorite", storyId, uid];
       await client.cancelQueries({ queryKey, exact: true });
       client.setQueryData(queryKey, result.favorite);

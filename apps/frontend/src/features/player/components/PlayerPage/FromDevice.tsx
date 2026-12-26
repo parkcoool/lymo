@@ -1,4 +1,6 @@
+import { useRecognitionResult } from "@/entities/activity/ReadingActivity";
 import useRetrieveTrack from "@/entities/track/hooks/useRetrieveTrack";
+import KnownError from "@/shared/errors/KnownError";
 import { useSyncStore } from "@/shared/models/syncStore";
 import type { DeviceMedia } from "@/shared/types/DeviceMedia";
 
@@ -11,6 +13,9 @@ export default function FromDevice(deviceMedia: DeviceMedia) {
   const { title, artist, durationInSeconds } = deviceMedia;
   const { isSynced } = useSyncStore();
   const { data: track, error, isFetching, refetch } = useRetrieveTrack({ title, artist, durationInSeconds });
+
+  const miss = error instanceof KnownError && ["EXTERNAL_TRACK_NOT_FOUND", "EXTERNAL_LYRICS_NOT_FOUND", "LYRICS_NOT_FOUND"].includes(error.code);
+  useRecognitionResult(track ? "identified" : error && !isFetching ? miss ? "unknown" : "lookupError" : undefined);
 
   if (!track && error) {
     return (

@@ -4,6 +4,7 @@ import { useRef } from "react";
 
 import MediaInsightServiceModule from "modules/media-insight-service";
 
+import { localActivity } from "@/entities/activity/activityStore";
 import useCheckNotificationListenerPermission from "@/entities/deviceMedia/hooks/useCheckNotificationListenerPermission";
 import { useDeviceMediaStore } from "@/entities/deviceMedia/models/deviceMediaStore";
 import DeviceMedia from "@/entities/home/ui/DeviceMedia";
@@ -25,6 +26,7 @@ export default function HomeTop() {
 
   const connect = () => {
     setIsSynced(true);
+    localActivity("connect");
     router.push({ pathname: "/player", params: { source: "device" } });
   };
 

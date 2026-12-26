@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
+import { localActivity } from "@/entities/activity/activityStore";
 import { clipKey, clipLimit, type AlbumCard, type Clip } from "@/entities/library/shelf";
 import { useShelf } from "@/entities/library/ShelfProvider";
 import type { LyricRow } from "@/entities/player/ui/Lyrics/Lyrics";
@@ -32,6 +33,7 @@ export default function LineDetails({ line, card, row, note, onClose, allowWord 
         setNotice(shelf.clips.length >= clipLimit ? "보관함이 가득 찼어요. 저장한 항목을 먼저 지워 주세요." :
           "이 항목은 저장할 수 없어요.");
       } else {
+        if (!saved) localActivity(kind);
         setNotice(saved ? "저장을 취소했어요." : "보관함의 ‘" + label + "’에서 다시 볼 수 있어요.");
       }
     };
