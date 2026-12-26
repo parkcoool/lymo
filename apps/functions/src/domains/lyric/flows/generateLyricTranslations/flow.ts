@@ -21,9 +21,11 @@ const japaneseTiming = "Respect the timing even if it changes the expected story
 // Only reject an all-null response when the passage contains meaningful
 // words. Backing vocals on an otherwise monolingual track are allowed.
 function needsTranslation(text: string, language: "ko" | "en") {
-  const cjk = text.match(/[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/gu) ?? [];
-  // Do not mistake repeated kana vocals for a missing sentence. A short
-  // aside such as "(Oh)" does not erase evidence in the rest of the line.
+  // Count evidence after taking out repeated kana sounds. Two different
+  // refrains on one line should not turn it into a required translation.
+  const phrase = text.normalize("NFKC").replace(/([\p{Script=Hiragana}\p{Script=Katakana}]{1,3})\1{2,}/gu, "");
+  const cjk = phrase.match(/[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/gu) ?? [];
+  // A short aside such as "(Oh)" does not erase a complete sentence.
   if (cjk.length >= 8 && new Set(cjk).size >= 6 &&
       !/^([\p{Script=Katakana}\p{Script=Hiragana}]{2,7})\1+$/u.test(cjk.join(""))) return true;
   const words = text.toLowerCase().match(/[a-z]+|[가-힣]+/gu) ?? [];

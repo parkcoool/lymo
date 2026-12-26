@@ -93,6 +93,7 @@ test("translation retries omitted Japanese and Chinese lines without translating
     ["夜が明ける前に着いた", "날이 밝기 전에 도착했어", "ko"],
     ["我在门口等了一整夜", "I waited at the door all night", "en"],
     ["あなたにあえてよかった", "널 만나서 다행이야", "ko"],
+    ["ララララ あなたにあえてよかった", "라라라라 널 만나서 다행이야", "ko"],
     ["カーテンノムコウガワ", "커튼 너머", "ko"],
     ["夜が明ける前に着いた (Oh)", "날이 밝기 전에 도착했어", "ko"],
     ["我在门口等了一整夜 (Oh)", "I waited at the door all night", "en"],
@@ -102,7 +103,10 @@ test("translation retries omitted Japanese and Chinese lines without translating
     assert.equal(requests.at(-1).system.includes("Xのうちに"), language === "ko");
     assert.equal(modelReplies.length, 0);
   }
-  for (const text of ["ララララ ララララ", "シュビドゥバ シュビドゥバ", "シュビドゥバシュビドゥバ (Oh)", "しゅびどぅば しゅびどぅば"]) {
+  for (const text of [
+    "ララララ ララララ", "シュビドゥバ シュビドゥバ", "シュビドゥバシュビドゥバ (Oh)", "しゅびどぅば しゅびどぅば",
+    "シュビドゥバ ララララ", "しゅびどぅば らららら", "シュビドゥバ ルラルラルラ", "ｼｭﾋﾞﾄﾞｩﾊﾞ ﾗﾗﾗﾗ",
+  ]) {
     modelReplies.push(JSON.stringify([{ index: 0, text: null }]));
     assert.deepEqual(await generateLyricsTranslationsFlow({
       lyrics: [line(text)], config: { language: "ko" },
