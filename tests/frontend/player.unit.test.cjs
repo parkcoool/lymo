@@ -41,18 +41,27 @@ test("Android notification links keep the chosen track and never initiate device
 
 test("player errors prefer a useful next action and never display provider text", () => {
   class KnownError extends Error { constructor(code) { super("private"); this.code = code; } }
-  const { playerProblem, playerError } = loadExports("features/player/utils/playerError.ts", {
+  const { playerProblem, generationProblem } = loadExports("features/player/utils/playerError.ts", {
     require: name => { assert.equal(name, "@/shared/errors/KnownError"); return { default: KnownError }; },
   });
   const missing = playerProblem(new KnownError("TRACK_NOT_FOUND"));
   assert.equal(missing.searchFirst, true);
   assert.match(missing.detail, /제목/);
-  assert.match(playerError(new KnownError("EXTERNAL_LYRICS_NOT_FOUND")), /시간 정보가 없는/);
+  assert.match(generationProblem(new KnownError("EXTERNAL_LYRICS_NOT_FOUND")).message, /시간 정보가 없는/);
+  for (const code of ["LYRICS_TOO_LONG", "LYRICS_PROVIDER_NOT_FOUND", "LYRICS_NOT_FOUND"]) {
+    assert.equal(generationProblem(new KnownError(code)).searchFirst, true);
+  }
+  for (const type of ["해석", "곡"]) {
+    const malformed = generationProblem(new Error("저장된 " + type + "을 불러오지 못했어요."));
+    assert.equal(malformed.searchFirst, false);
+    assert.match(malformed.message, /읽지 못했어요/);
+  }
+  assert.equal(generationProblem(new KnownError("AI_GENERATION_FAILED")).searchFirst, false);
   const network = playerProblem({ code: "firestore/unavailable", message: "private" });
   assert.equal(!!network.searchFirst, false);
   assert.match(network.detail, /인터넷/);
   for (const message of ["private", "저장된 설정을 private", "해석 요청 상태를 private"]) {
-    assert.doesNotMatch(playerError(new Error(message)), /private/);
+    assert.doesNotMatch(generationProblem(new Error(message)).message, /private/);
   }
 });
 
@@ -975,7 +984,12 @@ test("newly generated text stays in view for five seconds and follows the latest
 });
 
 test("language changes clear the original story reference and use the current line if one is visible", () => {
-  const { languageParams, readingLine } = loadExports("features/player/utils/readingLine.ts");
+  const { languageParams, readingLine, readingPosition } = loadExports("features/player/utils/readingLine.ts");
+  assert.equal(readingPosition(undefined, -1, false, 0), undefined);
+  assert.equal(readingPosition(0, -1, false, 0), 0);
+  assert.equal(readingPosition(undefined, 2, false, 0), 2);
+  assert.equal(readingPosition(undefined, -1, true, 0), 0);
+  assert.equal(readingPosition(undefined, -1, true, 25), 25);
   for (const position of [undefined, 0, 121]) {
     const next = { language: "ko", storyId: "old-story", line: "17", ...languageParams("en", position) };
     assert.equal(next.language, "en");

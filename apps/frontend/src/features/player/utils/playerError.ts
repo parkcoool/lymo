@@ -33,8 +33,8 @@ const problems: Record<ErrorCode, Problem> = {
 const local = new Map<string, Problem>([
   ["Lymo에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.", connection],
   ["저장된 설정을 불러오지 못했어요.", { ...retry, title: "설정을 불러오지 못했어요" }],
-  ["저장된 곡을 불러오지 못했어요.", missing],
-  ["저장된 해석을 불러오지 못했어요.", problems.STORY_NOT_FOUND],
+  ["저장된 곡을 불러오지 못했어요.", { ...retry, title: "저장된 곡을 읽지 못했어요" }],
+  ["저장된 해석을 불러오지 못했어요.", { ...retry, title: "저장된 해석을 읽지 못했어요" }],
   ["재생 중인 곡의 가수 정보가 없어요. 제목으로 직접 찾아보세요.",
     { title: "가수 정보가 없어요", detail: "곡 제목으로 직접 찾아보세요.", searchFirst: true }],
   ["재생 중인 곡을 찾을 수 없어요. 음악을 재생하고 다시 시도해주세요.",
@@ -56,7 +56,8 @@ export function playerProblem(error: Error): Problem {
   return local.get(error.message) ?? retry;
 }
 
-export function playerError(error: Error) {
-  const { title, detail } = playerProblem(error);
-  return title + ". " + detail;
+export function generationProblem(error?: Error) {
+  if (!error) return { message: "나머지 해석을 만들지 못했어요.", searchFirst: false };
+  const { title, detail, searchFirst } = playerProblem(error);
+  return { message: title + ". " + detail, searchFirst: !!searchFirst };
 }

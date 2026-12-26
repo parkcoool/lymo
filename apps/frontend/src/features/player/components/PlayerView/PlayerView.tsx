@@ -37,7 +37,9 @@ import useIncreaseViews from "../../hooks/useIncreaseViews";
 import usePlaybackFrame from "../../hooks/usePlaybackFrame";
 import useReadingHistory from "../../hooks/useReadingHistory";
 import useTracking from "../../hooks/useTracking";
+import { generationProblem } from "../../utils/playerError";
 import { readerItems } from "../../utils/readerItems";
+import { readingPosition } from "../../utils/readingLine";
 import MoveToCurrent from "../MoveToCurrent";
 
 import GenerationStatus, { type GenerationStatusProps } from "./GenerationStatus";
@@ -134,7 +136,8 @@ export default function PlayerView({
     .map(clip => clip.line) : []), [card, shelf.clips]);
   const validMark = mark !== undefined && mark < rows.length ? mark : undefined;
   const activeSection = rows[validMark ?? activeIndex]?.sectionIndex;
-  const position = validMark ?? (tracking.following && activeIndex >= 0 ? activeIndex : tracking.firstVisible);
+  const position = readingPosition(validMark, tracking.following ? activeIndex : -1, compact, tracking.firstVisible);
+  const failure = generation?.requestFailed ? generationProblem(generation.error) : undefined;
   useReadingHistory(!sample && (isCompleted || generation) ? card : undefined, position, !isCompleted);
 
   const { jumpToLine } = tracking;
@@ -243,9 +246,9 @@ export default function PlayerView({
               {track && !listen && <Overview overview={story?.data.overview} ai={story?.data.userId === "bot"}
                 facts={story?.data.generation?.overview?.groundedFacts} ready={overviewReady}
                 onExpand={tracking.handleExpand} />}
-              {generation && <GenerationStatus {...generation} />}
+              {generation && <GenerationStatus {...generation} failure={failure} onSearch={findVersion} />}
               {!timed && <Text style={styles.helper}>시간 정보가 없어요. 원하는 줄로 직접 이동할 수 있어요.</Text>}
-              {deviceMedia && <Pressable accessibilityRole="button" onPress={findVersion} style={styles.alternate}>
+              {deviceMedia && !failure?.searchFirst && <Pressable accessibilityRole="button" onPress={findVersion} style={styles.alternate}>
                 <Glyph name="search" color={colors.accent} size={17} />
                 <Text style={styles.action}>다른 버전 찾기</Text>
               </Pressable>}

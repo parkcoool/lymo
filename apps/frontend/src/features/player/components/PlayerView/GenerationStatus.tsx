@@ -2,7 +2,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-nati
 
 import { useSettingStore } from "@/entities/setting/models/settingStore";
 import type { SectionNotesStatus } from "@/entities/story/utils/storyPresentation";
-import { playerError } from "@/features/player/utils/playerError";
+import type { generationProblem } from "@/features/player/utils/playerError";
 import { colors } from "@/shared/constants/colors";
 import { face } from "@/shared/constants/type";
 
@@ -16,13 +16,13 @@ export interface GenerationStatusProps {
 }
 
 export default function GenerationStatus({
-  translationsReady, sectionNotesStatus, requestFailed, error, retryAll, retrySectionNotes,
-}: GenerationStatusProps) {
+  translationsReady, sectionNotesStatus, failure, onSearch, retryAll, retrySectionNotes,
+}: GenerationStatusProps & { failure?: ReturnType<typeof generationProblem>; onSearch: () => void }) {
   const { setting } = useSettingStore();
   const notesVisible = setting.showSectionNotes && setting.readingMode !== "listen";
-  if (requestFailed) {
-    return <StatusRow message={error ? playerError(error) : "나머지 해석을 만들지 못했어요."}
-      action="다시 시도" onPress={retryAll} />;
+  if (failure) {
+    return <StatusRow message={failure.message}
+      action={failure.searchFirst ? "직접 검색" : "다시 시도"} onPress={failure.searchFirst ? onSearch : retryAll} />;
   }
   if (!translationsReady) return <StatusRow message="가사를 번역하고 있어요. 먼저 원문을 읽어 보세요." />;
   if (!notesVisible || sectionNotesStatus === "READY") return null;

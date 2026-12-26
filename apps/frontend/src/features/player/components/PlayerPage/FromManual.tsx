@@ -61,6 +61,7 @@ export default function FromManual({ trackId, deviceMedia, resolvedTrack }: From
     return (
       <ErrorIndicator
         error={storyQuery.error}
+        suggestion={track ? { title: track.data.title, artist: track.data.artists[0] } : undefined}
         retrying={storyQuery.isFetching}
         retry={async () => void (await storyQuery.refetch())}
       />
