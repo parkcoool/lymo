@@ -64,7 +64,9 @@ async function savedItems(query: string): Promise<CatalogItem[]> {
     append(page.docs);
     if (cards.size >= 20 || page.size < 40) break;
     pages++;
-    if (pages === 4 || (pass === broad && selective && cards.size + partial.size >= 20)) {
+    // An older or capped index can omit a leading artist key. Keep
+    // scanning the union even when the partial results already fill a page.
+    if (pages === 4) {
       if (pass !== broad || !selective) break;
       pass = queryFor([selective]);
       pages = 0;

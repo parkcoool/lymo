@@ -213,6 +213,11 @@ test("Firebase rules and callables preserve owner boundaries and server-owned st
     assert.equal(ordered.length, 20);
     assert.deepEqual(ordered.slice(0, 3).map(item => item.title), ["사랑", "사랑으로", "사랑해"], query);
   }
+  // A legacy summary on a later page is discoverable through an interior
+  // pair even though the prefix used for ranking was never indexed.
+  await target.update({ title: "첫사랑", artists: ["사랑나무"], searchTerms: ["~사랑"] });
+  const legacyRank = (await invoke("searchCatalog", { query: "사랑", catalogOnly: true }, user)).result.items;
+  assert.deepEqual(legacyRank.slice(0, 3).map(item => item.trackId), [walk.id, noisy[0].id, target.id]);
   const cleanup = db.batch();
   for (const ref of [...noisy, target, walk]) cleanup.delete(ref);
   await cleanup.commit();
