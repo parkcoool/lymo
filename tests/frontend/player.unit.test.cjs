@@ -1249,3 +1249,39 @@ test("the timing scale clamps and round-trips each 100ms position, including fra
   assert.equal(offsetAtPoint(0, 0), undefined);
   assert.equal(offsetAtPoint(NaN, 340), undefined);
 });
+
+test("a timing gesture can return to its original value within one commit and ignores vertical swipes", () => {
+  const captured = {};
+  const fakeGesture = type => ({
+    maxDeltaY(limit) { captured.maxY = limit; return this; },
+    maxDeltaX() { return this; },
+    activeOffsetX() { return this; },
+    failOffsetY() { return this; },
+    runOnJS() { return this; },
+    onUpdate(fn) { captured.update = fn; return this; },
+    onEnd(fn) { captured[type] = fn; return this; },
+  });
+  const jsx = (_type, props) => props;
+  const Slider = loadUtility("entities/setting/ui/SyncSetting/Slider.tsx", {
+    require(name) {
+      if (name === "react") return {
+        useLayoutEffect: fn => fn(), useMemo: fn => fn(), useRef: current => ({ current }), useState: () => [212, () => {}],
+      };
+      if (name === "react/jsx-runtime") return { jsx, jsxs: jsx };
+      if (name === "react-native") return { StyleSheet: { create: s => s } };
+      if (name === "react-native-gesture-handler") return {
+        Gesture: { Pan: () => fakeGesture("pan"), Tap: () => fakeGesture("tap"), Exclusive: () => ({}) },
+      };
+      if (name.endsWith("/offsetScale")) return require("../../apps/frontend/src/entities/setting/utils/offsetScale.ts");
+      if (name.endsWith("/colors")) return { colors: {} };
+      return { default: () => "" };
+    },
+  });
+  const changes = [];
+  Slider({ value: 0, onValueChange: value => changes.push(value) });
+  captured.update({ x: 111 });
+  captured.pan({ x: 106 });
+  captured.tap({ x: 120 }, false);
+  assert.deepEqual(changes, [500, 0]);
+  assert.equal(captured.maxY, 10);
+});

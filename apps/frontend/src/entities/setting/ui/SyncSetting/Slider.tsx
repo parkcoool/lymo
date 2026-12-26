@@ -22,11 +22,14 @@ export default function Slider({ value, onValueChange }: SliderProps) {
   const gestures = useMemo(() => {
     const move = (x: number) => {
       const next = offsetAtPoint(x - 6, width - 12);
-      if (next !== undefined && next !== latest.current.value) latest.current.onValueChange(next);
+      if (next === undefined || next === latest.current.value) return;
+      // Two gesture events can arrive before React commits the first value.
+      latest.current.value = next;
+      latest.current.onValueChange(next);
     };
     const pan = Gesture.Pan().runOnJS(true).activeOffsetX([-3, 3]).failOffsetY([-10, 10])
       .onUpdate(event => move(event.x)).onEnd(event => move(event.x));
-    const tap = Gesture.Tap().runOnJS(true).onEnd((event, ok) => { if (ok) move(event.x); });
+    const tap = Gesture.Tap().maxDeltaY(10).maxDeltaX(6).runOnJS(true).onEnd((event, ok) => { if (ok) move(event.x); });
     return Gesture.Exclusive(pan, tap);
   }, [width]);
   const progress = positionForOffset(value);
