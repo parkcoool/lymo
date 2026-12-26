@@ -91,10 +91,11 @@ export default function PlayerView({
           maxToRenderPerBatch={8}
           windowSize={7}
           onScrollBeginDrag={tracking.handleDrag}
-          onScrollEndDrag={tracking.handleDragEnd}
-          onCancelled={tracking.handleDragEnd}
-          onFailed={tracking.handleDragEnd}
-          onEnded={tracking.handleDragEnd}
+          onBegan={tracking.handleContactStart}
+          onActivated={tracking.handleContactStart}
+          onCancelled={tracking.handleContactEnd}
+          onFailed={tracking.handleContactEnd}
+          onEnded={tracking.handleContactEnd}
           onViewableItemsChanged={tracking.handleViewableItemsChanged}
           onScrollToIndexFailed={tracking.handleScrollToIndexFailed}
           ListHeaderComponent={

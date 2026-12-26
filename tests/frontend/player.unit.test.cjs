@@ -934,9 +934,10 @@ test("expanding keeps the opening visible until a direct request to follow", t =
 test("manual scroll cancels an opening hold and unmount cancels a failed scroll retry", t => {
   const player = trackingPlayer(t);
   player.tick(1300);
+  player.view.handleContactStart();
   player.view.handleDrag();
   player.update("readable", 2);
-  player.view.handleDragEnd();
+  player.view.handleContactEnd();
   player.tick(20000);
   assert.deepEqual(player.scrolls, []);
   player.view.handleMoveToCurrent();
@@ -979,11 +980,12 @@ test("an opening delivered in the background has a full five seconds on return",
 test("a drag that starts before the first follow cancels its pending timer", t => {
   const player = trackingPlayer(t);
   player.tick(300);
+  player.view.handleContactStart();
   player.view.handleDrag();
   player.tick(0);
   player.tick(2500);
   assert.deepEqual(player.scrolls, []);
-  player.view.handleDragEnd();
+  player.view.handleContactEnd();
   player.tick(0);
   player.tick(700);
   assert.deepEqual(player.scrolls, [0]);
@@ -1004,6 +1006,7 @@ test("opening a player sheet pauses reading without changing navigation focus", 
 
 test("loss of focus cancels an unfinished Android drag", t => {
   const player = trackingPlayer(t);
+  player.view.handleContactStart();
   player.view.handleDrag();
   player.tick(0);
   player.focus(false);
@@ -1037,11 +1040,12 @@ test("Android blur pauses reading while the route and app stay active", t => {
 
 test("a long-held drag remains manual until a native end or cancellation arrives", t => {
   const player = trackingPlayer(t);
+  player.view.handleContactStart();
   player.view.handleDrag();
   player.tick(0);
   player.tick(30000);
   assert.deepEqual(player.scrolls, []);
-  player.view.handleDragEnd();
+  player.view.handleContactEnd();
   player.tick(0);
   player.tick(700);
   assert.deepEqual(player.scrolls, [0]);
@@ -1070,4 +1074,16 @@ test("the app observes window blur and focus and removes both listeners", () => 
   assert.equal(focused, true);
   cleanup();
   assert.equal(listeners.size, 0);
+});
+
+test("an Android cancel ahead of a delayed list drag does not block the next follow", t => {
+  const player = trackingPlayer(t);
+  player.tick(900);
+  player.view.handleContactStart();
+  player.tick(0);
+  player.view.handleContactEnd();
+  player.view.handleDrag();
+  player.tick(0);
+  player.tick(700);
+  assert.deepEqual(player.scrolls, [0]);
 });

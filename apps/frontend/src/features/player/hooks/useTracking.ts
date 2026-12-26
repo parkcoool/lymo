@@ -21,7 +21,8 @@ export default function useTracking<Item>(activeIndex: number, opening: Opening 
   const [hold, setHold] = useState<"opening" | "details" | null>(
     waiting || opening === "readable" ? "opening" : null
   );
-  const following = tracking && !hold && active;
+  const [touching, setTouching] = useState(false);
+  const following = tracking && !hold && active && !touching;
   const remaining = useRef<{ waiting: boolean; ms: number } | undefined>(undefined);
   useEffect(() => {
     if (hold !== "opening") return;
@@ -85,30 +86,28 @@ export default function useTracking<Item>(activeIndex: number, opening: Opening 
     };
   }, [following, scrollToActive]);
 
-  const [dragging, setDragging] = useState(false);
-  // Android's ScrollView doesn't always send an end-drag event after a
-  // cancellation. Listen to the native gesture's terminal events too.
-  const handleDragEnd = useCallback(() => setDragging(false), []);
+  // Only the native gesture stream owns contact. A delayed ScrollView
+  // begin-drag event can arrive after cancellation and has no matching end.
+  const handleContactStart = useCallback(() => setTouching(true), []);
+  const handleContactEnd = useCallback(() => setTouching(false), []);
   useEffect(() => {
-    if (!active) handleDragEnd();
-  }, [active, handleDragEnd]);
+    if (!active) handleContactEnd();
+  }, [active, handleContactEnd]);
   const isVisible = activeIndex >= visible.first && activeIndex <= visible.last;
   useEffect(() => {
-    if (tracking || !isVisible || !active || dragging) return;
+    if (tracking || !isVisible || !active || touching) return;
     const timer = setTimeout(() => setTracking(true), 700);
     return () => clearTimeout(timer);
-  }, [active, dragging, isVisible, tracking]);
+  }, [active, isVisible, touching, tracking]);
 
   const handleExpand = () => {
     if (hold === "opening") setHold("details");
   };
   const handleMoveToCurrent = () => {
-    handleDragEnd();
     setHold(null);
     setTracking(true);
   };
   const handleDrag = () => {
-    setDragging(true);
     setHold(null);
     setTracking(false);
     scrollTarget.current = -1;
@@ -121,7 +120,8 @@ export default function useTracking<Item>(activeIndex: number, opening: Opening 
     handleScrollToIndexFailed,
     handleMoveToCurrent,
     handleDrag,
-    handleDragEnd,
+    handleContactStart,
+    handleContactEnd,
     handleExpand,
     showMoveToCurrent: !following && activeIndex >= 0 && !isVisible,
     currentIsAbove: activeIndex < visible.first,
