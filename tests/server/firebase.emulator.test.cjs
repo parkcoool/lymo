@@ -523,4 +523,17 @@ test("three simultaneous visitors reserve a single private opening, even across 
     assert.equal(await startOpening(failed, generate), "skipped");
     assert.equal(calls, 3);
     assert.equal((await failed.ref.get()).val().status, "PENDING");
+
+    // A finished translation must release the app subscription immediately, even
+    // when the lightweight request is still waiting for its first byte.
+    await db.doc("tracks/fast-main").set(track);
+    const fast = await req("main", "fast-main");
+    const early = await startOpening(fast, async (_, signal) => {
+      const aborted = new Promise(resolve => signal.addEventListener("abort", resolve, { once: true }));
+      await fast.ref.update({ status: "IN_PROGRESS", worker: "quick", readyFields: { lyricTranslations: true } });
+      await aborted;
+      return sentence;
+    });
+    assert.equal(early, "superseded");
+    assert.equal((await fast.ref.get()).val().overview, undefined);
   });

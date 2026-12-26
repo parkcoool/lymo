@@ -61,6 +61,7 @@ export function readOpening(data: unknown, { language, lyrics }: OpeningInput): 
   if (/as an ai|i (?:cannot|can't|am unable)|할 수 없(?:어요|습니다)|제공할 수|시스템 (?:메시지|지시)/iu.test(text)) return;
   const answer = comparable(text);
   const source = lyrics.map(line => comparable(line.text)).join("");
+  if (answer.length < 7 || source.includes(answer)) return;
   // Reject a copied phrase even when the model changes punctuation or whitespace.
   for (let i = 0; i <= answer.length - 12; i++) {
     if (source.includes(answer.slice(i, i + 12))) return;

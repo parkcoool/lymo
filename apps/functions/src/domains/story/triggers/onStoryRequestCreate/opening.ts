@@ -1,7 +1,7 @@
 import { TrackSchema } from "@lymo/schemas/doc";
 import type { Language, LyricsProvider } from "@lymo/schemas/shared";
 import admin from "firebase-admin";
-import type { Reference } from "firebase-admin/database";
+import type { DataSnapshot, Reference } from "firebase-admin/database";
 import { FieldValue } from "firebase-admin/firestore";
 import { logger } from "firebase-functions";
 
@@ -105,8 +105,23 @@ export async function startOpening(request: OpeningRequest, generate = generateO
   const start = Date.now();
   const controller = new AbortController();
   let timeout: NodeJS.Timeout | undefined;
+  let observe: ((snapshot: DataSnapshot) => void) | undefined;
   try {
+    // The installed player subscribes after the callable returns. Stop waiting
+    // as soon as the full worker supplies anything the player can already read.
+    const ready = new Promise<"superseded">((resolve, reject) => {
+      observe = snapshot => {
+        const data = snapshot.val();
+        if (data?.attempt !== request.attempt || data?.ownerUid !== request.ownerUid ||
+          data.status === "FAILED" || data.status === "FINISHED" || data.overviewFull ||
+          data.readyFields?.overview || data.readyFields?.lyricTranslations || data.readyFields?.sectionNotes) {
+          resolve("superseded");
+        }
+      };
+      request.ref.on("value", observe, reject);
+    });
     const outcome = await Promise.race([
+      ready,
       tryOpening(request, controller.signal, generate),
       new Promise<"timeout">(resolve => {
         timeout = setTimeout(() => {
@@ -125,5 +140,7 @@ export async function startOpening(request: OpeningRequest, generate = generateO
     return "failed";
   } finally {
     clearTimeout(timeout);
+    if (observe) request.ref.off("value", observe);
+    controller.abort();
   }
 }
