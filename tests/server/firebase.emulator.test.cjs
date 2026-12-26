@@ -423,6 +423,12 @@ test("different providers racing on a new recording share one private key and pu
   assert.equal((await findRecording({
     title: "FIRST PRESS", artist: input.artist, durationInSeconds: 106,
   })).id, "existing-release");
+  const alias = { ...legacy, title: "REPRINT", artists: ["OLD LABEL"], durationInSeconds: 101 };
+  await db.doc("tracks/old-label").set(alias);
+  // The summary trigger runs independently. Use a differently keyed projection to
+  // exercise the composite query on a stable, missing source, without racing it.
+  await db.doc("trackSummaries/only-summary").set({ ...alias, artists: ["Old Label"], title: "Reprint" });
+  assert.equal(await findRecording({ title: "Reprint", artist: "Old Label", durationInSeconds: 101 }), null);
   await createTrackDoc("test-long", { ...track, durationInSeconds: 115 });
   assert.equal((await indexedRecording(input)).id, a.id);
   assert.equal((await indexedRecording({ ...variant, durationInSeconds: 116 })).id, "test-long");

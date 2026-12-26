@@ -1,6 +1,7 @@
 import { TrackSummarySchema } from "@lymo/schemas/doc";
 import { TrackIdSchema, type TrackSearch } from "@lymo/schemas/functions";
 import admin from "firebase-admin";
+import { Filter } from "firebase-admin/firestore";
 import { logger } from "firebase-functions";
 
 import { getTrackDoc } from "./getTrackDoc";
@@ -14,17 +15,26 @@ const fields = TrackSummarySchema.pick({ title: true, artists: true, durationInS
 async function existingRecording(input: TrackSearch, indexed: IndexResult) {
   const tiedRank = indexed?.kind === "tie" ? indexed.rank : 0;
   const seconds = nearbySeconds(input.durationInSeconds);
-  // A case-sensitive title search alone can omit the better legacy recording.
-  // Limit both server-side queries and combine their candidates before ranking.
-  const recordings = () => admin.firestore().collection("tracks").where("durationInSeconds", "in", seconds)
-    .select("title", "artists", "durationInSeconds");
-  const [matches, credited] = await Promise.all([
-    recordings().where("title", "==", input.title).limit(12).get(),
-    recordings().where("artists", "array-contains", input.artist).limit(12).get(),
-  ]);
+  // Read at most two pages. When a common title fills the first page, look
+  // for the artist separately (and vice versa). Only use the older home spelling
+  // when the source labels produced no candidates.
+  const byTitle = Filter.where("title", "==", input.title);
+  const byArtist = Filter.where("artists", "array-contains", input.artist);
+  const byEither = Filter.or(byTitle, byArtist);
+  const page = (collection: string, filter: Filter) => admin.firestore().collection(collection)
+    .where("durationInSeconds", "in", seconds).where(filter)
+    .select("title", "artists", "durationInSeconds").limit(12).get();
+  const candidates = [...(await page("tracks", byEither)).docs];
+  if (candidates.length === 12) {
+    const sameTitle = candidates.filter(doc => doc.data().title === input.title).length;
+    const extra = await page("tracks", sameTitle >= 6 ? byArtist : byTitle);
+    candidates.push(...extra.docs);
+  } else if (!indexed && !candidates.length) {
+    candidates.push(...(await page("trackSummaries", byEither)).docs);
+  }
   const score = recordingScorer(input);
   const ranks = new Map<string, number>();
-  for (const doc of [...matches.docs, ...credited.docs]) {
+  for (const doc of candidates) {
     if (ranks.has(doc.id)) continue;
     const parsed = fields.safeParse(doc.data());
     if (!parsed.success || !TrackIdSchema.safeParse(doc.id).success) continue;

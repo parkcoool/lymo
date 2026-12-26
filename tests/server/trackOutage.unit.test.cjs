@@ -32,15 +32,20 @@ function fakeStore(t) {
     },
     limit(max) { this.max = max; return this; },
     select(...fields) {
-      assert.equal(name, "tracks");
+      assert.ok(name === "tracks" || name === "trackSummaries");
       assert.deepEqual(fields, ["title", "artists", "durationInSeconds"]);
       this.fields = fields;
       return this;
     },
     async get() {
+      function matches(value, key, op, v) {
+        if (key.operator === "OR") return key.filters.some(f => matches(value, f.field, f.operator, f.value));
+        if (key.field) return matches(value, key.field, key.operator, key.value);
+        return op === "in" ? v.includes(value[key]) :
+          op === "array-contains" ? value[key].includes(v) : op === "==" && value[key] === v;
+      }
       const docs = Array.from(data.entries()).filter(([path, value]) => path.startsWith(name + "/") &&
-        this.conditions.every(([key, op, v]) => op === "in" ? v.includes(value[key]) :
-          op === "array-contains" ? value[key].includes(v) : op === "==" && value[key] === v));
+        this.conditions.every(args => matches(value, ...args)));
       return { docs: docs.slice(0, this.max).map(([path, value]) => ({
         id: path.split("/")[1],
         data: () => this.fields ? Object.fromEntries(this.fields.map(k => [k, value[k]])) : value,
@@ -395,4 +400,26 @@ test("legacy lookup projects source fields so an understated summary cannot hide
   data.set("trackSummaries/best", recording(200));
   data.set("tracks/best", recording(202));
   assert.equal((await findRecording({ title: "Room", artist: "Choir", durationInSeconds: 202 })).id, "best");
+});
+
+test("an X next to a comma or ampersand in a single official name never implies a guest credit", () => {
+  const { recordingScorer } = require(base + "shared/tools/recordingIndex");
+  for (const [name, artist, guest] of [
+    ["Morning, X Cloud", "Morning", "X Cloud"], ["Alpha & X Group", "Alpha", "X Group"],
+    ["Morning X & Cloud", "Morning", "Cloud"],
+  ]) {
+    const score = recordingScorer({ title: "Room (feat. " + guest + ")", artist, durationInSeconds: 200 });
+    assert.ok(score("Room", [name], 200) < 1);
+  }
+});
+
+test("a prior home spelling can locate an unindexed track only after verifying its source", async t => {
+  const data = fakeStore(t);
+  const { findRecording } = require(base + "shared/tools/resolveTrack");
+  const query = { title: "Room", artist: "Choir", durationInSeconds: 200 };
+  data.set("trackSummaries/legacy", recording(200));
+  data.set("tracks/legacy", { ...recording(200, ["CHOIR"]), title: "ROOM" });
+  assert.equal((await findRecording(query)).id, "legacy");
+  data.set("tracks/legacy", { ...recording(200, ["CHOIR"]), title: "ROOM (Live)" });
+  assert.equal(await findRecording(query), null);
 });

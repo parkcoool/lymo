@@ -53,8 +53,10 @@ export async function getOrCreateTrack(input: RetrieveTrackInput): Promise<{ id:
   });
   // Players frequently uppercase titles or collapse whitespace. Query the original
   // provider spelling too, so a fallback does not split existing likes and stories.
-  if (metadata === undefined) {
-    const original = await findRecording(providerSearch(fields));
+  const verified = providerSearch(fields);
+  if (metadata === undefined && (input.title !== verified.title || input.artist !== verified.artist ||
+    input.durationInSeconds !== verified.durationInSeconds)) {
+    const original = await findRecording(verified);
     if (original) {
       await createRetrieveTrackCacheDoc({ ...input, trackId: original.id });
       return original;

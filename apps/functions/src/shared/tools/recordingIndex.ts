@@ -36,7 +36,9 @@ export function recordingScorer(input: TrackSearch) {
     if (official >= 1 || artists.length !== 1) return official;
     // A credit in the artist field can move to the title and vice versa.
     // A comma alone is not evidence that an official band is two people.
-    const joinedCredit = /\s(?:x|×)\s/iu.test(artists[0]) && hasFeaturedArtist(input.title);
+    // A leading or trailing X next to punctuation may be part of a name.
+    const joinedCredit = !/[,;、&]/u.test(artists[0]) && /\s(?:x|×)\s/iu.test(artists[0]) &&
+      hasFeaturedArtist(input.title);
     if (!joinedCredit && !hasFeaturedArtist(artists[0]) && !hasFeaturedArtist(input.artist) &&
       !/[,;、]| (?:&|x|×) /iu.test(input.artist)) return official;
     return Math.max(official, score(title, artists[0], duration));
