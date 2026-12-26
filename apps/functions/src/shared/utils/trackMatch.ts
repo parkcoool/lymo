@@ -14,7 +14,7 @@ export function hasFeaturedArtist(label: string) {
 }
 
 function normalize(text: string) {
-  const canonical = text.normalize("NFKC").toLowerCase().trim();
+  const canonical = text.normalize("NFKC").replace(/[\uFE0E\uFE0F]/gu, "").toLowerCase().trim();
   return canonical.replace(nonNameCharacters, " ").trim() || canonical;
 }
 
@@ -99,9 +99,12 @@ function compareCredits(wanted: Credits, other: Credits) {
 function symbolCredits(names: string | string[], guest?: string) {
   const fields = Array.isArray(names) ? names : [names];
   const parts = [...fields, ...(guest ? [guest] : [])].flatMap(name => {
-    const label = name.normalize("NFKC").trim();
-    if (!/[\p{L}\p{N}]/u.test(label)) return [label];
-    return label.replace(credit, ",$1,").split(/[,;、]|\s+(?:&|×|x|(?:feat(?:uring)?|ft)\.?)\s+/iu);
+    const label = name.normalize("NFKC").replace(/[\uFE0E\uFE0F]/gu, "").trim();
+    // Split explicit guests first. "Blue Star X feat. !!!" has one
+    // symbolic guest, as does an official artist array ending in "!!!".
+    const pieces = label.replace(credit, ",$1,").split(featuring)
+      .flatMap(part => part.trim().split(/[,;、]|\s+(?:&|×|x)\s+/iu));
+    return pieces.some(piece => piece.trim()) ? pieces : [label];
   }).map(part => part.replace(/\s+/g, "")).filter(part => part && !/[\p{L}\p{N}]/u.test(part));
   return [...new Set(parts)].sort().join("\n");
 }

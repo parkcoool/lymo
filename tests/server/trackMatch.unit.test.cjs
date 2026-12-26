@@ -264,6 +264,19 @@ test("explicit roles are compared even when the guest is in the media artist fie
   assert.equal(chooseSyncedLyrics([candidate], { ...input, title: "Home (feat. Guest)", artists: ["Lead"] }), null);
 });
 
+test("guest markers, symbols and presentation selectors keep complete artist lists intact", () => {
+  const solo = { ...track, artists: [{ name: "Blue Star X" }] };
+  const duo = { ...track, artists: [...solo.artists, { name: "!!!" }] };
+  assert.equal(chooseSpotifyTrack([solo, duo], { ...query, artist: "Blue Star X feat. !!!" }), duo);
+  const symbols = { ...track, artists: [{ name: "!!!" }, { name: "+" }] };
+  for (const artist of ["!!!, +", "!!! & +", "!!! feat. +"]) {
+    assert.equal(chooseSpotifyTrack([symbols], { ...query, artist }), symbols, artist);
+  }
+  const heart = { ...track, artists: [{ name: "Solo" }, { name: "❤" }] };
+  assert.equal(chooseSpotifyTrack([heart], { ...query, artist: "Solo & ❤️" }), heart);
+  assert.equal(chooseSpotifyTrack([heart], { ...query, artist: "Solo" }), null);
+});
+
 test("FT at the beginning of a name is not a featured-artist delimiter", () => {
   const artist = "FT Harbor";
   const group = { ...track, artists: [{ name: artist }] };
