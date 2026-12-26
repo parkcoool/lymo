@@ -117,7 +117,7 @@ function symbolCredits(names: string | string[], guest?: string) {
 // the printed title and a credit-free spelling are both searchable.
 export function catalogCredits(title: string, artists: string[]) {
   const raw = title.normalize("NFKC").trim();
-  const printed = raw.match(credit) ?? raw.match(/\s+(?:feat(?:uring)?|ft)\.?\s+(.+)$/iu);
+  const printed = raw.match(credit) ?? raw.match(/\s+(?:feat(?:uring)?|ft)\.?\s+(.+?)(?=\s[-–—]\s|[([]|$)/iu);
   const bare = printed && raw.replace(printed[0], " ").replace(/\s+/gu, " ").trim();
   const guest = printed?.[1]?.trim();
   const names = new Set(symbolsInCredits(artists, guest));

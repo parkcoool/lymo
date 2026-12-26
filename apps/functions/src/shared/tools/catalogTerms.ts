@@ -38,6 +38,21 @@ function labelKeys(text: string) {
 
 const symbolPair = (a: string, b: string) => "@" + JSON.stringify([a, b]);
 
+// Keep the field boundary even when a symbol name contains spaces. For
+// example "! !! ? Love" matches "!!!" + "? Love", but not "!" + "!!? Love".
+function pairMatches(label: string, titles: string[], artists: string[]) {
+  const canonical = (field: string) => symbolKey(field) ?? normalize(field).trim().replace(/\s+/gu, " ");
+  const songs = new Set(titles.map(canonical));
+  const names = new Set(artists.map(canonical));
+  const query = normalize(label).trim().replace(/\s+/gu, " ");
+  for (let i = query.indexOf(" "); i >= 0; i = query.indexOf(" ", i + 1)) {
+    const a = canonical(query.slice(0, i));
+    const b = canonical(query.slice(i + 1));
+    if ((songs.has(a) && names.has(b)) || (songs.has(b) && names.has(a))) return true;
+  }
+  return false;
+}
+
 function pairKeys(text: string) {
   const parts = normalize(text).trim().split(/\s+/u);
   const keys: string[] = [];
@@ -96,14 +111,14 @@ export function catalogQuery(query: string) {
       if (!variants.some(v => (!v.first || symbols.includes(v.first)) && (!v.last || symbols.includes(v.last)))) {
         // Two adjacent symbol labels may look like one. Only join them
         // when the query actually has a space at the field boundary.
-        const clean = (label: string) => normalize(label).trim().replace(/\s+/gu, " ");
         const credits = [...artists, artists.join(" "), ...guests];
-        return variants.some(v => titles.some(name => credits.some(artist =>
-          clean(v.label) === clean(name + " " + artist) || clean(v.label) === clean(artist + " " + name))));
+        return variants.some(v => pairMatches(v.label, titles, credits));
       }
     }
-    const text = catalogWords(names.join(" ")).join("");
-    return words.length > 0 && (words.every(word => text.includes(word)) ||
+    // A substring can span words inside one name, never two alternate
+    // titles. A complete artist + title run still has an explicit pair key.
+    const fields = names.map(name => catalogWords(name).join(""));
+    return words.length > 0 && (words.every(word => fields.some(text => text.includes(word))) ||
       exacts.some(key => catalogTerms(title, artists).includes(key)));
   };
   return { exact, prefix, exacts: [...new Set(exacts)].slice(0, 30),
