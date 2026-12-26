@@ -129,6 +129,10 @@ def long_track():
     smoke.shell("input", "keyevent", "66")
     tap("Rain Archive, Window Seat", prefix=True)
     smoke.wait_for("시간 정보가 없어요. 원하는 줄로 직접 이동할 수 있어요.")
+    header = next(n for n in smoke.nodes() if n.get("text") == "Rain Archive")
+    _, top, _, bottom = map(int, re.findall(r"\d+", header.get("bounds")))
+    if bottom <= top:
+        raise RuntimeError("Track title is obscured on first open")
     tap("가사에서 찾기")
     tap("가사 검색")
     smoke.shell("input", "text", "117")
@@ -188,6 +192,14 @@ def long_track():
     if int(re.findall(r"\d+", last.get("bounds"))[-1]) > height:
         raise RuntimeError("Last translation is too close to the system bar")
     print("PASS  Last translation above bottom overlay", flush=True)
+    tap("Window 128 holds the afternoon rain", selected=True)
+    tap("이 줄의 해석 신고")
+    tap("번역이 틀리거나 어색해요")
+    tap("신고 보내기")
+    smoke.wait_for("신고를 접수했어요")
+    tap("확인")
+    smoke.wait_for("Window 128 holds the afternoon rain", selected=True)
+    print("PASS  Report the translation on line 128 and return to the same line", flush=True)
 
 
 if __name__ == "__main__":

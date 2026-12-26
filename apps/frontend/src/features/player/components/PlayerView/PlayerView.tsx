@@ -222,6 +222,9 @@ export default function PlayerView({
       <View style={[styles.viewport, { paddingLeft: left, paddingRight: right }]}>
         <FlashList
           ref={tracking.listRef}
+          // Let the cover grow into the viewport while loading at the top.
+          // Keep the reader's place once the heading has collapsed.
+          maintainVisibleContentPosition={{ disabled: !compact }}
           renderScrollComponent={ScrollView}
           style={styles.content}
           contentContainerStyle={{ paddingBottom: sample ? 0 : bottom }}
