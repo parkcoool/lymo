@@ -1,38 +1,54 @@
-// Only public track labels are indexed. Split a query into the same words on
-// both sides so searches with an artist before or after the title agree.
-export function catalogWords(text: string) {
-  return text.normalize("NFKC").toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
+// Only public track labels are indexed. Normalize width, case and emoji
+// presentation before separating words from punctuation.
+function normalize(text: string) {
+  return text.normalize("NFKC").toLowerCase().replace(/[\uFE0E\uFE0F]/gu, "");
 }
 
-// Keep exact keys for titles and artists made entirely of symbols.
-// Treat width and emoji presentation variants as the same label.
+export function catalogWords(text: string) {
+  return normalize(text).match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
+}
+
 export function symbolKey(label: string) {
-  const normalized = label.normalize("NFKC").replace(/[\s\uFE0E\uFE0F]/gu, "");
+  const normalized = normalize(label).replace(/\s/gu, "");
   return normalized.length <= 240 && /^[\p{P}\p{S}]+$/u.test(normalized) ? "#" + normalized : undefined;
 }
 
-// An isolated symbol label can be the artist or the title. Punctuation
-// between words (e.g. "one + two") remains a separator for text search.
+// A punctuation-only token between words can be a separator. Preserve
+// groups at either edge, including names like "? and the Mysterians".
+function labelKeys(text: string) {
+  const label = normalize(text).trim();
+  const literal = symbolKey(label);
+  const parts = label.split(/\s+/u);
+  const words = catalogWords(label);
+  if (literal) return {
+    literal, words, first: undefined, last: undefined,
+    exact: parts.length > 1 ? "@" + literal : literal,
+  };
+  const start = parts.findIndex(part => !symbolKey(part));
+  let end = parts.length - 1;
+  while (end >= 0 && symbolKey(parts[end])) end--;
+  const first = symbolKey(parts.slice(0, Math.max(0, start)).join(""));
+  const last = symbolKey(parts.slice(end + 1).join(""));
+  const joined = words.join("");
+  const exact = first || last ? ":" + JSON.stringify([first, joined, last]) : "=" + joined;
+  return { literal, words, first, last, exact };
+}
+
 export function catalogQuery(query: string) {
-  const words = catalogWords(query);
-  const literal = symbolKey(query);
-  const labels = query.trim().split(/\s+/u);
-  const first = labels.length > 1 ? symbolKey(labels[0]) : undefined;
-  const last = labels.length > 1 ? symbolKey(labels[labels.length - 1]) : undefined;
-  const pair = !!literal && labels.length === 2 && first && last;
-  const edge = !literal && (first ?? last);
-  const combo = "=" + (first ?? "") + words.join("") + (last ?? "");
+  const { words, literal, first, last, exact } = labelKeys(query);
   const longest = words.reduce((best, word) => word.length > best.length ? word : best, "");
-  const exact = pair ? combo : literal ?? combo;
-  const prefix = literal ? (pair ? literal : undefined) : edge || Array.from(longest).slice(0, 12).join("");
+  const edge = first ?? last;
+  const prefix = literal ? (literal !== exact ? literal : undefined)
+    : edge ? "^" + edge : Array.from(longest).slice(0, 12).join("");
   const matches = (title: string, artists: string[]) => {
     const names = [title, ...artists];
-    if (literal) {
-      return names.some(name => symbolKey(name) === literal) ||
-        (!!pair && catalogTerms(title, artists).includes(combo));
-    }
+    if (literal) return names.some(name => symbolKey(name) === literal) ||
+      (exact !== literal && catalogTerms(title, artists).includes(exact));
     if (edge) {
-      const symbols = names.map(symbolKey);
+      const symbols = names.flatMap(name => {
+        const keys = labelKeys(name);
+        return [keys.literal, keys.first, keys.last];
+      });
       if ((first && !symbols.includes(first)) || (last && !symbols.includes(last))) return false;
     }
     const text = catalogWords(names.join(" ")).join("");
@@ -42,25 +58,33 @@ export function catalogQuery(query: string) {
 }
 
 export function catalogTerms(title: string, artists: string[]) {
-  const titleKey = symbolKey(title) ?? catalogWords(title.slice(0, 240)).join("");
-  // Full-title and artist combinations still find a recording when the
-  // most common word alone fills many pages.
-  const terms = new Set<string>(["=" + titleKey]);
-  for (const value of [title, ...artists.slice(0, 8)]) {
-    const symbol = symbolKey(value);
-    if (symbol) terms.add(symbol);
+  const terms = new Set<string>();
+  const labels = [title, ...artists.slice(0, 8)].map(label => label.slice(0, 240));
+  const add = (text: string, pair: boolean) => {
+    const { literal, first, last, words, exact } = labelKeys(text);
+    // Separate compound symbol keys from single-label keys. A literal
+    // punctuation character must never act as a field delimiter.
+    if (literal) {
+      terms.add(pair ? "@" + literal : literal);
+      if (!pair) terms.add("^" + literal);
+    } else {
+      if (first) terms.add("^" + first);
+      if (last) terms.add("^" + last);
+      terms.add(exact);
+      if (words.length) terms.add("=" + words.join(""));
+    }
+  };
+  for (const label of labels) add(label, false);
+  for (const artist of [labels.slice(1).join(" ").slice(0, 240), ...labels.slice(1)]) {
+    if (!artist) continue;
+    add(labels[0] + " " + artist, true);
+    add(artist + " " + labels[0], true);
   }
-  for (const artist of [artists.slice(0, 8).join(" "), ...artists.slice(0, 8)]) {
-    const artistKey = symbolKey(artist) ?? catalogWords(artist.slice(0, 240)).join("");
-    terms.add("=" + titleKey + artistKey);
-    terms.add("=" + artistKey + titleKey);
-  }
-  const words = [title, ...artists.slice(0, 8)].flatMap(label => {
-    const parts = catalogWords(label.slice(0, 240));
+  const words = labels.flatMap(label => {
+    const parts = catalogWords(label);
     return [...parts, parts.join("")];
   });
-  // Bound the number of Firestore entries per public summary and avoid
-  // splitting surrogate pairs in a prefix.
+  // Bound the Firestore entries per summary and avoid splitting surrogate pairs.
   for (const word of words) {
     if (!word) continue;
     terms.add(word);

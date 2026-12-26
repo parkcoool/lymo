@@ -150,14 +150,14 @@ test("Firebase rules and callables preserve owner boundaries and server-owned st
   });
 
   // The CLI gives background endpoints a generation suffix during emulator discovery.
-  await db.doc("maintenance/trackSummariesV2").set({ complete: true, cursor: "zzz" });
+  await db.doc("maintenance/trackSummariesV3").set({ complete: true, cursor: "zzz" });
   const backfill = await fetch(functionsURL("backfillTrackSummaries-0"), {
     method: "POST",
     headers: { "X-CloudScheduler-JobName": "demo-track-summary-backfill" },
     signal: AbortSignal.timeout(15_000),
   });
   assert.ok(backfill.ok, await backfill.clone().text());
-  const backfillState = (await db.doc("maintenance/trackSummariesV3").get()).data();
+  const backfillState = (await db.doc("maintenance/trackSummariesV4").get()).data();
   assert.equal(backfillState?.complete, true);
   assert.equal(backfillState?.skippedCount, 0);
   const summary = (await summaryRef.get()).data();
@@ -180,7 +180,7 @@ test("Firebase rules and callables preserve owner boundaries and server-owned st
     const artists = [ref === matchesSymbol ? "!!!" : "Ordinary"];
     return ref.set({ ...summary, title: "Sunrise", artists, searchTerms: catalogTerms("Sunrise", artists) });
   }));
-  for (const query of ["Sunrise !!!", "！！！ Sunrise", "!!! Sun"]) {
+  for (const query of ["Sunrise !!!", "！！！ Sunrise", "!!! Sun", "！ ！！ Sunrise", "Sunrise ！！ ！"]) {
     const items = (await invoke("searchCatalog", { query, catalogOnly: true }, user)).result.items;
     assert.deepEqual(items.map(item => item.trackId), [matchesSymbol.id]);
   }

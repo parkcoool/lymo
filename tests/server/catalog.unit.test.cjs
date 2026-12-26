@@ -126,13 +126,22 @@ test("standalone symbol labels stay selective on either side of a compound searc
   for (const [title, artist, query] of [
     ["Sunrise", "!!!", "！！！ Sunrise"], ["Sunrise", "!!!", "Sunrise !!!"],
     ["＋", "Sandy Bay", "+ sandy bay"], ["＋", "Sandy Bay", "Sandy Bay +"],
-    ["＋", "!!!", "!!! +"], ["❤️", "!!!", "❤ !!!"],
+    ["＋", "!!!", "!!! +"], ["❤️", "!!!", "❤ !!!"], ["❤️", "!!!", "❤️ !!!"],
+    ["Sunrise", "!!!", "！ ！！ Sunrise"], ["Sunrise", "!!!", "Sunrise ！ ！！"],
   ]) {
     const search = catalogQuery(query);
     assert.equal(search.hasSymbol, true);
     assert.ok(catalogTerms(title, [artist]).includes(search.exact));
     assert.equal(search.matches(title, [artist]), true);
     assert.equal(search.matches(title, ["Another artist"]), false);
+  }
+  assert.equal(catalogQuery("+ !!!").matches("+#!!!", ["Sunrise"]), false);
+  const band = "? and the Mysterians";
+  const index = catalogTerms("Example", [band]);
+  for (const text of [band, "? and the Mys", band + " Example"]) {
+    const query = catalogQuery(text);
+    assert.ok(index.includes(query.exact) || index.includes(query.prefix));
+    assert.equal(query.matches("Example", [band]), true);
   }
   assert.equal(catalogQuery("!!! sun").matches("Sunrise", ["!!!"]), true);
   assert.equal(catalogQuery("!!! sun").matches("Sunrise!!!", ["Sandy"]), false);
