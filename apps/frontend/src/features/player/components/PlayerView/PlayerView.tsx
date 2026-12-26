@@ -70,7 +70,10 @@ export default function PlayerView({
   );
   const activeIndex = frame?.activeIndex ?? -1;
   const activeSection = rows[activeIndex]?.sectionIndex;
-  const tracking = useTracking<LyricRow>(activeIndex);
+  const opening = generation && !isCompleted && !generation.requestFailed && deviceMedia
+    ? overviewReady ? "readable" : "waiting"
+    : "none";
+  const tracking = useTracking<LyricRow>(activeIndex, opening);
   useIncreaseViews(isCompleted ? story?.id : undefined);
 
   return (
@@ -108,6 +111,7 @@ export default function PlayerView({
                 overview={story?.data.overview}
                 facts={story?.data.generation?.overview?.groundedFacts}
                 ready={overviewReady}
+                onExpand={tracking.handleExpand}
               />
               {generation && <GenerationStatus {...generation} />}
             </View>

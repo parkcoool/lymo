@@ -1,6 +1,6 @@
 import type { Track } from "@lymo/schemas/doc";
 import type { RequestStoryInput, RequestStoryOutput } from "@lymo/schemas/functions";
-import { StoryRequestSchema, type StoryRequest } from "@lymo/schemas/rtdb";
+import type { StoryRequest } from "@lymo/schemas/rtdb";
 import type { Language } from "@lymo/schemas/shared";
 import { onValue, ref } from "@react-native-firebase/database";
 import { experimental_streamedQuery as streamedQuery, useQuery } from "@tanstack/react-query";
@@ -14,6 +14,7 @@ import { runWhenForeground } from "@/shared/utils/appForeground";
 import { createStreamChannel } from "@/shared/utils/createStreamChannel";
 
 import getStoryById from "../apis/getStoryById";
+import readStoryUpdate from "../apis/readStoryUpdate";
 import { getStoryPreview, mergeStoryProgress, type StoryProgress } from "../utils/storyPresentation";
 
 const requestStory = callable<RequestStoryInput, RequestStoryOutput>("requestStory");
@@ -56,12 +57,12 @@ export default function useRequestStoryQuery(
           unsubscribe = onValue(
             requestRef,
             (snapshot) => {
-              const result = StoryRequestSchema.safeParse(snapshot.val());
-              if (!result.success) {
+              const result = readStoryUpdate(snapshot.val(), { ownerUid: userId, trackId, language });
+              if (!result) {
                 channel.fail(new Error("해석 요청 상태를 확인할 수 없어요."));
                 return;
               }
-              channel.push(result.data);
+              channel.push(result);
             },
             channel.fail
           );

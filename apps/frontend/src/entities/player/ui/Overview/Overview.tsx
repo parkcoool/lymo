@@ -14,9 +14,10 @@ interface OverviewProps {
   overview?: string;
   facts?: GroundedFact[];
   ready?: boolean;
+  onExpand?: () => void;
 }
 
-export default function Overview({ overview, facts, ready = true }: OverviewProps) {
+export default function Overview({ overview, facts, ready = true, onExpand }: OverviewProps) {
   const [expanded, setExpanded] = useState(false);
 
   const text = overview?.trim();
@@ -24,6 +25,7 @@ export default function Overview({ overview, facts, ready = true }: OverviewProp
 
   const handleExpand = () => {
     if (!expandable) return;
+    onExpand?.();
     setExpanded(true);
   };
 

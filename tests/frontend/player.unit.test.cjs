@@ -780,3 +780,155 @@ test("the installed player reads an opening without marking other work or views 
     getStoryPreview({ ...input, overviewFull: "상세 개요", readyFields: { overview: true } }));
   assert.equal(getStoryPresentation(null, full, true).story.data.overview, "상세 개요");
 });
+
+const readUpdate = loadUtility("entities/story/apis/readStoryUpdate.ts", {
+  require: () => require("../../apps/functions/lib/packages/schemas/src/rtdb.js"),
+});
+const request = { ownerUid: "reader", language: "ko", trackId: "walk" };
+const queued = {
+  ...request, status: "PENDING", storyId: "walk-ko", userId: "bot", userName: "__BOT__",
+  lyricsProvider: "lrclib", stats: { favoriteCount: 0, viewCount: 0 }, updatedAt: new Date(0).toISOString(),
+  overview: "강물에 잠시 걱정을 맡기는 마음이에요.",
+};
+
+test("a queued opening is readable immediately without completing the worker's stages", () => {
+  const update = readUpdate({ ...queued, readyFields: { overview: true }, sectionNotesStatus: "READY" }, request);
+  assert.equal(update.status, "IN_PROGRESS");
+  assert.equal(update.overview, queued.overview);
+  assert.equal(update.sectionNotesStatus, "IN_PROGRESS");
+  assert.equal(update.readyFields, undefined);
+  assert.equal(queued.status, "PENDING");
+});
+
+test("incomplete, stale, retried, or unrelated queued messages never become a preview", () => {
+  assert.equal(readUpdate(null, request), undefined);
+  assert.equal(readUpdate({ ...queued, ownerUid: "other" }, request), undefined);
+  for (const change of [
+    { userId: "other" }, { storyId: "" }, { overview: " " }, { overview: 42 }, { stats: undefined },
+    { language: "en" }, { trackId: "different" }, { retrySectionNotes: true }, { overview: undefined },
+  ]) {
+    const update = readUpdate({ ...queued, ...change }, request);
+    assert.equal(update.status, "PENDING");
+    assert.equal(update.overview, undefined);
+  }
+});
+
+test("a normal worker event still publishes the full overview and the final receipt", () => {
+  const full = readUpdate({ ...queued, status: "IN_PROGRESS", overviewFull: "더 긴 개요", readyFields: { overview: true } }, request);
+  assert.equal(full.overviewFull, "더 긴 개요");
+  assert.equal(full.readyFields.overview, true);
+  const final = readUpdate({ ...queued, status: "FINISHED" }, request);
+  assert.equal(final.storyId, queued.storyId);
+  assert.equal(final.status, "FINISHED");
+  assert.equal(final.overview, undefined);
+});
+
+// Run the hook with a fake list and the Node test clock. Each render retains
+// refs, state, memoized callbacks and the previous cleanup for each effect.
+function trackingPlayer(t, opening = "waiting") {
+  const hooks = [];
+  const scrolls = [];
+  let cursor;
+  let index = 0;
+  let view;
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const changed = (old, next) => !old || next.some((value, i) => !Object.is(value, old[i]));
+  const react = {
+    useRef(value) { return hooks[cursor++] ??= { current: value }; },
+    useState(value) {
+      const state = react.useRef(value);
+      return [state.current, next => { state.current = typeof next === "function" ? next(state.current) : next; }];
+    },
+    useCallback(fn, deps) {
+      const memo = react.useRef();
+      if (changed(memo.current?.deps, deps)) memo.current = { fn, deps };
+      return memo.current.fn;
+    },
+    useEffect(effect, deps) {
+      const old = hooks[cursor];
+      if (changed(old?.deps, deps)) {
+        old?.cleanup?.();
+        hooks[cursor] = { deps, cleanup: effect() };
+      }
+      cursor++;
+    },
+  };
+  const useTracking = loadUtility("features/player/hooks/useTracking.ts", {
+    require: () => react, setTimeout, clearTimeout,
+  });
+  function render() {
+    cursor = 0;
+    view = useTracking(index, opening);
+  }
+  function unmount() { hooks.forEach(h => h.cleanup?.()); }
+  render();
+  view.listRef.current = { scrollToIndex: target => scrolls.push(target.index), scrollToOffset() {} };
+  view.handleViewableItemsChanged({ viewableItems: [{ index: 0 }] });
+  render();
+  return {
+    scrolls, unmount, get view() { return view; },
+    tick(ms) { t.mock.timers.tick(ms); render(); },
+    update(value, active = index) { opening = value; index = active; render(); },
+  };
+}
+
+test("newly generated text stays in view for five seconds and follows the latest lyric afterwards", t => {
+  const player = trackingPlayer(t);
+  player.tick(3000);
+  player.update("readable");
+  player.tick(2000);
+  player.update("none", 3); // completion does not interrupt or extend reading
+  assert.equal(player.view.showMoveToCurrent, true);
+  player.tick(2999);
+  assert.deepEqual(player.scrolls, []);
+  player.tick(1);
+  assert.deepEqual(player.scrolls, [3]);
+  assert.equal(player.view.showMoveToCurrent, false);
+});
+
+test("existing stories keep their 700ms follow behavior", t => {
+  const player = trackingPlayer(t, "none");
+  player.tick(699);
+  assert.deepEqual(player.scrolls, []);
+  player.tick(1);
+  assert.deepEqual(player.scrolls, [0]);
+  player.update("waiting", 1);
+  assert.deepEqual(player.scrolls, [0, 1]);
+});
+
+test("a slow or unavailable opening cannot hold playback indefinitely", t => {
+  const player = trackingPlayer(t);
+  player.tick(9999);
+  assert.deepEqual(player.scrolls, []);
+  player.tick(1);
+  assert.deepEqual(player.scrolls, [0]);
+  player.update("readable", 2);
+  assert.deepEqual(player.scrolls, [0, 2]);
+});
+
+test("expanding keeps the opening visible until a direct request to follow", t => {
+  const player = trackingPlayer(t, "readable");
+  player.tick(900);
+  player.view.handleExpand();
+  player.update("readable", 1);
+  player.tick(20000);
+  assert.deepEqual(player.scrolls, []);
+  player.view.handleMoveToCurrent();
+  player.tick(0);
+  assert.deepEqual(player.scrolls, [1]);
+});
+
+test("manual scroll cancels an opening hold and unmount cancels a failed scroll retry", t => {
+  const player = trackingPlayer(t);
+  player.tick(1300);
+  player.view.handleDrag();
+  player.update("readable", 2);
+  player.tick(20000);
+  assert.deepEqual(player.scrolls, []);
+  player.view.handleMoveToCurrent();
+  player.tick(0);
+  player.view.handleScrollToIndexFailed({ index: 2, averageItemLength: 40 });
+  player.unmount();
+  t.mock.timers.tick(2000);
+  assert.deepEqual(player.scrolls, [2]);
+});
