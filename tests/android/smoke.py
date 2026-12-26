@@ -177,7 +177,8 @@ def exercise_scroll():
             shell("input", "swipe", str(width // 2), str(height * 3 // 4),
                   str(width // 2), str(height // 3), "340")
         wait_for("알림 없이 연동", tap=True)
-    wait_for("My shadow waits by the railing", selected=True)
+    follow = "재생 중인 가사 따라가기"
+    wait_for(follow)
     pid = shell("pidof", APP)
 
     def check_focus():
@@ -185,12 +186,27 @@ def exercise_scroll():
         if APP + "/" not in focused or not pid or shell("pidof", APP) != pid:
             raise RuntimeError("Lymo lost focus or restarted during playback")
 
+    def read_follow():
+        check_focus()
+        switches = [n for n in nodes() if n.get("content-desc") == follow and n.get("checkable") == "true"]
+        if len(switches) != 1 or switches[0].get("checked") not in ("true", "false"):
+            raise RuntimeError("Expected one checkable follow switch in the live player")
+        return switches[0].get("checked") == "true"
+
+    def set_follow(wanted):
+        if read_follow() != wanted:
+            wait_for(follow, tap=True)
+            if read_follow() != wanted:
+                raise RuntimeError("Follow switch did not change state")
+
     def swipe(up, duration):
         check_focus()
         low, high = str(int(height * .785)), str(int(height * .23))
         start_y, end_y = (low, high) if up else (high, low)
         shell("input", "swipe", str(width // 2), start_y, str(width // 2), end_y, str(duration))
 
+    set_follow(True)
+    wait_for("My shadow waits by the railing", selected=True)
     clock(500, paused=False)
     wait_for("이모지 반응")
     for _ in range(3):
@@ -233,9 +249,8 @@ def exercise_scroll():
     # Follow can be suspended by a drag. Re-arm it before verifying two
     # distinct selected lines, so stale controls alone cannot pass the test.
     clock(0)
-    for _ in range(2):
-        check_focus()
-        wait_for("재생 중인 가사 따라가기", tap=True)
+    set_follow(False)
+    set_follow(True)
     wait_for("My shadow waits by the railing", selected=True)
     check_focus()
     clock(31000)
