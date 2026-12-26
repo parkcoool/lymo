@@ -199,6 +199,16 @@ test("Firebase rules and callables preserve owner boundaries and server-owned st
     const items = (await invoke("searchCatalog", { query, catalogOnly: true }, user)).result.items;
     assert.deepEqual(items.map(item => item.trackId), [target.id], query);
   }
+  // A short or empty second group should return unused capacity. This
+  // interior match only has a "the" prefix, after >240 such candidates.
+  const sparse = db.batch();
+  for (const ref of extra.slice(90)) sparse.delete(ref);
+  sparse.set(target, { ...summary, title: "The Blue", artists: ["Dusky"], searchTerms: catalogTerms("The Blue", ["Dusky"]) });
+  await sparse.commit();
+  for (const query of ["the sky", "sky the"]) {
+    const items = (await invoke("searchCatalog", { query, catalogOnly: true }, user)).result.items;
+    assert.deepEqual(items.map(item => item.trackId), [target.id], query);
+  }
   const tie = db.batch();
   for (const ref of extra) tie.delete(ref);
   const light = { ...summary, title: "첫별빛", artists: ["강"], searchTerms: catalogTerms("첫별빛", ["강"]) };

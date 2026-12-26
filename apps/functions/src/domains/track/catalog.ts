@@ -66,14 +66,29 @@ async function savedItems(query: string): Promise<CatalogItem[]> {
     }
     // A common word can consume the entire union. Give tied prefixes
     // separate quotas so "the" cannot crowd "sky" out of both passes.
-    // Use at most four parallel queries, 160 more reads in total. Start
-    // after the union to avoid re-reading the first 160 candidates.
+    // Start past the union. Share a budget of 160 returned documents
+    // between at most four queries. If a group runs out, spend its
+    // remaining slots on groups with more results.
     const count = Math.min(4, selective.length);
-    const groups = Array.from({ length: count }, (_, group) =>
-      selective.filter((_, index) => index % count === group));
-    const extra = await Promise.all(groups.map(keys =>
-      queryFor(keys).startAfter(cursor).limit(Math.floor(160 / count)).get()));
-    for (const batch of extra) append(batch.docs);
+    let groups = Array.from({ length: count }, (_, group) => ({
+      query: queryFor(selective.filter((_, index) => index % count === group)),
+      cursor,
+    }));
+    let remaining = 160;
+    while (groups.length && remaining && cards.size < 20) {
+      const batches = await Promise.all(groups.map(async (group, index) => {
+        const limit = Math.floor(remaining / groups.length) + Number(index < remaining % groups.length);
+        const batch = await group.query.startAfter(group.cursor).limit(limit).get();
+        return { group, limit, batch };
+      }));
+      groups = [];
+      for (const { group, limit, batch } of batches) {
+        append(batch.docs);
+        remaining -= batch.size;
+        if (batch.size === limit) groups.push({ query: group.query, cursor: batch.docs[batch.size - 1] });
+      }
+      groups = groups.slice(0, remaining);
+    }
     break;
   }
   return [...cards.values(), ...partial.values()].slice(0, 20);

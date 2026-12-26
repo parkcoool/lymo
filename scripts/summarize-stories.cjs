@@ -40,8 +40,11 @@ function summarize(trials) {
       if (!validMs(row.elapsedMs) || (row.opening?.available && !validMs(row.opening.elapsedMs))) {
         throw new Error("Missing or invalid measurement");
       }
-      const complete = !row.error && !!row.story;
-      const failed = complete ? Object.entries(checkStory(fixture, row.story))
+      const checks = !row.error && row.story ? checkStory(fixture, row.story) : null;
+      // A partial result is still useful for diagnostics. Include only
+      // finished lyric, overview and section stages in finish timings.
+      const complete = checks?.allLines && checks.sections && row.story.overview?.trim();
+      const failed = checks ? Object.entries(checks)
         .filter(([, ok]) => !ok).map(([key]) => key) : ["generation"];
       for (const key of failed) failures[key] = (failures[key] ?? 0) + 1;
       for (const call of row.calls ?? []) {

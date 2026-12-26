@@ -89,6 +89,12 @@ test("offline reports keep failure counts, separate opening timings and exclude 
   again.results[0].opening = { available: false, elapsedMs: 3500 };
   again.results[0].story.generation.wordNotes.skipped = true;
   const failure = { ...trial, results: [{ id: "cinder", lines: 8, error: "private failure", elapsedMs: 30000 }] };
+  const partial = structuredClone(trial);
+  partial.results[0].story.sectionNotesStatus = "FAILED";
+  const missingSections = summarize([partial]);
+  assert.deepEqual(missingSections.failures, { sections: 1 });
+  assert.equal(missingSections.completed, 0);
+  assert.deepEqual(missingSections.finishMs, { samples: 0 });
   const data = summarize([trial, again, failure]);
   assert.deepEqual(data.failures, { glossaryCompleted: 1, generation: 1 });
   assert.deepEqual([data.samples, data.completed, data.allChecksPassed], [3, 2, 1]);
