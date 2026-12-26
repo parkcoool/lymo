@@ -110,6 +110,16 @@ export function catalogQuery(query: string) {
       prefixes.add(side); // Older summaries have only the literal key.
     }
   }
+  // Use the actual labels for ranking. The bounded index may contain a
+  // different matching key when a long title leaves no space for an artist.
+  const startsWithWord = (title: string, artists: string[]) => {
+    if (!longest) return true;
+    const { titles, guests } = catalogCredits(title, artists);
+    return [...titles, ...artists, ...guests].some(label => {
+      const parts = catalogWords(label);
+      return parts.some(word => word.startsWith(longest)) || parts.join("").startsWith(longest);
+    });
+  };
   const matches = (title: string, artists: string[]) => {
     const { titles, guests } = catalogCredits(title, artists);
     const names = [...titles, ...artists, ...guests];
@@ -137,7 +147,7 @@ export function catalogQuery(query: string) {
       exacts.some(key => catalogTerms(title, artists).includes(key)));
   };
   return { exact, prefix, exacts: [...new Set(exacts)].slice(0, 30),
-    prefixes: [...prefixes].slice(0, 30), hasSymbol: !!(literal || edge), matches };
+    prefixes: [...prefixes].slice(0, 30), hasSymbol: !!(literal || edge), startsWithWord, matches };
 }
 
 export function catalogTerms(title: string, artists: string[]) {

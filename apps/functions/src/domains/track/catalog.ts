@@ -22,7 +22,7 @@ async function savedItems(query: string): Promise<CatalogItem[]> {
   const search = catalogQuery(query);
   const summary = admin.firestore().collection("trackSummaries");
   const queryFor = (terms: string[]) => summary.where("searchTerms", "array-contains-any", terms)
-    .select("searchTerms", "title", "artists", "album", "albumArt", "durationInSeconds", "lyricsTiming", "lineCount", "firstLineAt");
+    .select("title", "artists", "album", "albumArt", "durationInSeconds", "lyricsTiming", "lineCount", "firstLineAt");
   const exact = queryFor(search.exacts).limit(20).get();
   // Firestore deduplicates documents that match more than one key in
   // array-contains-any. Query the union once, including interior pairs.
@@ -39,11 +39,11 @@ async function savedItems(query: string): Promise<CatalogItem[]> {
       if (!parsed.success || !TrackIdSchema.safeParse(doc.id).success) continue;
       const { title, artists, album, albumArt, durationInSeconds, lyricsTiming } = parsed.data;
       if (!search.matches(title, artists)) continue;
-      const { lineCount, firstLineAt, searchTerms } = row;
+      const { lineCount, firstLineAt } = row;
       const hasTiming = lyricsTiming !== "plain" && Number.isFinite(firstLineAt) && firstLineAt >= 0;
       // A full name wins over a prefix, and a prefix over an interior
       // fragment, independent of their relative IDs in the index.
-      const preferred = exactMatch || !selective || (Array.isArray(searchTerms) && searchTerms.includes(selective));
+      const preferred = exactMatch || search.startsWithWord(title, artists);
       const results = preferred ? cards : partial;
       results.set(doc.id, {
         source: "saved", trackId: doc.id, title, artists, album, albumArt: thumbnail(albumArt),
@@ -64,7 +64,7 @@ async function savedItems(query: string): Promise<CatalogItem[]> {
     append(page.docs);
     if (cards.size >= 20 || page.size < 40) break;
     pages++;
-    if (pages === 4 || (pass === broad && cards.size + partial.size >= 20)) {
+    if (pages === 4 || (pass === broad && selective && cards.size + partial.size >= 20)) {
       if (pass !== broad || !selective) break;
       pass = queryFor([selective]);
       pages = 0;

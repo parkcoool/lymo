@@ -128,6 +128,18 @@ test("partial title and artist candidates work in either order, including the pr
   assert.deepEqual(many.prefixes, catalogQuery(names.reverse().join(" ")).prefixes);
 });
 
+test("ranking considers real words and compact names even with symbol credits and a truncated index", () => {
+  for (const q of ["사랑", "사랑 !!!", "!!! 사랑"]) {
+    const search = catalogQuery(q);
+    assert.equal(search.startsWithWord("첫사랑", ["!!!"]), false);
+    assert.equal(search.startsWithWord("사 랑 해", ["!!!"]), true);
+    assert.equal(search.startsWithWord("첫사랑", ["!!!", "사랑해"]), true);
+  }
+  const crowded = Array.from({ length: 18 }, (_, i) => i + "abcdefghijk").join(" ") + " 첫사랑";
+  assert.equal(catalogTerms(crowded, ["사랑해"]).includes("사랑"), false);
+  assert.equal(catalogQuery("사랑").startsWithWord(crowded, ["사랑해"]), true);
+});
+
 test("a CJK fragment narrows the index while the complete text still filters results", () => {
   for (const [title, part] of [["달빛산책", "빛산책"], ["雨の帰り道", "帰り"], ["朝のコーヒー", "コーヒー"], ["暮色中的湖水", "中的湖"]]) {
     const keys = catalogTerms(title, ["Team"]);

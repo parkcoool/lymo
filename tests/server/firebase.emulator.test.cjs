@@ -200,19 +200,21 @@ test("Firebase rules and callables preserve owner boundaries and server-owned st
     assert.deepEqual(items.map(item => item.trackId), [walk.id], query);
   }
   // An interior fragment must not displace an exact name or a leading
-  // match, whether they occur on the first page or beyond the page limit.
+  // match, whether they occur on the first page or near the end.
   const order = db.batch();
-  const titles = [...noisy, target, walk];
+  const titles = [...noisy.slice(0, 90), target, walk];
   for (const [i, ref] of titles.entries()) {
     const title = ref === walk ? "사랑" : ref === target ? "사랑해" : i === 0 ? "사랑으로" : "첫사랑" + i;
-    order.set(ref, { ...summary, title, artists: ["강"], searchTerms: catalogTerms(title, ["강"]) });
+    order.set(ref, { ...summary, title, artists: ["!!!"], searchTerms: catalogTerms(title, ["!!!"]) });
   }
   await order.commit();
-  const ordered = (await invoke("searchCatalog", { query: "사랑", catalogOnly: true }, user)).result.items;
-  assert.equal(ordered.length, 20);
-  assert.deepEqual(ordered.slice(0, 3).map(item => item.title), ["사랑", "사랑으로", "사랑해"]);
+  for (const query of ["사랑", "사랑 !!!", "!!! 사랑"]) {
+    const ordered = (await invoke("searchCatalog", { query, catalogOnly: true }, user)).result.items;
+    assert.equal(ordered.length, 20);
+    assert.deepEqual(ordered.slice(0, 3).map(item => item.title), ["사랑", "사랑으로", "사랑해"], query);
+  }
   const cleanup = db.batch();
-  for (const ref of titles) cleanup.delete(ref);
+  for (const ref of [...noisy, target, walk]) cleanup.delete(ref);
   await cleanup.commit();
   const symbol = db.doc("trackSummaries/symbol-only-label");
   await symbol.set({ ...summary, title: "+", artists: ["!!!"], searchTerms: catalogTerms("+", ["!!!"]) });
