@@ -1,14 +1,14 @@
-import type { Track } from "@lymo/schemas/doc";
 import {
   collection,
   getDocs,
   limit,
   orderBy,
   query,
-  type FirebaseFirestoreTypes,
 } from "@react-native-firebase/firestore";
 
 import firestore from "@/core/firestore";
+
+import readTrackCards from "./readTrackCards";
 
 export default async function getPopularTracks() {
   const trackCollectionRef = collection(firestore, "trackSummaries");
@@ -19,7 +19,5 @@ export default async function getPopularTracks() {
     orderBy("createdAt", "asc"),
     limit(20)
   );
-  const trackDocs = (await getDocs(q)) as FirebaseFirestoreTypes.QuerySnapshot<Omit<Track, "lyrics">>;
-  const result = trackDocs.docs.map((doc) => ({ ...doc.data(), id: doc.id }));
-  return result;
+  return readTrackCards((await getDocs(q)).docs);
 }

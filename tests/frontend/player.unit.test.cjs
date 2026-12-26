@@ -630,3 +630,17 @@ test("damaged preferences do not block startup or restore consent from JSON", ()
   assert.equal(settings.notificationFrequency, undefined);
   assert.equal(readStoredSetting('{"sync":{"overflow":1e400}}').sync.size, 0);
 });
+
+test("home skips damaged summaries but distinguishes a failed list from an empty one", () => {
+  const readCards = loadUtility("entities/home/api/readTrackCards.ts", {
+    require: () => require("../../apps/functions/lib/packages/schemas/src/doc.js"),
+  });
+  const broken = { id: "bad", data: () => ({ title: {}, artists: 2, albumArt: false }) };
+  const ok = { id: "ok", data: () => ({ title: "Demo", artists: ["A"], albumArt: "", unused: 2 }) };
+  const cards = readCards([broken, ok]);
+  assert.equal(cards.length, 1);
+  assert.equal(cards[0].id, "ok");
+  assert.equal(cards[0].unused, undefined);
+  assert.equal(readCards([]).length, 0);
+  assert.throws(() => readCards([broken]), /곡 목록/);
+});

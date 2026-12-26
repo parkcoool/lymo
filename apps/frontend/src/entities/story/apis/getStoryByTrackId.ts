@@ -1,4 +1,4 @@
-import type { Story } from "@lymo/schemas/doc";
+import { StorySchema } from "@lymo/schemas/doc";
 import { Language } from "@lymo/schemas/shared";
 import {
   collection,
@@ -6,7 +6,6 @@ import {
   limit,
   query,
   where,
-  type FirebaseFirestoreTypes,
 } from "@react-native-firebase/firestore";
 
 import firestore from "@/core/firestore";
@@ -25,11 +24,7 @@ export default async function getStoryByTrackId({ trackId, language }: GetStoryB
     limit(1)
   );
 
-  const storyDoc = (await getDocs(q)).docs[0] as
-    | FirebaseFirestoreTypes.QueryDocumentSnapshot<Story>
-    | undefined;
-  const data = storyDoc?.data();
-
-  if (!data || !storyDoc) return null;
-  return { id: storyDoc.id, data };
+  const [storyDoc] = (await getDocs(q)).docs;
+  if (!storyDoc) return null;
+  return { id: storyDoc.id, data: StorySchema.parse(storyDoc.data()) };
 }
