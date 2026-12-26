@@ -12,7 +12,7 @@
     "build": "npm run build --ws --if-present",
     "be:start": "firebase emulators:start",
     "be:dev": "concurrently \"npm run build:watch --workspace=@lymo/functions\" \"firebase emulators:start --import=./dev-data --export-on-exit=./dev-data\"",
-    "be:deploy": "npm run deploy --workspace=@lymo/functions",
+    "be:deploy": "node scripts/deploy-functions.mjs",
     "fe:start": "npm run start --workspace=@lymo/frontend",
     "fe:start:prod": "npm run start --workspace=@lymo/frontend -- --no-dev",
     "lint": "eslint apps/frontend apps/functions packages/schemas --max-warnings 0",

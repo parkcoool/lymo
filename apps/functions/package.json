@@ -3,7 +3,7 @@
   "scripts": {
     "build": "tsc && tsc-alias",
     "build:watch": "concurrently \"tsc -w\" \"tsc-alias -w\"",
-    "deploy": "firebase deploy --only functions",
+    "deploy": "node ../../scripts/deploy-functions.mjs",
     "genkit:start": "npx --yes genkit-cli@1.45.0 start -- tsx --watch src/genkit.dev.ts",
     "typecheck": "tsc --noEmit",
     "verify:load": "node -e \"require('./')\""

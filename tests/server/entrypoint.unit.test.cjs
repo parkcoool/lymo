@@ -31,3 +31,22 @@ test("the separate development entry registers all eight Genkit flows", async ()
     "/flow/retrieveTrack", "/flow/retrieveTrackNoti",
   ]);
 });
+
+test("deploy targets explicitly name the current handlers and omit legacy and extension functions", () => {
+  const { spawnSync } = require("node:child_process");
+  const script = require("node:path").resolve(__dirname, "../../scripts/deploy-functions.mjs");
+  const run = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: "utf8" });
+  const targets = (...args) => {
+    const result = run("--list", ...args);
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.trim().split(",").sort();
+  };
+  const handlers = require("../../apps/functions");
+  assert.deepEqual(targets(), Object.keys(handlers).map(name => "functions:default:" + name).sort());
+  assert.deepEqual(targets("--prepare"), [
+    "functions:default:backfillTrackSummaries", "functions:default:retrieveTrackNotiV2",
+    "functions:default:retrieveTrackV2", "functions:default:syncTrackSummary",
+  ]);
+  assert.notEqual(run().status, 0);
+  assert.notEqual(run("--force").status, 0);
+});

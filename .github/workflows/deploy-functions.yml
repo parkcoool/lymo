@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - "apps/functions/**"
+      - "scripts/deploy-functions.mjs"
       - "packages/schemas/**"
       - "firestore.rules"
       - "firestore.indexes.json"
@@ -66,11 +67,8 @@ jobs:
             npm exec -- firebase deploy --project "$project" --only "$1" --non-interactive
           }
 
-          lookup=functions:default:retrieveTrackV2,functions:default:retrieveTrackNotiV2
-          summaries=functions:default:backfillTrackSummaries,functions:default:syncTrackSummary
-          stories=functions:default:requestStory,functions:default:processStoryRequest
-          social=functions:default:setFavorite,functions:default:recordStoryView,functions:default:createReaction
-          maintenance=functions:default:maintainStoryRequests,functions:default:cleanExpiredServerData
+          active=$(node scripts/deploy-functions.mjs --list)
+          initial=$(node scripts/deploy-functions.mjs --list --prepare)
           rules=firestore:rules,database
 
           case "$DEPLOY_SCOPE" in
@@ -84,17 +82,17 @@ jobs:
 
           case "$DEPLOY_SCOPE" in
             prepare-upgrade)
-              deploy "$lookup,$summaries,firestore:indexes"
+              deploy "$initial,firestore:indexes"
               ;;
             cutover-upgrade)
               deploy "$rules"
-              deploy "$lookup,$summaries,$stories,$social,$maintenance"
+              deploy "$active"
               ;;
             rules)
               deploy "$rules"
               ;;
             all)
-              deploy "$lookup,$summaries,$stories,$social,$maintenance,$rules,firestore:indexes"
+              deploy "$active,$rules,firestore:indexes"
               ;;
             *)
               exit 1
