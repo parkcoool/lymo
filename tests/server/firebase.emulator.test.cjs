@@ -586,3 +586,34 @@ test("three simultaneous visitors reserve a single private opening, even across 
     assert.equal(sharing, 1);
     assert.equal((await second.ref.get()).val().overview, sentence);
   });
+
+test("manual versions stay separate from automatic lookup and survive a second selection", async t => {
+  const admin = require("firebase-admin");
+  const defaultApp = admin.initializeApp({ projectId, databaseURL });
+  t.after(() => defaultApp.delete());
+  const { createSelectedTrack } = require("../../apps/functions/lib/apps/functions/src/shared/tools/createTrackDoc");
+  const { findRecording } = require("../../apps/functions/lib/apps/functions/src/shared/tools/resolveTrack");
+  const db = defaultApp.firestore();
+  const title = "두 가지 리듬";
+  const artist = "짧은 산책";
+  const base = { title, artists: [artist], album: "첫 앨범", albumArt: "", durationInSeconds: 132, publishedAt: null,
+    createdAt: new Date().toISOString(), storyCount: 0, stats: { viewCount: 0, favoriteCount: 0 } };
+  const record = { ...base, lyrics: { lrclib: [{ start: 1, end: 3, text: "첫 가사" }] } };
+  const second = { ...base, album: "둘째 앨범", lyrics: { lrclib: [{ start: 3, end: 5, text: "둘째 가사" }] } };
+  const [first, selected, alsoSelected] = await Promise.all([
+    createSelectedTrack(555, "b".repeat(64), record),
+    createSelectedTrack(556, "d".repeat(64), second),
+    createSelectedTrack(556, "d".repeat(64), second),
+  ]);
+  assert.notEqual(first.id, selected.id);
+  assert.equal(selected.id, alsoSelected.id);
+  assert.equal(selected.data.album, "둘째 앨범");
+  assert.equal(selected.data.lyrics.lrclib[0].start, 3);
+  assert.equal(await findRecording({ title, artist, durationInSeconds: 132 }), null);
+  const summary = (await db.doc("trackSummaries/" + selected.id).get()).data();
+  assert.equal("lyrics" in summary, false);
+  assert.ok(summary.searchTerms.includes("=두가지리듬짧은산책"));
+  const user = await anonUser();
+  const { result } = await invoke("searchCatalog", { query: artist + " " + title, catalogOnly: true }, user);
+  assert.deepEqual(result.items.map(i => i.trackId).sort(), [selected.id, first.id].sort());
+});

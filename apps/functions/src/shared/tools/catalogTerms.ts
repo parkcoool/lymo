@@ -5,7 +5,15 @@ export function catalogWords(text: string) {
 }
 
 export function catalogTerms(title: string, artists: string[]) {
-  const terms = new Set<string>();
+  const titleKey = catalogWords(title.slice(0, 240)).join("");
+  // Full-title and artist combinations still find a recording when the
+  // most common word alone fills many pages.
+  const terms = new Set<string>(["=" + titleKey]);
+  for (const artist of [artists.slice(0, 8).join(" "), ...artists.slice(0, 8)]) {
+    const artistKey = catalogWords(artist.slice(0, 240)).join("");
+    terms.add("=" + titleKey + artistKey);
+    terms.add("=" + artistKey + titleKey);
+  }
   const words = [title, ...artists.slice(0, 8)].flatMap(label => {
     const parts = catalogWords(label.slice(0, 240));
     return [...parts, parts.join("")];

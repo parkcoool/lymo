@@ -30,3 +30,18 @@ export async function createTrackDoc(trackId: string, candidate: Track) {
     return { id: trackId, data: track };
   });
 }
+
+// Keep listener choices separate from the automatic recording index. Even
+// identical titles, artists and durations may have different words or timing.
+export async function createSelectedTrack(providerId: number, fingerprint: string, candidate: Track) {
+  const id = `choice-${providerId}-${fingerprint}`;
+  const db = admin.firestore();
+  const ref = db.collection("tracks").doc(id);
+  return db.runTransaction(async tx => {
+    const existing = (await tx.get(ref)).data();
+    if (existing) return { id, data: TrackSchema.parse(existing) };
+    tx.create(ref, candidate);
+    tx.set(db.collection("trackSummaries").doc(id), trackSummary(candidate));
+    return { id, data: candidate };
+  });
+}

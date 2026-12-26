@@ -60,6 +60,7 @@ async function fetchPage(url: URL) {
   });
   if (!response.ok) {
     await response.body?.cancel();
+    if (response.status === 404 && url.pathname.startsWith("/api/get/")) return null;
     if (response.status >= 500 || response.status === 408) throw new TemporaryFailure();
     throw new Error(`LRCLib search failed: ${response.status}`);
   }
@@ -128,7 +129,7 @@ function records(candidates: unknown) {
 
 // Automatic matches require complete credits and version labels. The scorer
 // accepts punctuation, width and featuring variations only in its exact tier.
-export function chooseDirectTrack(candidates: unknown, input: TrackSearch) {
+function directResult(candidates: unknown, input: TrackSearch) {
   const score = recordingScorer(input);
   const matches = records(candidates).flatMap(item => {
     const match = readCandidate(item, false);
@@ -143,13 +144,19 @@ export function chooseDirectTrack(candidates: unknown, input: TrackSearch) {
   if (!best) return null;
   // Equal evidence for genuinely different results requires a listener choice.
   if (matches.some(other => other.rank === best.rank && (other.match.id !== best.match.id ||
-    JSON.stringify(other.match.lyrics) !== JSON.stringify(best.match.lyrics)))) return null;
+    JSON.stringify(other.match.lyrics) !== JSON.stringify(best.match.lyrics)))) return "ambiguous" as const;
   return best.match;
+}
+
+export function chooseDirectTrack(candidates: unknown, input: TrackSearch) {
+  const result = directResult(candidates, input);
+  return result === "ambiguous" ? null : result;
 }
 
 export async function searchDirectTrack(input: TrackSearch) {
   if (isDemoFunctionsEmulator) return null;
-  const first = chooseDirectTrack(await fetchCandidates(input.title, input.artist), input);
+  const first = directResult(await fetchCandidates(input.title, input.artist), input);
+  if (first === "ambiguous") return null;
   if (first) return first;
   // Credit punctuation often differs across catalogs. Only broaden the query,
   // never the final comparison, and never retry a rejected or timed-out search.
@@ -163,9 +170,11 @@ export async function searchDirectTrack(input: TrackSearch) {
 function manualItem(match: NonNullable<ReturnType<typeof readCandidate>>): CatalogItem | undefined {
   if (!match.providerId) return;
   const { title, artists, album, albumArt, durationInSeconds } = match.fields;
-  const fingerprint = documentKey(match.providerId, title, artists[0], album ?? "", durationInSeconds, Number(match.timed));
+  const fingerprint = documentKey(match.providerId, title, artists[0], album ?? "", durationInSeconds,
+    Number(match.timed), JSON.stringify(match.lyrics));
   return {
     source: "lrclib", title, artists, album, albumArt, durationInSeconds, timed: match.timed,
+    lineCount: match.lyrics.length, firstLineAt: match.timed ? match.lyrics[0].start : null,
     selection: { providerId: match.providerId, fingerprint },
   };
 }

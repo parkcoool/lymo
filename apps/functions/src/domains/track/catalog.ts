@@ -14,10 +14,7 @@ import { HttpsError, onCall } from "firebase-functions/https";
 import { fetchSelection, searchCatalogProvider } from "@/integrations/lrclib/tools/searchLRCLib";
 import { authenticatedInput, enforceAppCheck, takeQuota } from "@/shared/http/callable";
 import { catalogWords } from "@/shared/tools/catalogTerms";
-import { createTrackDoc } from "@/shared/tools/createTrackDoc";
-import { getTrackDoc } from "@/shared/tools/getTrackDoc";
-import { providerSearch } from "@/shared/tools/recordingIndex";
-import { findRecording } from "@/shared/tools/resolveTrack";
+import { createSelectedTrack } from "@/shared/tools/createTrackDoc";
 
 const HOUR = 3_600_000;
 
@@ -26,20 +23,34 @@ async function savedItems(query: string): Promise<CatalogItem[]> {
   if (!words.length) return [];
   const longest = words.reduce((best, word) => word.length > best.length ? word : best);
   const prefix = Array.from(longest).slice(0, 12).join("");
-  const page = await admin.firestore().collection("trackSummaries")
-    .where("searchTerms", "array-contains", prefix).limit(40)
-    .select("title", "artists", "album", "albumArt", "durationInSeconds", "lyricsTiming").get();
-  return page.docs.flatMap(doc => {
-    const parsed = cardFields.safeParse(doc.data());
-    if (!parsed.success || !TrackIdSchema.safeParse(doc.id).success) return [];
-    const { title, artists, album, albumArt, durationInSeconds, lyricsTiming } = parsed.data;
-    const text = catalogWords([title, ...artists].join(" ")).join("");
-    if (!words.every(word => text.includes(word))) return [];
-    return [{
-      source: "saved" as const, trackId: doc.id, title, artists, album, albumArt: thumbnail(albumArt),
-      durationInSeconds, timed: lyricsTiming !== "plain",
-    }];
-  }).slice(0, 20);
+  const summary = admin.firestore().collection("trackSummaries");
+  const queryFor = (term: string) => summary.where("searchTerms", "array-contains", term)
+    .select("title", "artists", "album", "albumArt", "durationInSeconds", "lyricsTiming");
+  const exact = queryFor("=" + words.join("")).limit(20).get();
+  const broad = queryFor(prefix).limit(40);
+  const [matches, first] = await Promise.all([exact, broad.get()]);
+  const cards = new Map<string, CatalogItem>();
+  const append = (docs: typeof matches.docs) => {
+    for (const doc of docs) {
+      const parsed = cardFields.safeParse(doc.data());
+      if (cards.has(doc.id) || !parsed.success || !TrackIdSchema.safeParse(doc.id).success) continue;
+      const { title, artists, album, albumArt, durationInSeconds, lyricsTiming } = parsed.data;
+      const text = catalogWords([title, ...artists].join(" ")).join("");
+      if (!words.every(word => text.includes(word))) continue;
+      cards.set(doc.id, {
+        source: "saved", trackId: doc.id, title, artists, album, albumArt: thumbnail(albumArt),
+        durationInSeconds, timed: lyricsTiming !== "plain",
+      });
+    }
+  };
+  append(matches.docs);
+  let page = first;
+  for (let i = 0; i < 4; i++) {
+    append(page.docs);
+    if (cards.size >= 20 || page.size < 40 || i === 3) break;
+    page = await broad.startAfter(page.docs[page.size - 1]).get();
+  }
+  return [...cards.values()].slice(0, 20);
 }
 
 const cardFields = TrackSummarySchema.pick({
@@ -53,8 +64,7 @@ function thumbnail(value: string) {
 export function mergeResults(saved: CatalogItem[], provider: CatalogItem[]) {
   const seen = new Set<string>();
   return [...saved, ...provider].filter(item => {
-    const key = JSON.stringify([item.title, item.artists, item.album, item.durationInSeconds, item.timed])
-      .normalize("NFKC").toLowerCase();
+    const key = item.source === "saved" ? "track:" + item.trackId : "provider:" + item.selection.providerId;
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
@@ -88,13 +98,10 @@ export const openCatalogTrack = onCall({ enforceAppCheck }, async (request): Pro
   if (!match) throw new HttpsError("not-found", "곡 정보가 바뀌었어요. 다시 검색해 주세요.");
   // A manual opening never writes the phone's MediaSession cache. A choice
   // from the catalog is not proof that these lyrics match the current session.
-  const saved = match.timed
-    ? await findRecording(providerSearch(match.fields)) : await getTrackDoc({ trackId: match.id });
-  if (saved) return { trackId: saved.id, timed: saved.data.lyricsTiming !== "plain" };
   const data = TrackSchema.parse({
     ...match.fields, lyrics: { lrclib: match.lyrics },
     createdAt: new Date().toISOString(), stats: { favoriteCount: 0, viewCount: 0 }, storyCount: 0,
   });
-  const track = await createTrackDoc(match.id, data);
+  const track = await createSelectedTrack(input.providerId, input.fingerprint, data);
   return { trackId: track.id, timed: track.data.lyricsTiming !== "plain" };
 });

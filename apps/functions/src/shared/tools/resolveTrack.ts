@@ -35,7 +35,7 @@ async function existingRecording(input: TrackSearch, indexed: IndexResult) {
   const score = recordingScorer(input);
   const ranks = new Map<string, number>();
   for (const doc of candidates) {
-    if (ranks.has(doc.id)) continue;
+    if (doc.id.startsWith("choice-") || ranks.has(doc.id)) continue;
     const parsed = fields.safeParse(doc.data());
     if (!parsed.success || !TrackIdSchema.safeParse(doc.id).success) continue;
     const { title, artists, durationInSeconds } = parsed.data;

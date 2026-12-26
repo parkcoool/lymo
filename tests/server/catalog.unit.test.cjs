@@ -29,13 +29,13 @@ test("only validated metadata leaves search, selection re-reads the exact provid
   });
   const { fingerprint } = choice.selection;
   assert.equal((await fetchSelection(147, fingerprint)).lyrics.length, 2);
-  for (const change of [{ id: 133 }, { duration: 124 }, { name: "다른 곡" },
+  for (const change of [{ id: 133 }, { syncedLyrics: "[00:03]다른 시간" }, { duration: 124 }, { name: "다른 곡" },
     { artistName: "다른 사람" }, { syncedLyrics: null }]) {
     network.mock.mockImplementation(async () => Response.json({ ...sample, ...change }));
     assert.equal(await fetchSelection(147, fingerprint), null);
   }
   assert.equal(await fetchSelection(-4, "ignored"), null);
-  assert.equal(network.mock.callCount(), 6);
+  assert.equal(network.mock.callCount(), 7);
 });
 
 test("plain-only results are readable, never auto-synchronized and never presented as timed", async t => {
@@ -65,9 +65,11 @@ test("catalog omits unavailable, overlong, bogus or non-selectable items", () =>
 test("stored recordings come first, and timing, editions and duration remain distinct", () => {
   const [match] = catalogChoices([sample]);
   const saved = { ...match, source: "saved", trackId: "abc" };
-  assert.deepEqual(mergeResults([saved], [match]), [saved]);
-  assert.equal(mergeResults([saved], [match, { ...match, timed: false },
-    { ...match, title: match.title + " Live" }, { ...match, durationInSeconds: 180 }]).length, 4);
+  assert.deepEqual(mergeResults([saved], [match, match]), [saved, match]);
+  const variants = catalogChoices([sample, { ...sample, id: 150, syncedLyrics: "[00:08]다른 가사" }]);
+  assert.equal(mergeResults([saved], variants).length, 3);
+  assert.equal(variants[1].firstLineAt, 8);
+  assert.equal(variants[0].lineCount, 2);
 });
 
 test("automatic fallback reconciles featuring fields and punctuation, never guesses a different edition", () => {
@@ -106,4 +108,26 @@ test("public search tokens are bounded and normalize case, width, spacing and Ha
   assert.equal(CatalogSearchInputSchema.safeParse({ query: " hello " }).data.query, "hello");
   for (const query of [" ", "x".repeat(121), "a\nb"]) assert.equal(CatalogSearchInputSchema.safeParse({ query }).success, false);
   assert.equal(CatalogSelectionSchema.safeParse({ providerId: 147, fingerprint: "f".repeat(64), lyrics: "no" }).success, false);
+});
+
+test("a provider removal is distinct from temporary service failure", async t => {
+  const fetch = t.mock.method(globalThis, "fetch", async () => new Response(null, { status: 404 }));
+  assert.equal(await fetchSelection(145, "ignored"), null);
+  fetch.mock.mockImplementation(async () => new Response(null, { status: 429 }));
+  await assert.rejects(fetchSelection(145, "ignored"), /429/);
+});
+
+test("a second spelling cannot break a tie between conflicting timed results", async t => {
+  const credit = { ...request, title: request.title + " (feat. 해)" };
+  const one = { ...sample, name: credit.title };
+  const two = { ...one, id: 149, syncedLyrics: "[00:04]다른 시간" };
+  const fetch = t.mock.method(globalThis, "fetch", async () => Response.json([one, two]));
+  assert.equal(await searchDirectTrack(credit), null);
+  assert.equal(fetch.mock.callCount(), 1);
+});
+
+test("exact title and artist are indexed together in either order", () => {
+  const terms = catalogTerms("비 오는 오후", ["작은 우산"]);
+  assert.ok(terms.includes("=비오는오후작은우산"));
+  assert.ok(terms.includes("=작은우산비오는오후"));
 });

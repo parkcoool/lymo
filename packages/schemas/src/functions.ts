@@ -129,7 +129,10 @@ const CatalogMetadataSchema = z.object({
 });
 export const CatalogItemSchema = z.discriminatedUnion("source", [
   CatalogMetadataSchema.extend({ source: z.literal("saved"), trackId: TrackIdSchema }),
-  CatalogMetadataSchema.extend({ source: z.literal("lrclib"), selection: CatalogSelectionSchema }),
+  CatalogMetadataSchema.extend({
+    source: z.literal("lrclib"), selection: CatalogSelectionSchema,
+    lineCount: z.number().int().positive(), firstLineAt: z.number().nonnegative().nullable(),
+  }),
 ]);
 export type CatalogItem = z.infer<typeof CatalogItemSchema>;
 export const CatalogSearchOutputSchema = z.object({
