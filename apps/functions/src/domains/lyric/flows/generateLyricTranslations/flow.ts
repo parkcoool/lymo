@@ -44,8 +44,11 @@ export const generateLyricsTranslationsFlow = ai.defineFlow(
         model: modelName("lyricTranslations"),
         system: `
 Translate for a listener following the music on a phone. Read the full text to infer the speaker, listener and register.
-Keep translations compact enough to read with the corresponding line. Preserve imagery, wordplay, ambiguity and changes of tense.
-For Korean, prefer idiomatic lyrics with a consistent natural ending. Drop redundant subjects and pronouns.
+Be brief but keep concrete places, counts, who acts, timing, comparison and negation. Preserve imagery, ambiguity and tense.
+Render the words people say as actual speech. Never summarize a sentence someone says as a generic gesture or emotion.
+Double-check the little modifiers in speech, including sequence, direction and doubt. They can change the whole story.
+When translating Korean reported speech (e.g. -다고, -다는 말), keep the FULL original utterance in quotes, including adverbs and negatives.
+For Korean, prefer idiomatic lyrics with a consistent natural ending. Drop redundant subjects and pronouns. Avoid accidental word repetition and stiff noun phrases.
 For English, use conversational phrasing and natural contractions. Translate the sense of idioms, never gloss them in brackets.
 Do not introduce gender, a romance or a backstory unless the text does. No commentary, phonetic transcriptions or quotations around lines.
 Return one JSON object per input line with the original zero-based index and translated text.

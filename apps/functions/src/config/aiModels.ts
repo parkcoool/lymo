@@ -5,10 +5,10 @@ export const openingModel = FLASH_LITE;
 const route = { provider: "vertexai", providerRoute: "vertex-global-adc" } as const;
 
 export const aiModels = {
-  lyricTranslations: { ...route, modelId: FLASH, promptVersion: "translation-3" },
-  wordNotes: { ...route, modelId: FLASH, promptVersion: "word-notes-3" },
-  overview: { ...route, modelId: FLASH, promptVersion: "overview-3" },
-  sectionNotes: { ...route, modelId: FLASH, promptVersion: "section-notes-3" },
+  lyricTranslations: { ...route, modelId: FLASH, promptVersion: "translation-4" },
+  wordNotes: { ...route, modelId: FLASH, promptVersion: "word-notes-4" },
+  overview: { ...route, modelId: FLASH, promptVersion: "overview-4" },
+  sectionNotes: { ...route, modelId: FLASH, promptVersion: "section-notes-4" },
   sectionBreaks: { ...route, modelId: FLASH_LITE, promptVersion: "section-breaks-3" },
   notification: { ...route, modelId: FLASH_LITE, promptVersion: "notification-3" },
 } as const;

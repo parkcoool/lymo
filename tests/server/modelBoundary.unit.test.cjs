@@ -185,6 +185,9 @@ test("a failed prose request switches to a fast ungrounded retry with explicit p
     assert.equal(requests.at(offset - 1).model, "vertexai/gemini-3.8-flash");
     assert.equal(retry.model, "vertexai/gemini-3.5-flash-lite");
     assert.equal(retry.config.googleSearchRetrieval, undefined);
+    assert.equal(retry.output.format, "json");
+    if (key === "overview") assert.equal(retry.output.jsonSchema.properties.interpretation.type, "string");
+    else assert.equal(retry.output.jsonSchema.minItems, 1);
     assert.equal(retry.config.thinkingConfig.thinkingLevel, "MINIMAL");
     assert.equal(progress.generation[key].modelId, "gemini-3.5-flash-lite");
   }

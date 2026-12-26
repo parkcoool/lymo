@@ -6,11 +6,13 @@ const fixtures = require("../tests/quality/fixtures.cjs");
 if (!process.env.GCLOUD_PROJECT || !process.env.LYMO_EVAL_OUTPUT || process.env.LYMO_VERTEX_EVALUATION !== "yes") {
   throw new Error("Set GCLOUD_PROJECT, LYMO_EVAL_OUTPUT and LYMO_VERTEX_EVALUATION=yes to run paid model evaluation.");
 }
-// Disable telemetry export when exercising the real provider with synthetic input.
-process.env.FUNCTIONS_EMULATOR = "true";
+if (process.env.GCLOUD_PROJECT.startsWith("demo-") || process.env.FUNCTIONS_EMULATOR === "true") {
+  throw new Error("This evaluation requires a real Vertex project and no Firebase emulator.");
+}
 const base = path.resolve(__dirname, "../apps/functions/lib/apps/functions/src");
 const { generateStory } = require(base + "/domains/story/flows/generateStory/flow");
 const { aiModels } = require(base + "/config/aiModels");
+const { generateOpening } = require(base + "/domains/story/flows/generateOpening/flow");
 const ai = require(base + "/config/genkit").default;
 const generate = ai.generate.bind(ai);
 let requests = [];
@@ -29,16 +31,27 @@ const generators = {
   generateSectionNotes: require(base + "/domains/story/flows/generateSectionNotes/flow").generateSectionNotesFlow,
 };
 async function evaluate(fixture) {
-  const start = performance.now();
   const stages = {};
   const lyrics = fixture.lines.map((text, i) => ({ text, start: i * 5, end: (i + 1) * 5 }));
+  // Time the transient reading separately. No story, user or claim is created.
+  const openingStart = performance.now();
+  const opening = {};
+  try {
+    opening.text = await generateOpening({ lyrics, language: fixture.language }, AbortSignal.timeout(3500));
+    opening.available = !!opening.text;
+  } catch (error) {
+    opening.error = error.status ?? error.name;
+    opening.available = false;
+  }
+  opening.elapsedMs = Math.round(performance.now() - openingStart);
+  const start = performance.now();
   const input = {
     track: { title: "Original test " + fixture.id, artists: ["Lymo Studio"], album: null, lyrics: { lrclib: lyrics } },
     lyricsProvider: "lrclib", language: fixture.language, checkpoint: {}, signal: AbortSignal.timeout(130000),
     saveField: async key => { stages[key] = Math.round(performance.now() - start); },
   };
   requests = [];
-  const result = { id: fixture.id, lines: lyrics.length, stages, calls: requests };
+  const result = { id: fixture.id, lines: lyrics.length, opening, stages, calls: requests };
   try {
     result.story = await generateStory(input, generators);
     const { lyricTranslations, wordNotes, sectionBreaks, sectionNotes } = result.story;
@@ -57,8 +70,23 @@ async function evaluate(fixture) {
         repeat: [16, 28, 36, 40].every(start => [0, 1, 2, 3].every(i => lyricTranslations[start + i] === lyricTranslations[4 + i])),
       }),
       ...(fixture.id === "platform" && { repeat: lyricTranslations[2] === lyricTranslations[6] && lyricTranslations[3] === lyricTranslations[7] }),
-      ...(fixture.id === "kitchen" && { mixedLine: lyricTranslations[1] === null && !!lyricTranslations[2] }),
-      ...(fixture.id === "paper" && { mixedLine: !!lyricTranslations[2] && lyricTranslations[3] === null }),
+      ...(fixture.id === "kitchen" && {
+        mixedLine: lyricTranslations[1] === null && !!lyricTranslations[2],
+        contrast: !wordNotes.some(n => n.lyricIndex === 2 && /거절|사양|권유|필요 없/u.test(n.note)),
+      }),
+      ...(fixture.id === "paper" && {
+        mixedLine: !!lyricTranslations[2] && lyricTranslations[3] === null,
+        sequence: /\b(first|before|ahead|earlier)\b/iu.test(lyricTranslations[0] ?? ""),
+      }),
+      ...(fixture.id === "compass" && {
+        direction: /동쪽|동으로|동녘/u.test(lyricTranslations[0] ?? "") && /두|둘|2/u.test(lyricTranslations[0] ?? ""),
+        negation: /안 |않|아니|아냐|못 |잃지|아닌|없/u.test(lyricTranslations[2] ?? ""),
+      }),
+      ...(fixture.id === "bridge" && {
+        count: /\b(two|2|pair)\b/iu.test(lyricTranslations[1] ?? ""),
+        opposite: /\b(backward[s]?|back|reverse)\b/iu.test(lyricTranslations[4] ?? ""),
+        noRedundant: lyricTranslations[5] === null,
+      }),
     };
     if (Object.values(result.checks).includes(false)) process.exitCode = 1;
   } catch (error) {

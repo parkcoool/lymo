@@ -5,7 +5,7 @@ const { setTimeout: delay } = require("node:timers/promises");
 const built = "../../apps/functions/lib/apps/functions/src";
 const parseLyrics = require(built + "/shared/utils/parseLyrics").default;
 const { orderIndexedValues, validSectionBreaks } = require(built + "/shared/utils/indexedValues");
-const { retryGeneration } = require(built + "/shared/utils/retryGeneration");
+const { retryGeneration, retryOnTimeout } = require(built + "/shared/utils/retryGeneration");
 const { checkpointFromStory, generateStory, previewFields } = require(built + "/domains/story/flows/generateStory/flow");
 const { aiModels } = require(built + "/config/aiModels");
 const {
@@ -66,6 +66,30 @@ test("section boundaries must be strictly ascending integers before the final li
   for (const indices of [[2, 1], [1, 1], [0.5], [4], [-1], []]) {
     assert.equal(validSectionBreaks(indices, 5), false);
   }
+});
+
+test("optional generation retries one local timeout within the same budget but never retries cancellation or rejection", async () => {
+  let attempts = 0;
+  const controller = new AbortController();
+  const finish = await retryOnTimeout(async signal => {
+    if (++attempts === 1) await delay(1000, undefined, { signal });
+    return "ready";
+  }, controller.signal, 160);
+  assert.equal(finish, "ready");
+  assert.equal(attempts, 2);
+  await assert.rejects(retryOnTimeout(async () => {
+    attempts++;
+    throw new Error("unavailable");
+  }, controller.signal, 160), /unavailable/);
+  assert.equal(attempts, 3);
+  await assert.rejects(retryOnTimeout(async signal => {
+    attempts++;
+    controller.abort();
+    signal.throwIfAborted();
+  }, controller.signal, 160), { name: "AbortError" });
+  assert.equal(attempts, 4);
+  await assert.rejects(retryOnTimeout(async () => { attempts++; }, controller.signal, 160));
+  assert.equal(attempts, 4);
 });
 
 test("AI retries an invalid result and a timed-out attempt before returning a complete result", async () => {

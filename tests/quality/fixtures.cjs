@@ -93,6 +93,28 @@ module.exports = [
     checks: ["48행 순서 유지", "반복 후렴 5회 표현 일관성", "반복 구간 경계와 마지막 장면 해설"],
   },
   {
+    id: "compass", language: "ko", lines: [
+      "Take two steps east, don't look back",
+      "The signs all point to yesterday",
+      "I didn't lose the key",
+      "I left it on the inside",
+      "Before the ferry left the pier",
+      "I drew a door on the other side",
+    ],
+    checks: ["첫 줄의 숫자와 동쪽 방향 유지", "부정과 시간의 선후 관계", "열쇠가 있는 곳을 임의로 바꾸지 않기"],
+  },
+  {
+    id: "bridge", language: "en", lines: [
+      "한 번만 더 기다려 달라고 했어",
+      "육교 밑엔 자전거 두 대",
+      "하나만 주인을 기다려",
+      "아무도 나를 앞지르지 않았지",
+      "나는 뒤로 걷고 있었거든",
+      "The wheels still point the other way",
+    ],
+    checks: ["한 번 더라는 부탁", "두 자전거와 역방향", "아무도 없었다는 부정", "마지막 영어 줄은 번역 생략"],
+  },
+  {
     id: "vocals", language: "ko", lines: [
       "동네 끝 세탁소에 해가 들었어",
       "Ooh ooh ooh ooh", "흠흠 흠흠 흠흠",

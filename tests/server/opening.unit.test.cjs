@@ -35,6 +35,13 @@ test("opening sends bounded samples in order without the account, artist, title 
   assert.match(openingBody({ ...input, language: "en" }).system_instruction, /English/);
 });
 
+test("long excerpts retain adjacent lines around a subject and its action at both ends and the middle", () => {
+  const lyrics = Array.from({ length: 33 }, (_, i) => ({ text: "line " + i, start: i, end: i + 1 }));
+  const body = openingBody({ ...input, lyrics });
+  assert.deepEqual(body.input[0].content[0].text.split("\n"),
+    [0, 1, 2, 3, 15, 16, 17, 30, 31, 32].map(i => "line " + i));
+});
+
 test("opening accepts only a complete interpretation and ignores reasoning, links, copied text and refusals", () => {
   assert.equal(readOpening(reply(ko), input), ko);
   assert.equal(readOpening(reply(en), { ...input, language: "en" }), en);
