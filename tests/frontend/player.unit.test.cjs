@@ -893,7 +893,7 @@ function trackingPlayer(t, opening = "waiting") {
   }
   function unmount() { hooks.forEach(h => h.cleanup?.()); }
   render();
-  view.listRef.current = { scrollToIndex: target => scrolls.push(target.index), scrollToOffset() {} };
+  view.listRef.current = { getLayout: () => ({}), scrollToIndex: target => scrolls.push(target.index) };
   view.handleViewableItemsChanged({ viewableItems: [{ index: 0 }] });
   render();
   return {
@@ -963,7 +963,9 @@ test("manual scroll cancels an opening hold and unmount cancels a failed scroll 
   assert.deepEqual(player.scrolls, []);
   player.view.handleMoveToCurrent();
   player.tick(0);
-  player.view.handleScrollToIndexFailed({ index: 2, averageItemLength: 40 });
+  player.view.listRef.current.getLayout = () => undefined;
+  player.view.jumpToLine(3);
+  player.view.listRef.current.getLayout = () => ({});
   player.unmount();
   t.mock.timers.tick(2000);
   assert.deepEqual(player.scrolls, [2]);

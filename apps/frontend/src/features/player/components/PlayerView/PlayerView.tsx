@@ -1,10 +1,11 @@
 import type { Track } from "@lymo/schemas/doc";
 import type { Language } from "@lymo/schemas/shared";
+import { FlashList } from "@shopify/flash-list";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
-import { FlatList } from "react-native-gesture-handler";
+import { ScrollView } from "react-native-gesture-handler";
 import { LayoutAnimationConfig } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -196,15 +197,15 @@ export default function PlayerView({
         onDisplay={() => setMenu("reading")} onFind={rows.length ? () => setMenu("find") : undefined}
         onToggle={device && track ? toggleFollow : undefined} paused={paused} />
       <View style={[styles.viewport, { paddingLeft: left, paddingRight: right }]}>
-        <FlatList
+        <FlashList
           ref={tracking.listRef}
+          renderScrollComponent={ScrollView}
           style={styles.content}
           contentContainerStyle={{ paddingBottom: sample ? 0 : bottom }}
           data={rows}
           keyExtractor={(_row, index) => String(index)}
-          initialNumToRender={8}
-          maxToRenderPerBatch={8}
-          windowSize={7}
+          drawDistance={530}
+          viewabilityConfig={{ minimumViewTime: 0, itemVisiblePercentThreshold: 1 }}
           onScroll={handleScroll}
           scrollEventThrottle={110}
           showsVerticalScrollIndicator={false}
@@ -214,13 +215,12 @@ export default function PlayerView({
             if (sample) example.setRunning(false);
             tracking.handleDrag();
           }}
-          onBegan={tracking.handleContactStart}
-          onActivated={tracking.handleContactStart}
-          onCancelled={tracking.handleContactEnd}
-          onFailed={tracking.handleContactEnd}
-          onEnded={tracking.handleContactEnd}
+          {...{
+            onBegan: tracking.handleContactStart, onActivated: tracking.handleContactStart,
+            onCancelled: tracking.handleContactEnd, onFailed: tracking.handleContactEnd,
+            onEnded: tracking.handleContactEnd,
+          }}
           onViewableItemsChanged={tracking.handleViewableItemsChanged}
-          onScrollToIndexFailed={tracking.handleScrollToIndexFailed}
           ListHeaderComponent={
             <View style={styles.topContent}>
               <Intro title={title} artists={track?.data.artists ?? (deviceMedia ? [deviceMedia.artist] : undefined)}
@@ -254,8 +254,9 @@ export default function PlayerView({
           </>}
         />
         {compact && <LinearGradient pointerEvents="none" colors={[colors.background, "#0E0E1000"]} style={styles.topShade} />}
-        <LinearGradient pointerEvents="none" colors={["#0E0E1000", colors.background]}
-          style={[styles.footShade, !sample && { height: bottom + 18 }]} />
+        <LinearGradient pointerEvents="none" colors={["#0E0E1000", colors.background, colors.background]}
+          locations={[0, sample ? 1 : 22 / (bottom + 22), 1]}
+          style={[styles.footShade, !sample && { height: bottom + 22 }]} />
         <LayoutAnimationConfig skipEntering>
           {tracking.showMoveToCurrent && menu === undefined && !sample &&
             <MoveToCurrent currentIsAbove={tracking.currentIsAbove}

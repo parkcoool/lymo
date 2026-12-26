@@ -31,7 +31,7 @@ const Lyrics = memo(function Lyrics({ row, index, activeSection, activeLine, mar
   const { lyric, note, facts, startsSection } = row;
   return <View style={[styles.row, startsSection && styles.section]}>
     {note && <Paragraph note={note} facts={facts} active={activeSection} />}
-    <Sentence sentence={lyric.text} translation={lyric.translation} wordNotes={lyric.wordNotes}
+    <Sentence index={index} sentence={lyric.text} translation={lyric.translation} wordNotes={lyric.wordNotes}
       active={activeLine} saved={saved} marked={marked} onOpen={() => onSelect(index)} />
   </View>;
 });

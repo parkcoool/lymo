@@ -1,5 +1,6 @@
 import type { WordNote } from "@lymo/schemas/shared";
-import { memo, useState } from "react";
+import { useRecyclingState } from "@shopify/flash-list";
+import { memo } from "react";
 import { Pressable, Text, View } from "react-native";
 
 import { useRevealTranslation } from "@/entities/activity/ReadingActivity";
@@ -13,6 +14,7 @@ import Content from "./Content";
 import { styles } from "./styles";
 
 interface SentenceProps {
+  index: number;
   sentence: string;
   translation?: string | null;
   wordNotes?: WordNote[];
@@ -23,11 +25,11 @@ interface SentenceProps {
 }
 
 const Sentence = memo(function Sentence({
-  sentence, translation, wordNotes, active, marked, saved, onOpen,
+  index, sentence, translation, wordNotes, active, marked, saved, onOpen,
 }: SentenceProps) {
   const { setting } = useSettingStore();
   const { readingMode, showOriginal, showTranslation, textSize } = setting;
-  const [revealed, setRevealed] = useState(false);
+  const [revealed, setRevealed] = useRecyclingState(false, [index, sentence, readingMode]);
   const revealTranslation = useRevealTranslation();
   const font = readingStyle(textSize);
   const original = showOriginal || !translation;
@@ -42,13 +44,13 @@ const Sentence = memo(function Sentence({
       <Pressable accessible={false} style={({ pressed }) => [styles.line, pressed && styles.pressed]} onPress={onOpen}>
         {focused && <View style={styles.marker} />}
         <View style={styles.container}>
-          {original && <Text accessibilityRole="button" accessibilityState={{ selected: active || marked }}
+          {original && <Text textBreakStrategy="balanced" accessibilityRole="button" accessibilityState={{ selected: active || marked }}
             accessibilityHint="줄 해설과 저장 메뉴 열기" onPress={onOpen}
             style={[styles.sentence, font.sentence, type, focused && styles.current]}>
             <Content sentence={sentence} wordNotes={readingMode === "listen" ? undefined : wordNotes} />
           </Text>}
           {translation && showTranslation && (!learning || revealed) && <Text
-            accessibilityRole={original ? "text" : "button"} accessibilityState={{ selected: !original && (active || marked) }}
+            textBreakStrategy="balanced" accessibilityRole={original ? "text" : "button"} accessibilityState={{ selected: !original && (active || marked) }}
             onPress={onOpen} style={[styles.translation, font.translation, !original && [styles.sentence, font.sentence],
               focused && (original ? styles.lit : styles.current)]}>{translation}</Text>}
         </View>

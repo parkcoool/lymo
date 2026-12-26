@@ -1,6 +1,6 @@
+import type { FlashListRef } from "@shopify/flash-list";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ViewToken } from "react-native";
-import type { FlatList } from "react-native-gesture-handler";
 
 import usePlayerQueriesEnabled from "@/shared/hooks/usePlayerQueriesEnabled";
 import useWindowFocus from "@/shared/hooks/useWindowFocus";
@@ -12,7 +12,7 @@ const READ_OPENING_MS = 5_000;
 export default function useTracking<Item>(activeIndex: number, opening: Opening = "none", covered = false, walkthrough = false) {
   const focused = useWindowFocus();
   const active = usePlayerQueriesEnabled() && focused && !covered;
-  const listRef = useRef<FlatList<Item>>(null);
+  const listRef = useRef<FlashListRef<Item>>(null);
   const [tracking, setTracking] = useState(false);
   // A new track/language mounts a new player. Never interrupt an existing
   // playback session for later generation updates or a retry.
@@ -47,36 +47,30 @@ export default function useTracking<Item>(activeIndex: number, opening: Opening 
   const [visible, setVisible] = useState({ first: 0, last: -1 });
   const retryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const scrollTarget = useRef(-1);
-  const retryCount = useRef(0);
 
   const handleViewableItemsChanged = useCallback(({ viewableItems }: { viewableItems: ViewToken[] }) => {
     const indices = viewableItems.flatMap(({ index }) => index === null ? [] : [index]);
-    const first = indices[0] ?? 0;
-    const last = indices.at(-1) ?? -1;
+    const first = indices.length ? Math.min(...indices) : 0;
+    const last = indices.length ? Math.max(...indices) : -1;
     setVisible((old) => old.first === first && old.last === last ? old : { first, last });
   }, []);
 
-  const handleScrollToIndexFailed = useCallback(
-    ({ index, averageItemLength }: { index: number; averageItemLength: number }) => {
-      if (scrollTarget.current !== index || retryCount.current >= 4) return;
-      retryCount.current++;
-      listRef.current?.scrollToOffset({ offset: averageItemLength * index, animated: false });
-      clearTimeout(retryTimer.current);
-      retryTimer.current = setTimeout(() => {
-        if (scrollTarget.current === index) {
-          listRef.current?.scrollToIndex({ index, viewPosition: 0.3, animated: true });
-        }
-      }, 120);
-    },
-    []
-  );
-
+  // FlashList measures variable-height lines and resolves distant targets itself.
+  // On the very first frame the list can still be waiting for a measured viewport.
   const jumpToLine = useCallback((index: number, animated = true) => {
     if (index < 0) return;
     clearTimeout(retryTimer.current);
     scrollTarget.current = index;
-    retryCount.current = 0;
-    listRef.current?.scrollToIndex({ index, viewPosition: 0.3, animated });
+    const align = (attempt: number) => {
+      if (scrollTarget.current !== index) return;
+      const list = listRef.current;
+      if (list && list.getLayout(index)) {
+        void list.scrollToIndex({ index, viewPosition: 0.3, animated });
+      } else if (attempt < 4) {
+        retryTimer.current = setTimeout(() => align(attempt + 1), 80);
+      }
+    };
+    align(0);
   }, []);
 
   const scrollToActive = useCallback(() => {
@@ -147,7 +141,6 @@ export default function useTracking<Item>(activeIndex: number, opening: Opening 
     firstVisible: visible.last >= 0 ? visible.first : undefined,
     following,
     handleViewableItemsChanged,
-    handleScrollToIndexFailed,
     handleMoveToCurrent,
     handleDrag,
     handleContactStart,
