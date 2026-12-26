@@ -83,3 +83,5 @@ jobs:
           ./gradlew :media-notification-listener:testDebugUnitTest
           :app:assembleDebug :app:bundleRelease
           -PreactNativeArchitectures=x86_64
+      - name: Check release shrinking, optimization and mapping
+        run: node scripts/check-release-optimization.mjs
