@@ -186,18 +186,24 @@ def exercise_scroll():
         if APP + "/" not in focused or not pid or shell("pidof", APP) != pid:
             raise RuntimeError("Lymo lost focus or restarted during playback")
 
-    def read_follow():
-        check_focus()
-        switches = [n for n in nodes() if n.get("content-desc") == follow and n.get("checkable") == "true"]
-        if len(switches) != 1 or switches[0].get("checked") not in ("true", "false"):
-            raise RuntimeError("Expected one checkable follow switch in the live player")
-        return switches[0].get("checked") == "true"
+    def read_follow(wanted=None):
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            check_focus()
+            switches = [n for n in nodes() if n.get("content-desc") == follow and n.get("checkable") == "true"]
+            if len(switches) > 1:
+                raise RuntimeError("Ambiguous follow switch in the live player")
+            if switches and switches[0].get("checked") in ("true", "false"):
+                current = switches[0].get("checked") == "true"
+                if wanted is None or current == wanted:
+                    return current
+            time.sleep(.15)
+        raise RuntimeError(f"Expected one checkable follow switch in state {wanted}")
 
     def set_follow(wanted):
         if read_follow() != wanted:
             wait_for(follow, tap=True)
-            if read_follow() != wanted:
-                raise RuntimeError("Follow switch did not change state")
+            read_follow(wanted)
 
     def swipe(up, duration):
         check_focus()
