@@ -154,8 +154,8 @@ output { color: var(--sea); font-weight: 700 }
 .sequence { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 5%; margin: 44px 0 }
 .sequence article { border-top: 2px solid var(--teal); padding-top: 17px }
 .sequence span { display: block; font-weight: 700; color: var(--teal); font-size: .9rem; margin-bottom: 18px }
-.story { padding: 34px 40px; background: #e3ece6; border-radius: 16px }
-.story p { max-width: 890px; color: #30423e }
+.story { padding: 34px 40px; background: #f7e7dc; border-radius: 16px }
+.story p { max-width: 890px; color: #4a383b }
 .story .stack { margin-top: 1.3em; font-weight: 720; font-size: .92rem; color: var(--teal) }
 .stack span { font-weight: 550; margin-left: .25em }
 .stack b { margin: 0 .65em; font-weight: 400 }
