@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { isDemoFunctionsEmulator } from "@/config/firebaseRuntime";
 import { searchTracks, SpotifyCandidate } from "@/integrations/spotify/client";
-import { catalogTolerance, createTrackScorer } from "@/shared/utils/trackMatch";
+import { catalogTolerance, createTrackScorer, orderedRecording } from "@/shared/utils/trackMatch";
 
 export const SearchSpotifyInputSchema = z.object({
   title: z.string().describe("The title of the song"),
@@ -52,14 +52,21 @@ export function chooseSpotifyTrack(
 ) {
   const tolerance = catalogTolerance(query.durationInSeconds);
   const scoreTrack = createTrackScorer(query, tolerance);
+  const identity = (track: SpotifyCandidate) => orderedRecording({
+    title: track.name, artist: track.artists.map(({ name }) => name),
+  });
   let best: SpotifyCandidate | null = null;
   let bestScore = -1;
+  let ambiguous = false;
   for (const track of tracks) {
     const score = scoreTrack(track.name, track.artists.map(({ name }) => name), track.duration_ms / 1000);
     if (score > bestScore) {
       best = track;
       bestScore = score;
+      ambiguous = false;
+    } else if (best && score === bestScore && identity(best) !== identity(track)) {
+      ambiguous = true;
     }
   }
-  return best;
+  return ambiguous ? null : best;
 }

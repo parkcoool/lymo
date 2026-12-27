@@ -65,6 +65,20 @@ test("title comparisons support full-width letters, bracketed credits and a titl
   assert.equal(chooseSpotifyTrack([feat, track], query), track);
 });
 
+test("tied catalog candidates with different lead singers fall back to the player metadata", () => {
+  const wanted = { ...query, artist: "East, North, West" };
+  const version = names => ({ ...track, artists: names.map(name => ({ name })) });
+  const a = version(["West", "East", "North"]);
+  const b = version(["North", "East", "West"]);
+  const c = version(["East", "North", "West"]);
+  for (const page of [[a, b], [b, a]]) {
+    assert.equal(chooseSpotifyTrack(page, wanted), null);
+    assert.equal(chooseSpotifyTrack([...page, c], wanted), c);
+    assert.equal(chooseSpotifyTrack([c, ...page], wanted), c);
+  }
+  assert.equal(chooseSpotifyTrack([c, { ...c, id: "reissue" }], wanted), c);
+});
+
 test("synced lyrics are ranked by title, artist and time, skipping unrelated and unparseable results", () => {
   const rejected = [
     null, { ...lyrics, duration: 92.01 }, { ...lyrics, name: "다른 곡" },

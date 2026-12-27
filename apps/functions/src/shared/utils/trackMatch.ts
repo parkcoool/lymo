@@ -160,9 +160,10 @@ export function recordingIdentity(input: TrackSearch) {
 
 // The index groups different orders under one key. Keep the order when
 // substituting a candidate whose credits have already been verified.
-export function orderedRecording(input: Pick<TrackSearch, "title" | "artist">) {
+export function orderedRecording(input: { title: string; artist: string | string[] }, expectedArtists?: string[]) {
   const { title, guest } = titleParts(input.title);
-  return JSON.stringify([title, credits(input.artist, guest, []).ordered]);
+  const official = expectedArtists ?? (Array.isArray(input.artist) ? input.artist : []);
+  return JSON.stringify([title, credits(input.artist, guest, official.map(normalize)).ordered]);
 }
 
 type Credits = ReturnType<typeof credits>;

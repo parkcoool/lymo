@@ -11,7 +11,7 @@ import { readJsonResponse } from "@/shared/http/readJsonResponse";
 import { recordingLabel as label } from "@/shared/tools/recordingIndex";
 import { consistentEdition } from "@/shared/utils/lyricTiming";
 import parseLyrics from "@/shared/utils/parseLyrics";
-import { createTrackScorer } from "@/shared/utils/trackMatch";
+import { createTrackScorer, orderedRecording } from "@/shared/utils/trackMatch";
 
 import { confirmSpelling, localizedQuery, matchingCredit } from "../localizedArtists";
 import { preferComplete } from "../recordingQuality";
@@ -326,12 +326,13 @@ export function chooseSyncedLyrics(candidates: unknown, input: z.infer<typeof Se
   })).sort((a, b) => b.score - a.score);
   if (!complete.length) return null;
   const ties = complete.filter(entry => entry.score === complete[0].score);
-  // A catalog may omit a guest. Similar lyrics cannot break a tie between
-  // different sets of credits or different titles at the partial-match tier.
-  if (ties.length > 1 && ties[0].score < 1) {
-    const first = ties[0].candidate;
-    if (ties.some(({ candidate: c }) => label(c.artistName) !== label(first.artistName) ||
-      label(c.name) !== label(first.name))) requireSelection();
+  // Reordered credits can also reach the exact tier. Similar words and
+  // timestamps cannot decide who performed the lead on a tied recording.
+  if (ties.length > 1) {
+    const identities = ties.map(({ score, candidate: c }) => score < 1
+      ? JSON.stringify([label(c.name), label(c.artistName)])
+      : orderedRecording({ title: c.name, artist: c.artistName }, input.artists));
+    if (new Set(identities).size > 1) requireSelection();
   }
   const { lyrics, candidate } = chooseTimeline(ties) ?? requireSelection();
   return {

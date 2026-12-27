@@ -159,6 +159,23 @@ test("partial Spotify credit ties cannot be decided by similar lyrics", () => {
   }
 });
 
+test("a timeline majority cannot settle tied but differently ordered credits", () => {
+  const artists = ["East", "North", "West"];
+  const input = { title: query.title, artist: artists[0], artists, duration: 100 };
+  const first = { ...candidate(1), artistName: "North, East, West" };
+  const second = { ...candidate(2, 0.05), artistName: "West, East, North" };
+  const copy = { ...candidate(3, 0.1), artistName: "North & East & West" };
+  const correct = { ...candidate(4, 0.3), artistName: "East, North, West" };
+  assert.ok(chooseSyncedLyrics([first, copy], input));
+  for (const page of [[first, second], [second, first], [copy, first, second]]) {
+    assert.throws(() => chooseSyncedLyrics(page, input), { code: "EXTERNAL_TRACK_NOT_FOUND" });
+    assert.equal(chooseSyncedLyrics([...page, correct], input).artist, correct.artistName);
+  }
+  const band = "East, North & West";
+  const reprints = [{ ...candidate(1), artistName: band }, { ...candidate(2), artistName: "East North & West" }];
+  assert.ok(chooseSyncedLyrics(reprints, { ...input, artist: band, artists: [band] }));
+});
+
 test("a clean edition keeps the clean label when broadening the Korean joiner search", async t => {
   const input = { ...query, artist: "Willow 및 Lantern", title: query.title + " (Clean Ver.)" };
   const original = { ...candidate(1), artistName: "Willow & Lantern" };
