@@ -110,6 +110,90 @@ test("equivalent recording labels with different punctuation can match", () => {
   }
 });
 
+function checkEdition(player, printed, expected) {
+  const item = { ...track, name: printed };
+  const metadata = chooseSpotifyTrack([item], { ...query, title: player });
+  const synced = chooseSyncedLyrics([{ ...lyrics, name: printed }], { ...input, title: player });
+  const pair = player + " / " + printed;
+  assert.equal(metadata, expected ? item : null, pair);
+  assert.equal(synced?.title ?? null, expected ? printed : null, pair);
+}
+
+const longTitle = "The quiet road to a small seaside village";
+
+test("catalog and lyric ranking keep short edition labels even on long titles", () => {
+  for (const label of ["Clean", "Explicit", "Cover", "Demo", "Radio Edit", "Mix", "Short",
+    "Inst.", "Piano", "Remastered", "Acapella", "A Cappella", "라이브", "커버", "어쿠스틱", "반주", "리믹스",
+    "한국어버전", "ライブ", "ライブ版", "JP", "FR", "English", "日本語版", "Duet", "새 편곡"]) {
+    const alt = longTitle + " (" + label + ")";
+    checkEdition(longTitle, alt, false);
+    checkEdition(alt, longTitle, false);
+    checkEdition(alt, longTitle + " - " + label, true);
+  }
+  for (const tail of ["-FR", " - ES", " PT", " live", " Radio-Edit"]) {
+    checkEdition(longTitle, longTitle + tail, false);
+  }
+  const korean = "우리가 함께 걸었던 아름다운 바닷길";
+  for (const tail of ["라이브", "커버", "리믹스", "어쿠스틱", "영어버전", "ライブ", "カバー", "日本語版"]) {
+    checkEdition(korean, korean + tail, false);
+    checkEdition(korean + tail, korean + " (" + tail + ")", true);
+    if (tail !== "리믹스") {
+      checkEdition(korean + tail, korean.replace("우리가", "우리") + " (" + tail + ")", true);
+    }
+  }
+  checkEdition(korean + "한국어버전", korean + "일본어버전", false);
+  checkEdition(longTitle + " (feat. Lake)", longTitle + " (feat. Lake) [FR]", false);
+});
+
+test("nested and adjacent qualifiers retain the language, venue, year and named mix", () => {
+  for (const [left, right] of [
+    ["(FR)", "(ES)"], ["FR", "ES"], ["[FR]", "- ES"], ["(Clean)", "(Explicit)"],
+    ["(Live at Hall 1)", "(Live at Hall 2)"], ["(Live at Hall (2020))", "(Live at Hall (2024))"],
+    ["[Live (Hall 1)]", "[Live (Hall 2)]"], ["- 2020 Remaster", "- 2024 Remaster"],
+    ["2020 Remaster", "2024 Remaster"], ["Remastered 2020", "Remastered 2024"], ["2020 Remix", "2024 Remix"],
+    ["Harbor Remix", "Harbour Remix"], ["(Harbor Remix)", "(Harbour Remix)"],
+    ["Harbor (Remix)", "Harbour [Remix]"], ["Harbor Remix", "[Harbour Remix]"],
+    ["Harbor (Club Mix)", "Harbour (Club Mix)"], ["Winter Club Mix", "Summer (Club Mix)"],
+    ["Harbor Mix 2024", "Harbour Mix 2024"], ["Harbor Mix - 2021", "Harbour Mix - 2021"],
+    ["Chapter 1 (2)", "Chapter 12"],
+    ["Part II", "Pt. III"], ["Vol. IX", "Vol. XI"],
+    ["Original Mix", "Extended Mix"], ["Winter Club Mix", "Summer Club Mix"], ["Winter Club Mix", "(Summer Club Mix)"],
+  ]) {
+    for (const tail of ["", " Live", " Live 2024", " [Live]", " - (Live)", " – [Radio Edit]", " — (Live)", "-[Live]", "(Live)"]) {
+      checkEdition(longTitle + " " + left + tail, longTitle + " " + right + tail, false);
+    }
+  }
+  checkEdition(longTitle + " (FR) Live Session", longTitle + " (ES) Live Session", false);
+  checkEdition(longTitle + " (Live at Hall A) HD", longTitle + " (Live at Hall B) HD", false);
+  checkEdition(longTitle + " Harbor Mix Live Session", longTitle + " Harbour Mix Live Session", false);
+  checkEdition(longTitle + " Harbor Mix Extended", longTitle + " Harbour Mix Extended", false);
+  checkEdition("Stay Alive", "Stay A (Live)", false);
+});
+
+test("minor spelling and spacing differences are distinct from edition changes", () => {
+  const typo = longTitle.replace("village", "vilage");
+  for (const [left, right] of [
+    ["", ""], [" (feat. Lake)", " [ft. Lake]"], [" (Live)", " - Live"], [" Live", " (Live)"],
+    [" Radio Edit", " [Radio Edit]"], [" (Pt. 1)", " - Part 1"], [" Radio-Edit", " - Radio Edit"],
+  ]) checkEdition(longTitle + left, typo + right, true);
+  for (const [left, right] of [
+    ["The Long Way Radio Edit", "The Long Wy Radio Edit"], ["The Long Way Radio Edit", "The Long Wy (Radio Edit)"],
+    ["The Long Road (Extended Mix)", "The Long Road Extended Mix"],
+    ["The Long Road Winter Club Mix", "The Long Road (Winter Club Mix)"],
+    ["The Long Road (Extended Edit)", "The Long Rod Extended Edit"],
+    ["Come Clean", "ComeClean"], ["Piano Man", "Pianoman"],
+    ["Mix It Up Tonight", "Mix It Up Tonigt"], ["바닷가의 추억 피아노버전", "바닷가의 추억피아노버전"],
+    ["10,000 Hours", "10000 Hours"], ["1,000,000 Stars", "1000000 Stars"],
+    ["10.000 Hours", "10000 Hours"], ["Come Clean (Live)", "ComeClean (Live)"],
+    ["Quiet Road (Pt. II)", "Quiet Road - Part II"],
+    ["A Short Ride Home", "A Short Ride Hme"], ["A Clean Window", "A Clean Windoe"],
+  ]) checkEdition(left, right, true);
+  // If the mix name could start on either side of the bracket, require
+  // a matching name rather than guessing which word is an artist.
+  checkEdition("The Long Road (Extended Mix)", "The Long Rod Extended Mix", false);
+  checkEdition("One - On the way back from the festival", "Two (On the way back from the festival)", false);
+});
+
 test("an exact artist takes priority over a hit for a guest, despite rounded duration", () => {
   const solo = { ...lyrics, artistName: "Alice", duration: 90.3 };
   const featured = { ...lyrics, artistName: "Bob feat. Alice", duration: 90 };

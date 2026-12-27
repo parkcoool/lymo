@@ -6,7 +6,20 @@ const nonNameCharacters = new RegExp("[^\\p{L}\\p{N}]+", "gu");
 const credit = /(?:[([]|\s[-–—]\s)\s*(?:feat(?:uring)?|ft)\.?\s+([^()[\]]+?)(?:[)\]]|(?=\s[-–—]\s|[([]|$))/iu;
 const featuring = /[\s([](?:feat(?:uring)?|ft)\.?\s+/i;
 
-const recording = /(?:^| )(?:live|acoustic|instrumental|remix|karaoke|sped up|slowed|[\p{L}]+ (?:version|버전)|(?:part|vol) \d+)(?= |$)/gu;
+const recording = /(?:^| )(?:live|acoustic|instrumental|remix|karaoke|sped up|slowed|[\p{L}]+ (?:version|버전)|(?:part|vol) (?:\d+|[ivxlcdm]+))(?= |$)/gu;
+// CJK labels need not have a space before the edition or a following year.
+const localVersions = /(?<!드)라이브|어쿠스틱|커버|리믹스|반주|(?:한국어|영어|일본어|중국어)?버전|ライブ版?|アコースティック|カバー|リミックス|バージョン|(?:日本語|英語|韓国語|中国語)版/gu;
+const mix = /(?:^| )(?:mix|remix)(?= |$)|리믹스|リミックス/u;
+const editionWords = /(?:^| )(?:clean|explicit|demo|cover|en|eng|es|esp|fr|fra|ja|jp|jpn|ko|kr|kor|zh|cn|de|pt|vi|english|spanish|french|japanese|korean|chinese|한국어|일본어|영어|日本語版)(?= |$)/gu;
+// A long title can make a short subtitle look like a typo. Protect the
+// actual suffix, without treating "Piano" in "Piano Man" as a version.
+const trailingEditions = [
+  /\s(?:\d{4} )?remaster(?:ed)?(?: \d{4})?$/iu,
+  /\s(?:live(?: (?:at|in|from) .+)?|acoustic|instrumental|remix|karaoke|sped[ -]up|slowed|[\p{L}]+ (?:ver(?:sion)?\.?|버전)|(?:part|pt\.?|vol\.?) (?:\d+|[ivxlcdm]+))$/iu,
+  /\s(?:cover|demo|clean|explicit|(?:radio |extended |club |original )?(?:edit|mix)|inst\.?|piano|short|a ?cap{1,2}ella|unplugged|duet)$/iu,
+  /\s(?:라이브|어쿠스틱|커버|리믹스|반주|[가-힣]*버전|ライブ版?|アコースティック|カバー|リミックス|バージョン)$/u,
+  /\s\d{4}$/u,
+];
 
 // An explicit guest credit is distinct from punctuation in an official name.
 export function hasFeaturedArtist(label: string) {
@@ -18,17 +31,84 @@ function normalize(text: string) {
   return canonical.replace(nonNameCharacters, " ").trim() || canonical;
 }
 
+function titleLabel(text: string) {
+  return normalize(text).replace(/\bver\b/g, "version")
+    .replace(/\bpt(?= (?:\d+|[ivxlcdm]+)\b)/gu, "part");
+}
+
 function titleParts(text: string) {
   const raw = text.normalize("NFKC").trim();
   const guest = raw.match(credit)?.[1];
   // Only the credit may be omitted. Keep the rest, including any following " - Live".
-  const title = normalize(raw.replace(credit, " ")).replace(/\bver\b/g, "version").replace(/\bpt\b/g, "part");
+  const printed = raw.replace(credit, " ").trim();
+  return { title: titleLabel(printed), guest, printed };
+}
+
+// Consume adjacent labels together: "(FR) [Live]" must retain both parts.
+// Only fuzzy catalog comparisons need the split. Index keys are unchanged.
+function splitEdition({ printed: raw }: ReturnType<typeof titleParts>) {
+  // A spaced dash starts a subtitle. Other separators form word boundaries
+  // as in "Radio-Edit" and "Title-FR". Preserve the explicit boundary.
+  const printed = raw.replace(/(?<!\s)[-–—]|[-–—](?!\s)|[^\p{L}\p{N}()[\]–—-]/gu, " ")
+    .replace(/(한국어|영어|일본어|중국어)\s+버전/gu, "$1버전").replace(localVersions, " $& ")
+    .trim().replace(/\s+/gu, " ");
+  const title = titleLabel(printed);
+  // Keep everything from the first explicit qualifier, including nested
+  // labels and a trailing word we do not recognize, e.g. "(Live (A)) HD".
+  const boundary = printed.search(/(?<=\S)\s*[([]| [-–—] /u);
+  let base = boundary > 0 ? printed.slice(0, boundary) : printed;
+  while (base) {
+    let cut: number | undefined;
+    for (const marker of trailingEditions) {
+      cut = marker.exec(base)?.index;
+      if (cut) break;
+    }
+    if (!cut) break;
+    base = base.slice(0, cut).trimEnd();
+  }
   return {
     title,
-    base: normalize(title.replace(recording, " ")) || title,
-    guest,
+    explicit: boundary > 0 ? titleLabel(printed.slice(boundary)) : "",
+    suffix: titleLabel(printed.slice(base.length)),
+    editions: (title.match(editionWords) ?? []).map(value => value.trim()).join(" "),
     version: (title.match(recording) ?? []).map(value => value.trim()).join(" "),
   };
+}
+
+// A provider can drop brackets around a multi-word edition. Use the longer
+// boundary from either side, but require the whole phrase on both sides.
+function scoreTitles(wanted: ReturnType<typeof titleParts>, candidate: ReturnType<typeof titleParts>) {
+  if (candidate.title === wanted.title) return 1;
+  const numbers = (title: string) => title
+    .replace(/\b[1-9]\d{0,2}(?:[,.]\d{3})+\b/gu, value => value.replace(/[,.]/gu, ""))
+    .match(/\p{N}+/gu)?.join(" ");
+  if (numbers(wanted.printed) !== numbers(candidate.printed)) return -1;
+  const similarity = calculateSimilarity(wanted.title, candidate.title);
+  const left = splitEdition(wanted);
+  const right = splitEdition(candidate);
+  // A space inside a word must not create a performance label ("Alive"
+  // vs "A (Live)"). Compare the Korean suffix without absorbing the word
+  // immediately before it when the title differs only in spacing.
+  const versionKey = (label: string) => label.replace(/[가-힣]+ 버전/gu, "버전");
+  if (versionKey(left.version) !== versionKey(right.version)) return -1;
+  if (left.title === right.title) return similarity;
+  if (left.explicit === right.explicit &&
+    wanted.title.replace(/ /gu, "") === candidate.title.replace(/ /gu, "")) return similarity;
+  if (left.version !== right.version || left.editions !== right.editions) return -1;
+  // A mix name can occur before, inside or after brackets, with or without
+  // a year. A spelling difference could identify a different remixer.
+  if (mix.test(left.suffix) || mix.test(right.suffix) ||
+    (left.version && (mix.test(left.title) || mix.test(right.title)))) return -1;
+  const mixPrefix = (title: string) => /^(.+) (?:mix|remix)(?= |$)/u.exec(title)?.[1];
+  if (mixPrefix(left.title) !== mixPrefix(right.title)) return -1;
+  if (left.title.match(localVersions)?.join(" ") !== right.title.match(localVersions)?.join(" ")) return -1;
+  const suffix = left.suffix.length >= right.suffix.length ? left.suffix : right.suffix;
+  if (suffix && (!left.title.endsWith(" " + suffix) || !right.title.endsWith(" " + suffix))) return -1;
+  const base = (title: string) => {
+    const name = title.slice(0, title.length - suffix.length).trimEnd();
+    return normalize(name.replace(recording, " ")) || name;
+  };
+  return Math.min(calculateSimilarity(base(left.title), base(right.title)), similarity);
 }
 
 // Spotify provides complete names. Only split a free-form label after checking for a band
@@ -66,7 +146,9 @@ function credits(names: string | string[], guest: string | undefined, official: 
 export function recordingIdentity(input: TrackSearch) {
   const { title, guest } = titleParts(input.title);
   const { members } = credits(input.artist, guest, []);
-  return [title, members] as const;
+  // Preserve the existing index bucket. Scoring still distinguishes the
+  // Portuguese edition "PT" from the numbered abbreviation "Pt. 1".
+  return [title.replace(/\bpt\b/gu, "part"), members] as const;
 }
 
 // The index groups different orders under one key. Keep the order when
@@ -208,13 +290,9 @@ export function createTrackScorer(
     const difference = Math.abs(duration - query.durationInSeconds);
     if (difference > tolerance) return -1;
     const candidate = titleParts(name);
-    if (!candidate.title || candidate.version !== wanted.version ||
+    if (!candidate.title ||
       symbolCredits(artists, candidate.guest) !== symbols) return -1;
-    // A long edition label should not outweigh a mismatch in the song's own name.
-    const titleScore = Math.min(
-      calculateSimilarity(candidate.base, wanted.base),
-      calculateSimilarity(candidate.title, wanted.title)
-    );
+    const titleScore = scoreTitles(wanted, candidate);
     if (titleScore < 0.72) return -1;
     const official = original ?? (Array.isArray(artists) ? artists.map(normalize) : []);
     const left = credits(expectedArtists ?? query.artist, wanted.guest, official);
