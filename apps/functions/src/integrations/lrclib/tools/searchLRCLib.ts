@@ -8,9 +8,14 @@ import { isDemoFunctionsEmulator } from "@/config/firebaseRuntime";
 import KnownError from "@/shared/errors/KnownError";
 import { documentKey } from "@/shared/http/callable";
 import { readJsonResponse } from "@/shared/http/readJsonResponse";
-import { recordingLabel as label, recordingScorer } from "@/shared/tools/recordingIndex";
+import { recordingLabel as label } from "@/shared/tools/recordingIndex";
 import parseLyrics from "@/shared/utils/parseLyrics";
 import { createTrackScorer } from "@/shared/utils/trackMatch";
+
+import { confirmSpelling, localizedQuery, matchingCredit } from "../localizedArtists";
+import { consistentEdition, preferComplete } from "../recordingQuality";
+import { displayName, lyricScorer, searchSpellings } from "../spellings";
+import { chooseTimeline, confirmedOffset } from "../timelineConsensus";
 
 export const SearchLRCLibInputSchema = z.object({
   title: z.string().describe("The title of the song"),
@@ -53,14 +58,23 @@ export async function searchLRCLib(input: z.infer<typeof SearchLRCLibInputSchema
 }
 
 class TemporaryFailure extends Error {}
+let retryAt = 0;
 
 async function fetchPage(url: URL) {
+  if (Date.now() < retryAt) throw new Error("LRCLib search paused: 429");
   const response = await fetch(url, {
     headers: { "User-Agent": "Lymo/1.1.0 (https://play.google.com/store/apps/details?id=com.parkcool.lymoapp)" },
     signal: AbortSignal.timeout(3_000),
     redirect: "error",
   });
   if (!response.ok) {
+    if (response.status === 429) {
+      const header = response.headers.get("retry-after")?.trim() ?? "";
+      const now = Date.now();
+      const until = /^\d+$/u.test(header) ? now + Number(header) * 1_000 : Date.parse(header);
+      const next = Number.isFinite(until) ? until : now + 60_000;
+      if (next > now) retryAt = Math.max(retryAt, next);
+    }
     await response.body?.cancel();
     if (response.status === 404 && url.pathname.startsWith("/api/get/")) return null;
     if (response.status >= 500 || response.status === 408) throw new TemporaryFailure();
@@ -69,9 +83,10 @@ async function fetchPage(url: URL) {
   return readJsonResponse(response, MAX_RESPONSE_BYTES);
 }
 
-async function fetchCandidates(title: string, artist: string) {
+async function fetchCandidates(title: string, artist?: string) {
   const url = new URL("https://lrclib.net/api/search");
-  url.search = new URLSearchParams({ track_name: title, artist_name: artist }).toString();
+  url.searchParams.set("track_name", title);
+  if (artist) url.searchParams.set("artist_name", artist);
   try {
     return await fetchPage(url);
   } catch (error) {
@@ -110,12 +125,14 @@ function readCandidate(item: unknown, allowPlain: boolean) {
     }
   }
   if (!lyrics) return null;
-  const album = c.albumName.trim();
+  // Manual selection must keep the exact printed form for its fingerprint.
+  const title = allowPlain ? c.name : displayName(c.name);
+  const album = allowPlain ? c.albumName.trim() : displayName(c.albumName.trim());
   return {
     providerId: c.id, timed, seconds: c.duration,
-    id: timed ? "lrclib-" + documentKey(label(c.name), label(c.artistName), duration) : "plain-" + c.id,
+    id: timed ? "lrclib-" + documentKey(label(title), label(c.artistName), duration) : "plain-" + c.id,
     fields: {
-      title: c.name, artists: [c.artistName],
+      title, artists: [c.artistName],
       album: album && label(album) !== "null" ? album : null,
       albumArt: "", publishedAt: null, durationInSeconds: duration,
       ...(!timed && { lyricsTiming: "plain" as const }),
@@ -129,25 +146,72 @@ function records(candidates: unknown) {
   return candidates;
 }
 
+// The provider publishes fractional seconds. Both that duration and the
+// whole second stored in the index must fit the player's original window.
+function fitsPlayer(match: Match, input: TrackSearch) {
+  const seconds = input.durationInSeconds;
+  return Math.abs(match.seconds - seconds) <= 2 &&
+    Math.abs(match.fields.durationInSeconds - seconds) <= 2;
+}
+
 // Automatic matches require complete credits and version labels. The scorer
 // accepts punctuation, width and featuring variations only in its exact tier.
 function directResult(candidates: unknown, input: TrackSearch) {
-  const score = recordingScorer(input);
-  const matches = records(candidates).flatMap(item => {
+  const score = lyricScorer(input);
+  const page = records(candidates);
+  const matches = page.flatMap(item => {
     const match = readCandidate(item, false);
-    if (!match) return [];
+    if (!match || !fitsPlayer(match, input) || !consistentEdition(input.title, match.lyrics)) return [];
     const { title, artists } = match.fields;
-    const rank = score(title, artists, match.seconds);
+    const rank = score(title, artists[0], match.seconds);
     if (rank < 1) return [];
     const same = label(input.title) === label(title) && label(input.artist) === label(artists[0]);
     return [{ match, rank: rank + Number(same) }];
-  }).sort((a, b) => b.rank - a.rank || Number(!!b.match.fields.album) - Number(!!a.match.fields.album));
+  });
+  return bestRecording(matches, page);
+}
+
+type Match = NonNullable<ReturnType<typeof readCandidate>>;
+
+function bestRecording(matches: { match: Match; rank: number }[], page: unknown[]) {
+  matches = preferComplete(matches, ({ match }) => ({
+    title: match.fields.title, artist: match.fields.artists[0], seconds: match.seconds, lyrics: match.lyrics,
+  }));
+  const selected = pickTimeline(matches, page);
+  if (!selected || selected === "ambiguous") return selected;
+  // Unrelated compilation names are common. Leaving the album unset lets
+  // the installed app display the player's album for this release.
+  const albums = new Set(matches.map(row => label(row.match.fields.album ?? "")).filter(Boolean));
+  const unknown = /^(?:unknown(?: album)?|singles?|playlist|telegram|ymusic|n\/a)$/iu;
+  if (albums.size > 1 || unknown.test(selected.fields.album ?? "")) {
+    return { ...selected, fields: { ...selected.fields, album: null } };
+  }
+  return selected;
+}
+
+function pickTimeline(matches: { match: Match; rank: number }[], page: unknown[]) {
+  matches.sort((a, b) => b.rank - a.rank || Number(!!b.match.fields.album) - Number(!!a.match.fields.album));
   const best = matches[0];
   if (!best) return null;
-  // Equal evidence for genuinely different results requires a listener choice.
-  if (matches.some(other => other.rank === best.rank && (other.match.id !== best.match.id ||
-    JSON.stringify(other.match.lyrics) !== JSON.stringify(best.match.lyrics)))) return "ambiguous" as const;
-  return best.match;
+  const top = matches.filter(row => row.rank === best.rank).map(row => row.match);
+  if (top.some(match => match.fields.durationInSeconds !== best.match.fields.durationInSeconds)) {
+    return "ambiguous" as const;
+  }
+  const chosen = chooseTimeline(top, matches.map(row => row.match));
+  if (chosen) return chosen;
+  if (matches.length === 2 && top.length === 2 && page.length <= 32) {
+    const { title, artists, durationInSeconds } = best.match.fields;
+    const sameLabel = (m: Match) => label(m.fields.title) === label(title) &&
+      label(m.fields.artists[0]) === label(artists[0]);
+    if (!top.every(sameLabel)) return "ambiguous" as const;
+    const witnesses = page.flatMap(item => {
+      const row = readCandidate(item, false);
+      if (!row || !sameLabel(row)) return [];
+      return Math.abs(row.seconds - durationInSeconds) <= Math.min(8, durationInSeconds * 0.05) ? [row] : [];
+    });
+    return confirmedOffset(top, witnesses) ?? "ambiguous" as const;
+  }
+  return "ambiguous" as const;
 }
 
 export function chooseDirectTrack(candidates: unknown, input: TrackSearch) {
@@ -161,20 +225,42 @@ function requireSelection(): never {
   throw new KnownError(ERROR_CODES.EXTERNAL_TRACK_NOT_FOUND, "Multiple lyric versions");
 }
 
+async function translatedCredits(input: TrackSearch) {
+  const wanted = localizedQuery(input);
+  if (!wanted) return null;
+  await wait(250);
+  const page = records(await fetchCandidates(wanted.title));
+  const matches = page.flatMap(item => {
+    const match = readCandidate(item, false);
+    if (!match?.providerId || match.lyrics.length < 4 || !consistentEdition(input.title, match.lyrics)) return [];
+    const difference = Math.abs(match.seconds - input.durationInSeconds);
+    if (!fitsPlayer(match, input) ||
+      match.lyrics[match.lyrics.length - 1].start - match.lyrics[0].start < 0.55 * match.seconds) return [];
+    const { title, artists } = match.fields;
+    const names = matchingCredit(wanted, title, artists[0]);
+    return names ? [{ names, match, rank: 2 - difference }] : [];
+  });
+  if (!matches.length) return null;
+  const labels = new Set(matches.map(row => JSON.stringify(row.names).toLowerCase()));
+  if (labels.size !== 1) requireSelection();
+  const best = bestRecording(matches, page);
+  if (best === "ambiguous") requireSelection();
+  if (!best) return null;
+  const confirmed = await confirmSpelling(wanted.names, matches[0].names);
+  if (confirmed === undefined) throw new KnownError(ERROR_CODES.TRACK_LOOKUP_FAILED);
+  return confirmed ? best : null;
+}
+
 export async function searchDirectTrack(input: TrackSearch) {
   if (isDemoFunctionsEmulator) return null;
-  const first = directResult(await fetchCandidates(input.title, input.artist), input);
-  if (first === "ambiguous") requireSelection();
-  if (first) return first;
-  // Credit punctuation often differs across catalogs. Only broaden the query,
-  // never the final comparison, and never retry a rejected or timed-out search.
-  const shortArtist = input.artist.split(/(?:\s+(?:feat(?:uring)?|ft)\.?\s+|[,、;]|\s+[&×]\s+)/iu)[0].trim();
-  const shortTitle = input.title.replace(/\s*[(\[]\s*(?:feat(?:uring)?|ft)\.?\s+[^()\[\]]+[)\]]/iu, "").trim();
-  if (!shortArtist || !shortTitle || (shortArtist === input.artist && shortTitle === input.title)) return null;
-  await wait(220);
-  const second = directResult(await fetchCandidates(shortTitle, shortArtist), input);
-  if (second === "ambiguous") requireSelection();
-  return second;
+  const queries = [input, ...searchSpellings(input)];
+  for (const query of queries) {
+    if (query !== input) await wait(250);
+    const match = directResult(await fetchCandidates(query.title, query.artist), input);
+    if (match === "ambiguous") requireSelection();
+    if (match) return match;
+  }
+  return translatedCredits(input);
 }
 
 function manualItem(match: NonNullable<ReturnType<typeof readCandidate>>): CatalogItem | undefined {
@@ -229,28 +315,29 @@ export function chooseSyncedLyrics(candidates: unknown, input: z.infer<typeof Se
     if (candidate.instrumental || !text || text.length > 40_000) return [];
 
     const score = scoreTrack(candidate.name, candidate.artistName, candidate.duration);
-    return score < 0 ? [] : [{ candidate, text, score }];
-  });
-  ranked.sort((a, b) => b.score - a.score);
-
-  let best: NonNullable<z.infer<typeof SearchLRCLibOutputSchema>> | null = null;
-  let top = -1;
-  for (const { candidate, text, score } of ranked) {
-    if (best && score < top) break;
+    if (score < 0) return [];
     const lyrics = validatedLines(text, duration);
-    if (!lyrics) continue;
-    if (best) {
-      if (JSON.stringify(lyrics) !== JSON.stringify(best.lyrics)) requireSelection();
-      continue;
-    }
-    top = score;
-    best = {
-      lyrics,
-      title: candidate.name,
-      artist: candidate.artistName,
-      album: candidate.albumName,
-      duration: candidate.duration,
-    };
+    if (!lyrics || !consistentEdition(title, lyrics)) return [];
+    return [{ candidate, score, lyrics, providerId: candidate.id }];
+  });
+  const complete = preferComplete(ranked, ({ candidate, lyrics }) => ({
+    title: candidate.name, artist: candidate.artistName, lyrics, seconds: duration,
+  })).sort((a, b) => b.score - a.score);
+  if (!complete.length) return null;
+  const ties = complete.filter(entry => entry.score === complete[0].score);
+  // A catalog may omit a guest. Similar lyrics cannot break a tie between
+  // different sets of credits or different titles at the partial-match tier.
+  if (ties.length > 1 && ties[0].score < 1) {
+    const first = ties[0].candidate;
+    if (ties.some(({ candidate: c }) => label(c.artistName) !== label(first.artistName) ||
+      label(c.name) !== label(first.name))) requireSelection();
   }
-  return best;
+  const { lyrics, candidate } = chooseTimeline(ties) ?? requireSelection();
+  return {
+    lyrics,
+    title: candidate.name,
+    artist: candidate.artistName,
+    album: candidate.albumName,
+    duration: candidate.duration,
+  };
 }

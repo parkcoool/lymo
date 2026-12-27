@@ -337,6 +337,29 @@ test("a missing translation for a fully foreign phrase is retried, not silently 
   assert.equal(requests.at(-1).config.thinkingConfig.thinkingLevel, "LOW");
 });
 
+test("a missing sentence inside an otherwise translated song gets one bounded repair pass", async () => {
+  const input = {
+    config: { language: "ko" },
+    lyrics: ["First morning", "the station clock was slow", "우우우", "Ooh ooh ooh"].map((text, i) =>
+      ({ text, start: i, end: i + 1 })),
+  };
+  const reply = lines => JSON.stringify(lines.map((text, index) => ({ index, text })).reverse());
+  const first = ["첫 아침", null, null, null];
+  const second = ["다른 문장", "역 시계가 느렸어", null, null];
+  const count = requests.length;
+  modelReplies.push(reply(first), reply(second));
+  assert.deepEqual(await generateLyricsTranslationsFlow(input), ["첫 아침", second[1], null, null]);
+  assert.equal(requests.length - count, 2);
+  for (const failure of ["malformed", reply([null, null, null, null])]) {
+    modelReplies.push(reply(first), failure);
+    assert.deepEqual(await generateLyricsTranslationsFlow(input), first);
+    assert.equal(modelReplies.length, 0);
+  }
+  modelReplies.push(reply(second));
+  assert.deepEqual(await generateLyricsTranslationsFlow(input), second);
+  assert.equal(requests.length - count, 7);
+});
+
 test("vocabulary notes are compact and keep one useful explanation per phrase and line", async () => {
   const note = { lyricIndex: 0, word: "station", note: "역" };
   modelReplies.push(JSON.stringify([note, { ...note, word: "clock" }, { ...note, lyricIndex: 1 }]));

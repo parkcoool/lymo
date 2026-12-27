@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { isDemoFunctionsEmulator } from "@/config/firebaseRuntime";
 import { searchTracks, SpotifyCandidate } from "@/integrations/spotify/client";
-import { createTrackScorer } from "@/shared/utils/trackMatch";
+import { catalogTolerance, createTrackScorer } from "@/shared/utils/trackMatch";
 
 export const SearchSpotifyInputSchema = z.object({
   title: z.string().describe("The title of the song"),
@@ -50,7 +50,7 @@ export function chooseSpotifyTrack(
   tracks: SpotifyCandidate[],
   query: z.infer<typeof SearchSpotifyInputSchema>
 ) {
-  const tolerance = Math.min(12, Math.max(4, query.durationInSeconds * 0.05));
+  const tolerance = catalogTolerance(query.durationInSeconds);
   const scoreTrack = createTrackScorer(query, tolerance);
   let best: SpotifyCandidate | null = null;
   let bestScore = -1;

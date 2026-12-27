@@ -1,9 +1,9 @@
 import type { Language, Lyric } from "@lymo/schemas/shared";
-import admin from "firebase-admin";
-import { z } from "zod";
 
 import { openingModel } from "@/config/aiModels";
-import { readJsonResponse } from "@/shared/http/readJsonResponse";
+import { interactionText, requestInteraction } from "@/shared/http/vertexInteraction";
+
+export { InteractionResponseError as OpeningResponseError } from "@/shared/http/vertexInteraction";
 
 export interface OpeningInput {
   language: Language;
@@ -41,24 +41,13 @@ export function openingBody({ language, lyrics }: OpeningInput) {
   };
 }
 
-const responseSchema = z.object({
-  status: z.literal("completed"),
-  steps: z.array(z.object({
-    type: z.string(),
-    content: z.array(z.object({ type: z.string(), text: z.string().optional() })).optional(),
-  })),
-});
-
 function comparable(text: string) {
   return text.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 }
 
 export function readOpening(data: unknown, { language, lyrics }: OpeningInput): string | undefined {
-  const parsed = responseSchema.safeParse(data);
-  if (!parsed.success) return;
-  const text = parsed.data.steps.filter(step => step.type === "model_output")
-    .flatMap(step => step.content ?? []).filter(part => part.type === "text")
-    .map(part => part.text).join("").trim();
+  const text = interactionText(data);
+  if (!text) return;
   if (text.length < 12 || text.length > 240 || !/[.!?。]$/u.test(text)) return;
   if (/[\p{Cc}\p{Cf}<>#*`"“”\[\]{}]|https?:|www\.|:\/\/|@\w|[\w-]+\.(?:com|net|org|kr)\b/iu.test(text)) return;
   if (language === "ko" ? !/[가-힣]{2}/u.test(text) : !/[a-z]{3}/iu.test(text) || /[가-힣]/u.test(text)) return;
@@ -75,35 +64,5 @@ export function readOpening(data: unknown, { language, lyrics }: OpeningInput): 
 }
 
 export async function generateOpening(input: OpeningInput, signal: AbortSignal) {
-  const project = process.env.GCLOUD_PROJECT ?? process.env.GOOGLE_CLOUD_PROJECT;
-  if (!project || project.startsWith("demo-") || process.env.FUNCTIONS_EMULATOR === "true") return;
-  const credential = admin.app().options.credential;
-  if (!credential) return;
-  const token = await credential.getAccessToken();
-  signal.throwIfAborted();
-  // One direct Interactions request. No SDK initialization, retries, search or storage.
-  const response = await fetch(`https://aiplatform.googleapis.com/v1beta1/projects/${project}/locations/global/interactions`, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      "authorization": `Bearer ${token.access_token}`,
-      "x-goog-user-project": project,
-      // Match the step-based response contract of the pinned Vertex adapter.
-      "Api-Revision": "2026-05-20",
-    },
-    redirect: "error",
-    body: JSON.stringify(openingBody(input)),
-    signal,
-  });
-  if (!response.ok) {
-    await response.body?.cancel();
-    throw new OpeningResponseError(response.status);
-  }
-  return readOpening(await readJsonResponse(response, 65_536), input);
-}
-
-export class OpeningResponseError extends Error {
-  constructor(readonly status: number) {
-    super("Opening service unavailable");
-  }
+  return readOpening(await requestInteraction(openingBody(input), signal), input);
 }

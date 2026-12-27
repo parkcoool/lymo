@@ -69,6 +69,13 @@ export function recordingIdentity(input: TrackSearch) {
   return [title, members] as const;
 }
 
+// The index groups different orders under one key. Keep the order when
+// substituting a candidate whose credits have already been verified.
+export function orderedRecording(input: Pick<TrackSearch, "title" | "artist">) {
+  const { title, guest } = titleParts(input.title);
+  return JSON.stringify([title, credits(input.artist, guest, []).ordered]);
+}
+
 type Credits = ReturnType<typeof credits>;
 
 function subset(a: string[], b: string[]) {
@@ -184,8 +191,16 @@ export function matchingSymbolCredits(input: TrackSearch, title: string, artists
   return symbolCredits(input.artist, titleParts(input.title).guest) === symbolCredits(artists, titleParts(title).guest);
 }
 
+// The metadata catalog can correct a rounded player duration. This does
+// not widen the two-second window for choosing a synchronized lyric file.
+export function catalogTolerance(duration: number) {
+  return Math.min(12, Math.max(4, duration * 0.05));
+}
+
 // Scores are for ranking candidates from the same query. A negative score rules a candidate out.
-export function createTrackScorer(query: TrackSearch, tolerance: number, expectedArtists?: string[]) {
+export function createTrackScorer(
+  query: TrackSearch, tolerance: number, expectedArtists?: string[], requireCreditOrder = false
+) {
   const wanted = titleParts(query.title);
   const original = expectedArtists?.map(normalize);
   const symbols = symbolCredits(expectedArtists ?? query.artist, wanted.guest);
@@ -204,6 +219,9 @@ export function createTrackScorer(query: TrackSearch, tolerance: number, expecte
     const official = original ?? (Array.isArray(artists) ? artists.map(normalize) : []);
     const left = credits(expectedArtists ?? query.artist, wanted.guest, official);
     const right = credits(artists, candidate.guest, official);
+    // A metadata catalog may reorder a band list. An automatic recording
+    // match must not turn that freedom into a swap of lead and guest.
+    if (requireCreditOrder && left.ordered !== right.ordered) return -1;
     const artistScore = compareCredits(left, right);
     if (artistScore < 0.7) return -1;
     // Duration is rounded to seconds. Put unambiguous matches ahead of partial credits.

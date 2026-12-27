@@ -2,7 +2,7 @@
 
 [문서 목록](README.md) · [개발 환경](development.md) · [실제 출시 기록](verification.md)
 
-출시용 코드는 `archive/v1`에 있습니다. 코드 변경을 푸시하면 [검증 워크플로](../.github/workflows/verify.yml)가 실행됩니다. `docs/**` 또는 마크다운만 바뀌면 앱 빌드는 생략됩니다. [문서 검사](../.github/workflows/docs.yml)는 별도로 실행됩니다. [Firebase 배포 워크플로](../.github/workflows/deploy-functions.yml)의 배포 작업은 `main`에만 열려 있습니다. 현재 브랜치에서 서버를 갱신할 때는 아래의 대상 지정 명령을 사용합니다.
+출시 코드를 확인할 때는 원격 `dev`와 `main`의 커밋을 대조합니다. [Firebase 배포 워크플로](../.github/workflows/deploy-functions.yml)는 `main`에 배포 대상 파일이 바뀌면 [검증 워크플로](../.github/workflows/verify.yml)를 먼저 실행합니다. 검증 통과와 실제 배포 완료는 각각 확인합니다. `dev`에 직접 푸시할 때는 자동 검증이 실행되지 않습니다. [문서 검사](../.github/workflows/docs.yml)는 별도입니다. 필요한 서버 기능만 갱신할 때는 아래의 대상 지정 명령을 사용합니다.
 
 ## 1. 배포 전 확인
 
@@ -83,11 +83,14 @@ npm exec -- firebase database:get /.settings/rules --project "${FIREBASE_PROJECT
 
 | 기능 | 사용자 한 명 | 서비스 전체 |
 | --- | ---: | ---: |
+| `retrieveTrackV2` 제목 검색 | 40회 | 1,500회 |
+| `requestStory` 새 해석 접수 | 12회 | 240회 |
 | `searchCatalog` | 90회 | 2,000회 |
 | `openCatalogTrack` | 40회 | 1,200회 |
 | `listFavorites` | 120회 | 별도 설정 없음 |
 | `reportStory` | 20회 | 500회 |
 
+- 같은 사용자가 같은 제목, 가수, 길이를 두 번 보내면 한 서버에서 같은 검색 결과를 한 번 공유할 수 있습니다. 첫 요청부터 4초, 응답부터 0.6초 중 더 짧은 범위입니다. `Shared duplicate track lookup`으로 확인합니다.
 - 검색 누락은 제목과 가수, 버전, 길이, 외부 검색 응답을 나누어 확인합니다. 기존 곡은 V8 요약의 검색어도 확인합니다.
 - 좋아요 목록은 한 페이지에 최대 24개입니다. 다른 사람의 문서를 읽을 수 없도록 서버에서 경로와 소유자를 함께 검증합니다.
 - 신고는 권한이 있는 운영자가 Firestore의 `storyReports`에서 확인합니다. [저장 처리](../apps/functions/src/domains/social/reportStory.ts)가 최초 요약, 생성 중 또는 저장된 결과의 버전을 확인합니다. 같은 항목을 여러 번 신고해도 개별 신고자 수를 알 수 없습니다. 신고를 받는 것만으로 공개한 해석을 바꾸지 않습니다.
@@ -171,7 +174,21 @@ gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.serv
 1. 같은 시각의 `retrieveTrackV2`와 `requestStory`를 차례로 봅니다. 곡 조회에서 끝났다면 생성 모델을 바꾸기 전에 앱 인증, 외부 검색 응답과 시간 가사 유무를 확인합니다. HTTP 200도 앱이 처리할 오류 코드를 담을 수 있습니다.
 2. `Spotify catalog unavailable` 경고의 상태를 확인합니다. 토큰을 받아도 곡 검색은 거절될 수 있습니다. 403이면 [Spotify 접근 등급](https://developer.spotify.com/personal/documentation/web-api/concepts/access-tiers)에서 개발자 앱의 사용 범위와 소유자 계정 조건을 확인합니다. 사용자의 음악 앱이나 구독을 변경할 필요가 없습니다. 403과 429에서는 같은 서버 인스턴스가 재시도 대기 시간을 지킵니다. 유효한 초 단위 안내가 없으면 5분간 해당 검색을 쉽니다.
 3. `Matched recording using synchronized lyrics`는 가사 서비스에서 일치하는 후보를 확인했다는 뜻입니다. 저장 성공 여부는 별도로 봅니다. [곡 식별 방식](architecture.md)과 [장애 재현 검사](../tests/server/trackOutage.unit.test.cjs)를 참고합니다. 대체 경로에서 못 찾는 곡도 있으므로 공급자 복구를 별도로 확인합니다.
-4. 출시 앱에서 같은 곡을 한 번만 다시 시도합니다. 새 곡 등록, 해석 접수, 작업 완료, 문단 해설 상태와 화면 표시를 대조합니다. 기존 곡 ID로 직접 연 화면만으로 이 경로를 검증할 수 없습니다.
+4. LRCLIB가 429를 반환하면 같은 서버에서 `Retry-After`까지 검색을 쉽니다. 0초 또는 지난 시각이면 다음 검색을 막지 않습니다. 대기 시간을 알 수 없으면 60초간 쉽니다. 가수명 대조에서 시간 초과나 일시적인 통신 장애가 발생하면 한 번만 다시 확인합니다. 계속 실패하면 `Artist spelling check unavailable`을 확인합니다.
+5. 출시 앱에서 같은 곡을 한 번만 다시 시도합니다. 새 곡 등록, 해석 접수, 작업 완료, 문단 해설 상태와 화면 표시를 대조합니다. 기존 곡 ID로 직접 연 화면만으로 이 경로를 검증할 수 없습니다.
+
+### 이전에 만든 한국어 해석에 빈 줄이 많을 때
+
+[빈 줄 검사](../scripts/complete-story-gaps.cjs)는 지정한 공개 기본 해석만 확인합니다. 입력 파일은 저장소 밖에 둡니다. 각 항목에 `storyId`, `trackId`, `updatedAt`을 넣은 JSON 배열을 사용합니다. 한 번에 최대 100건입니다.
+
+```sh
+npm run build --workspace=@lymo/functions
+node scripts/complete-story-gaps.cjs --project "${FIREBASE_PROJECT_ID:?}" --file "${TARGETS_FILE:?}"
+```
+
+- 번역이 필요한 문장이 비었을 때만 실제 번역 모델을 호출합니다. 기본 실행도 비용이 들 수 있습니다. 결과에는 순번과 개수만 표시합니다.
+- 저장할 때만 같은 명령에 `--apply`를 붙입니다. 이때 모델을 다시 호출하므로 미리보기와 채워진 줄 수가 다를 수 있습니다.
+- 값이 `null`이던 칸만 채웁니다. 곡이나 해석이 도중에 바뀌면 저장을 건너뜁니다. `lastTranslationFill`에 바뀐 줄 번호와 이전 버전 시각을 남깁니다.
 
 ### 첫 해석이 늦을 때
 

@@ -10,7 +10,7 @@ import { ai } from "@/config";
 import { generateTrackInsightFlow } from "@/domains/track/flows/generateTrackInsight/flow";
 import { insightScore, SCORE_THRESHOLD } from "@/domains/track/flows/generateTrackInsight/scoring";
 import KnownError from "@/shared/errors/KnownError";
-import { createRetrieveTrackCacheDoc } from "@/shared/tools/createRetrieveTrackCacheDoc";
+import { cacheRecording } from "@/shared/tools/createRetrieveTrackCacheDoc";
 import { getTrackDoc } from "@/shared/tools/getTrackDoc";
 import { resolveTrack } from "@/shared/tools/resolveTrack";
 
@@ -29,9 +29,10 @@ export const retrieveTrackNoti = ai.defineFlow(
       let track = await getTrackDoc(trackInfo);
       if (!track) {
         // Background lookups can reuse stored tracks but never create new ones.
-        track = (await resolveTrack(trackInfo)).stored;
+        const resolved = await resolveTrack(trackInfo);
+        track = resolved.stored;
         if (!track) return noNotification;
-        await createRetrieveTrackCacheDoc({ ...trackInfo, trackId: track.id });
+        await cacheRecording(trackInfo, track, Boolean(resolved.metadata));
       }
 
       const { id: trackId, data } = track;

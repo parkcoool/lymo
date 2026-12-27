@@ -7,17 +7,17 @@ import KnownError from "@/shared/errors/KnownError";
 import { createTrackDoc } from "@/shared/tools/createTrackDoc";
 import { getTrackDoc } from "@/shared/tools/getTrackDoc";
 
-import { createRetrieveTrackCacheDoc } from "./createRetrieveTrackCacheDoc";
-import { providerSearch } from "./recordingIndex";
+import { cacheRecording, createRetrieveTrackCacheDoc } from "./createRetrieveTrackCacheDoc";
+import { preservesMatch, providerSearch } from "./recordingIndex";
 
 type Metadata = NonNullable<Awaited<ReturnType<typeof import("./resolveTrack").resolveTrack>>["metadata"]>;
 
 async function withLyrics(input: TrackSearch, metadata: Metadata | null | undefined) {
-  if (metadata === null) throw new KnownError(ERROR_CODES.EXTERNAL_TRACK_NOT_FOUND);
-  if (metadata === undefined) {
+  if (!metadata) {
     const { searchDirectTrack } = await import("@/integrations/lrclib/tools/searchLRCLib.js");
     const match = await searchDirectTrack(input);
-    if (!match) throw new KnownError(ERROR_CODES.TRACK_LOOKUP_FAILED);
+    if (!match) throw new KnownError(metadata === null
+      ? ERROR_CODES.EXTERNAL_TRACK_NOT_FOUND : ERROR_CODES.TRACK_LOOKUP_FAILED);
     logger.info("Matched recording using synchronized lyrics");
     return match;
   }
@@ -73,12 +73,12 @@ async function locate(input: RetrieveTrackInput, timings: Lookup) {
   const { stored, metadata } = await resolveTrack(input).finally(() => { timings.catalogMs = Date.now() - catalog; });
   if (stored) {
     timings.source = "existing";
-    await createRetrieveTrackCacheDoc({ ...input, trackId: stored.id });
+    await cacheRecording(input, stored, Boolean(metadata));
     return stored;
   }
 
   const lookup = Date.now();
-  timings.source = metadata === undefined ? "fallback" : "provider";
+  timings.source = metadata ? "provider" : "fallback";
   const { id: trackId, fields, lyrics } = await withLyrics(input, metadata).catch((error: unknown) => {
     if (error instanceof KnownError) throw error;
     logger.warn("Synchronized lyrics lookup unavailable");
@@ -87,11 +87,11 @@ async function locate(input: RetrieveTrackInput, timings: Lookup) {
   // Players frequently uppercase titles or collapse whitespace. Query the original
   // provider spelling too, so a fallback does not split existing likes and stories.
   const verified = providerSearch(fields);
-  if (metadata === undefined && (input.title !== verified.title || input.artist !== verified.artist ||
+  if (!metadata && (input.title !== verified.title || input.artist !== verified.artist ||
     input.durationInSeconds !== verified.durationInSeconds)) {
     const original = await findRecording(verified);
-    if (original) {
-      await createRetrieveTrackCacheDoc({ ...input, trackId: original.id });
+    if (original && preservesMatch(verified, input.durationInSeconds, original.data)) {
+      await createRetrieveTrackCacheDoc({ ...input, trackId: original.id }, original.data);
       return original;
     }
   }
@@ -102,7 +102,8 @@ async function locate(input: RetrieveTrackInput, timings: Lookup) {
     stats: { favoriteCount: 0, viewCount: 0 },
     storyCount: 0,
   });
-  const saved = await createTrackDoc(trackId, candidate);
-  await createRetrieveTrackCacheDoc({ ...input, trackId: saved.id });
+  const saved = await createTrackDoc(trackId, candidate, metadata ? undefined : input.durationInSeconds);
+  if (metadata) await cacheRecording(input, saved, true);
+  else await createRetrieveTrackCacheDoc({ ...input, trackId: saved.id }, saved.data);
   return saved;
 }

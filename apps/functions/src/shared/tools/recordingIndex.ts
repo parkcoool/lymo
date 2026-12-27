@@ -4,7 +4,7 @@ import admin from "firebase-admin";
 import type { Transaction } from "firebase-admin/firestore";
 
 import { documentKey } from "@/shared/http/callable";
-import { createTrackScorer, hasFeaturedArtist, recordingIdentity } from "@/shared/utils/trackMatch";
+import { createTrackScorer, hasFeaturedArtist, orderedRecording, recordingIdentity } from "@/shared/utils/trackMatch";
 
 export function recordingLabel(value: string) {
   return value.normalize("NFKC").trim().toLowerCase().replace(/\s+/g, " ");
@@ -27,10 +27,15 @@ export function providerSearch(track: Pick<Track, "title" | "artists" | "duratio
   return { title: track.title, artist: track.artists.join(", "), durationInSeconds: track.durationInSeconds };
 }
 
+export function preservesMatch(verified: TrackSearch, playerSeconds: number, stored: Track) {
+  return Math.abs(stored.durationInSeconds - playerSeconds) <= 2 &&
+    orderedRecording(verified) === orderedRecording(providerSearch(stored));
+}
+
 // A single label can be free-form ("A x B"). Parse such credits the same
 // way whichever provider returned first, without relaxing title matching.
 export function recordingScorer(input: TrackSearch) {
-  const score = createTrackScorer(input, 2);
+  const score = createTrackScorer(input, 2, undefined, true);
   return (title: string, artists: string[], duration: number) => {
     const official = score(title, artists, duration);
     if (official >= 1 || artists.length !== 1) return official;

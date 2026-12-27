@@ -213,8 +213,12 @@ test("standalone symbol labels stay selective on either side of a compound searc
 test("a provider removal is distinct from temporary service failure", async t => {
   const fetch = t.mock.method(globalThis, "fetch", async () => new Response(null, { status: 404 }));
   assert.equal(await fetchSelection(145, "ignored"), null);
+  // Isolate this provider cooldown from the following lookup scenarios.
+  t.mock.method(Date, "now", () => 1_000);
   fetch.mock.mockImplementation(async () => new Response(null, { status: 429 }));
   await assert.rejects(fetchSelection(145, "ignored"), /429/);
+  await assert.rejects(fetchSelection(145, "ignored"), /429/);
+  assert.equal(fetch.mock.callCount(), 2);
 });
 
 test("a second spelling cannot break a tie between conflicting timed results", async t => {

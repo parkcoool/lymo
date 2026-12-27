@@ -184,8 +184,16 @@ test("one retry for a temporary lyrics failure and no retry on a normal miss or 
   assert.equal(await searchDirectTrack({ ...input, title: "missing" }), null);
   assert.equal(fetch.mock.callCount(), 3);
   status = 429;
+  let time = 10_000;
+  t.mock.method(Date, "now", () => time);
   await assert.rejects(searchDirectTrack(input), /429/);
   assert.equal(fetch.mock.callCount(), 4);
+  time += 59_999;
+  await assert.rejects(searchDirectTrack(input), /429/);
+  assert.equal(fetch.mock.callCount(), 4);
+  time += 1;
+  assert.ok(await searchDirectTrack(input));
+  assert.equal(fetch.mock.callCount(), 5);
 });
 
 test("concurrent catalog rejections keep the longest requested cooldown", async t => {
@@ -253,6 +261,11 @@ test("trusted catalog length corrects an imprecise player before any new lyrics 
   assert.equal(reply.data.id, "lrclib-first");
   assert.equal(data.has("tracks/catalog-second"), false);
   assert.equal(never.mock.callCount(), 0);
+  spotify.searchTracks.mock.mockImplementation(async () => assert.fail("Confirmed duration should use cache"));
+  const replay = await retrieveTrack({ title: "Room", artist: "Choir", durationInSeconds: 203 });
+  assert.deepEqual(replay, reply);
+  assert.equal(spotify.searchTracks.mock.callCount(), 1);
+  assert.equal(never.mock.callCount(), 0);
 });
 
 test("equivalent artist separators use the same recording, but an equal-distance tie stays unresolved", async t => {
@@ -272,11 +285,15 @@ test("an invalid legacy body does not stop a fresh search", async t => {
   data.set("trackSummaries/broken", recording(200));
   data.set("tracks/broken", { ...recording(200), lyrics: null });
   const spotify = require(base + "integrations/spotify/client");
-  t.mock.method(globalThis, "fetch", () => assert.fail("Unexpected external request"));
+  const provider = t.mock.method(globalThis, "fetch", url => {
+    assert.equal(new URL(url).hostname, "lrclib.net");
+    return Response.json([]);
+  });
   const call = t.mock.method(spotify, "searchTracks", async () => []);
   const reply = await retrieveTrack({ title: "Room", artist: "Choir", durationInSeconds: 200 });
   assert.equal(reply.error, "EXTERNAL_TRACK_NOT_FOUND");
   assert.equal(call.mock.callCount(), 1);
+  assert.equal(provider.mock.callCount(), 1);
 });
 
 test("the order of catalog artist arrays and joined credit labels never splits the recording", async t => {
@@ -448,4 +465,128 @@ test("a prior home spelling can locate an unindexed track only after verifying i
   assert.equal((await findRecording(query)).id, "legacy");
   data.set("tracks/legacy", { ...recording(200, ["CHOIR"]), title: "ROOM (Live)" });
   assert.equal(await findRecording(query), null);
+});
+
+test("a cached concert is rejected and replaced with a studio lookup, preserving its explicit link", async t => {
+  const data = fakeStore(t);
+  const { getTrackDoc } = require(base + "shared/tools/getTrackDoc");
+  const { documentKey } = require(base + "shared/http/callable");
+  const query = { title: "Room", artist: "Choir", durationInSeconds: 200 };
+  const cache = "retrieveTrackCaches/" + documentKey(query.title, query.artist, 200);
+  const live = { ...recording(199), title: "Room - Live" };
+  data.set("tracks/live", live);
+  data.set(cache, { ...query, trackId: "live" });
+  assert.equal(await getTrackDoc(query), null);
+  assert.deepEqual((await getTrackDoc({ trackId: "live" })).data, live);
+  const spotify = require(base + "integrations/spotify/client");
+  t.mock.method(spotify, "searchTracks", async () => []);
+  const provider = t.mock.method(globalThis, "fetch", async url => {
+    assert.equal(new URL(url).hostname, "lrclib.net");
+    return Response.json([{ ...candidate, name: "Room", artistName: "Choir", duration: 200 }]);
+  });
+  const result = await retrieveTrack(query);
+  assert.equal(result.success, true);
+  assert.notEqual(result.data.id, "live");
+  assert.equal(data.get(cache).trackId, result.data.id);
+  assert.equal(data.get("tracks/live"), live);
+  assert.deepEqual(await retrieveTrack(query), result);
+  assert.equal(provider.mock.callCount(), 1);
+});
+
+test("legacy cache rows require the right edition, singer, guests, automatic source and duration", async t => {
+  const data = fakeStore(t);
+  const { getTrackDoc } = require(base + "shared/tools/getTrackDoc");
+  const { documentKey } = require(base + "shared/http/callable");
+  const query = { title: "Room", artist: "Choir", durationInSeconds: 200 };
+  const cache = "retrieveTrackCaches/" + documentKey(query.title, query.artist, 200);
+  for (const [id, entry] of [
+    ["old", { ...recording(200), title: "Room (Acoustic)" }],
+    ["old", { ...recording(200), title: "Room (feat. Echo)" }],
+    ["old", recording(200, ["Other Choir"])], ["old", recording(203)],
+    ["old", { ...recording(200), lyricsTiming: "plain" }],
+    ["choice-1", recording(200)],
+  ]) {
+    data.set(cache, { ...query, trackId: id });
+    data.set("tracks/" + id, entry);
+    assert.equal(await getTrackDoc(query), null);
+    assert.ok(await getTrackDoc({ trackId: id }));
+  }
+  const remix = { ...query, title: "Room (Echo and Pine Remix)" };
+  data.set("retrieveTrackCaches/" + documentKey(remix.title, remix.artist, 200), { ...remix, trackId: "id" });
+  data.set("tracks/id", { ...recording(200, ["Choir", "Echo", "Pine"]), title: "Room - Echo and Pine Remix" });
+  assert.ok(await getTrackDoc(remix));
+  data.set("tracks/id", { ...recording(200, ["Choir", "Pine", "Ho"]), title: "Room - Echo and Pine Remix" });
+  assert.equal(await getTrackDoc(remix), null, "a substring of an artist is not another collaborator");
+});
+
+test("verified player spellings are invalidated by any change to the saved recording", async t => {
+  const data = fakeStore(t);
+  const { getTrackDoc } = require(base + "shared/tools/getTrackDoc");
+  const { createRetrieveTrackCacheDoc } = require(base + "shared/tools/createRetrieveTrackCacheDoc");
+  const request = { title: "Room", artist: "에코", durationInSeconds: 200 };
+  const saved = recording(200, ["Echo"]);
+  data.set("tracks/studio", saved);
+  await createRetrieveTrackCacheDoc({ ...request, trackId: "studio" }, saved);
+  assert.equal((await getTrackDoc(request)).id, "studio");
+  for (const changes of [{ title: "Room (Live)" }, { artists: ["Cover"] }, { durationInSeconds: 201 }]) {
+    data.set("tracks/studio", { ...saved, ...changes });
+    assert.equal(await getTrackDoc(request), null);
+  }
+});
+
+test("the original player tolerance survives canonical lookup and the creation transaction", async t => {
+  const data = fakeStore(t);
+  await createTrackDoc("too-far", recording(204));
+  const spotify = require(base + "integrations/spotify/client");
+  t.mock.method(spotify, "searchTracks", async () => []);
+  const fetch = t.mock.method(globalThis, "fetch", async () => Response.json([
+    { ...candidate, name: "Room", artistName: "Choir", duration: 202 },
+  ]));
+  const query = { title: "ROOM", artist: "Choir", durationInSeconds: 200 };
+  const reply = await retrieveTrack(query);
+  assert.equal(reply.success, true);
+  assert.notEqual(reply.data.id, "too-far");
+  assert.equal(reply.data.data.durationInSeconds, 202);
+  assert.ok(data.has("tracks/too-far"));
+  assert.deepEqual(await retrieveTrack(query), reply);
+  assert.equal(fetch.mock.callCount(), 1);
+});
+
+test("a verified localized lead survives both canonical lookup and concurrent indexing", async t => {
+  const data = fakeStore(t);
+  const spotify = require(base + "integrations/spotify/client");
+  const names = require(base + "integrations/lrclib/localizedArtists");
+  t.mock.method(spotify, "searchTracks", async () => []);
+  t.mock.method(names, "confirmSpelling", async (from, to) => {
+    assert.deepEqual(from, ["존 브라운", "루나 벨"]);
+    assert.deepEqual(to, ["John Brown", "Luna Bell"]);
+    return true;
+  });
+  const request = { title: "Room", artist: "존 브라운 및 루나 벨", durationInSeconds: 200 };
+  await createTrackDoc("swapped", recording(200, ["Luna Bell", "John Brown"]));
+  const match = { ...candidate, name: request.title, artistName: "John Brown, Luna Bell", id: 42, duration: 200,
+    syncedLyrics: "[00:01]Opening scene\n[00:39]Cut to trees\n[01:55]Lights out\n[03:05]Last scene" };
+  t.mock.method(globalThis, "fetch", async url =>
+    Response.json(new URL(url).searchParams.has("artist_name") ? [] : [match]));
+  const reply = await retrieveTrack(request);
+  assert.equal(reply.success, true);
+  assert.notEqual(reply.data.id, "swapped");
+  assert.equal(reply.data.data.artists.join(", "), match.artistName);
+  assert.deepEqual(data.get("tracks/swapped").artists, ["Luna Bell", "John Brown"]);
+  assert.deepEqual(await retrieveTrack(request), reply);
+});
+
+test("an exact catalog correction first seen in a notification can be reused by the reader", async t => {
+  fakeStore(t);
+  const { cacheRecording } = require(base + "shared/tools/createRetrieveTrackCacheDoc");
+  const { getTrackDoc } = require(base + "shared/tools/getTrackDoc");
+  const stored = await createTrackDoc("corrected", recording(200));
+  const search = { title: "Room", artist: "Choir", durationInSeconds: 203 };
+  await cacheRecording(search, stored, false);
+  assert.equal(await getTrackDoc(search), null);
+  await cacheRecording(search, stored, true);
+  assert.equal((await getTrackDoc(search)).id, "corrected");
+  const distant = { ...search, durationInSeconds: 222 };
+  await cacheRecording(distant, stored, true);
+  assert.equal(await getTrackDoc(distant), null);
 });

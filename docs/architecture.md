@@ -42,14 +42,22 @@ flowchart LR
 
 **기기와 연동하면** [FromDevice](../apps/frontend/src/features/player/components/PlayerPage/FromDevice.tsx)가 곡명, 가수, 길이를 `retrieveTrackV2`에 보냅니다. [저장된 곡 조회](../apps/functions/src/shared/tools/getTrackDoc.ts)는 검색 키로 저장한 캐시와 과거 임의 ID 캐시를 차례로 확인합니다. 곡이 있으면 같은 표시 경로로 들어갑니다.
 
-### 외부 곡 검색이 실패할 때
+### 재생한 곡과 같은 녹음 찾기
 
-1. 캐시에 없으면 [저장된 녹음](../apps/functions/src/shared/tools/resolveTrack.ts)을 먼저 찾습니다. 제목과 가수의 대소문자와 공백을 통일한 키로 찾고, 과거 자료는 길이와 제목 또는 가수로 범위를 좁힙니다. 늦게 갱신된 홈 요약의 영향을 받지 않도록 원본에서 제목, 가수, 길이만 읽습니다. 한 번에 후보를 최대 12개씩 두 번까지 읽습니다. 첫 결과가 가득 차면 제목이나 가수로 좁혀 한 번 더 찾습니다. 원본과 색인에서 후보가 없을 때만 과거 홈 요약의 표기를 확인합니다. 유력한 후보의 본문을 다시 대조하고 동점이면 선택을 보류합니다.
-2. 새 곡이면 Spotify에 곡 정보를 요청합니다. 응답이 정상이면 식별자로 기존 곡을 한 번 더 찾습니다. 새로 등록할 때는 LRCLIB에서 길이 차이 2초 이내인 후보의 제목, 참여 가수와 버전 표기를 비교합니다. Spotify가 정상 응답으로 검색 결과가 없다고 알려 오면 그 상태를 그대로 전달합니다.
-3. Spotify 접근이 거절되거나 통신이 실패하면 [시간 가사 검색](../apps/functions/src/integrations/lrclib/tools/searchLRCLib.ts)으로 한 번 더 확인합니다. 이때 제목과 가수 이름을 정규화한 뒤 참여 가수와 버전 표기까지 모두 같아야 합니다. 길이 차이는 최대 2초이며 유효한 시간 가사가 있어야 합니다. 일치하는 곡이 없으면 기존 오류 화면에서 곡 정보를 불러오지 못했다고 안내합니다. 백그라운드 알림은 이미 저장된 곡만 사용합니다.
+1. [저장한 연결](../apps/functions/src/shared/tools/getTrackDoc.ts)에서도 제목, 버전, 가수와 길이를 대조합니다. 이전에 스튜디오 음원에 공연 버전이 붙었다면 다시 검색합니다. 사용자가 직접 연 곡의 ID와 보관함은 유지합니다.
+2. [기존 곡](../apps/functions/src/shared/tools/resolveTrack.ts)을 찾습니다. 색인과 원본의 제목, 가수, 곡 길이를 사용합니다. 예전 자료는 홈 요약을 보조로 씁니다. 동점이면 자동 선택을 보류합니다.
+3. 새 곡은 Spotify에서 곡 정보를 확인합니다. Spotify가 길이를 보정하면 그 정보로 기존 곡을 다시 찾습니다. 검색 결과가 없거나 접근이 거절되면 [LRCLIB 검색](../apps/functions/src/integrations/lrclib/tools/searchLRCLib.ts)에 재생 앱의 정보를 씁니다. 백그라운드 알림은 저장된 곡만 사용합니다.
 4. [등록 처리](../apps/functions/src/shared/tools/createTrackDoc.ts)는 검색 서비스마다 다른 곡 번호를 받을 수 있습니다. 같은 녹음을 가리키는 요청은 [공통 키](../apps/functions/src/shared/tools/recordingIndex.ts)를 한 트랜잭션에서 읽고 갱신합니다. 제목과 가수가 같아도 길이가 다른 녹음은 구분합니다.
 
-[비교 규칙](../apps/functions/src/shared/utils/trackMatch.ts)은 추정 방식입니다. 잘못된 기존 캐시를 자동으로 교체하지 않습니다. LRCLIB에서만 확인한 곡은 서버에 표지와 발매일이 없습니다. 기기 연동 시에는 음악 앱이 제공하는 표지를 쓸 수 있습니다.
+#### 시간 가사 고르기
+
+- 재생 앱에서 직접 찾은 가사는 공급자의 원래 길이와 저장할 정수 초가 모두 기기와 2초 이내로 맞아야 합니다. [이름 표기](../apps/functions/src/integrations/lrclib/spellings.ts)를 바꿔 검색해도 제목, 참여 가수와 버전을 대조합니다. 한글과 영문을 함께 쓴 가수명은 [음절별 자음과 모음](../apps/functions/src/integrations/lrclib/pronunciation.ts)을 확인합니다. 양쪽에 적힌 영문명이 다르면 같은 한글 이름만으로 연결하지 않습니다.
+- 같은 곡이 여러 앨범에 있으면 [시간대별 문구](../apps/functions/src/integrations/lrclib/timelineConsensus.ts)를 비교합니다. 같은 후렴이 반복될 때는 순서도 봅니다. 같은 시각대에 문구가 충분히 겹치는 후보가 과반일 때 가장 많이 일치하는 자료 한 건을 고릅니다. 시간과 원문을 이어 붙이지 않습니다.
+- 두 후보의 모든 줄이 같고 시각만 다르면 다른 발매본으로 확인할 수 있습니다. 같은 이름과 가수, 같은 줄의 자료에서 모든 시각이 2초 안에 들고 90% 이상이 1초 안에 드는 후보가 하나여야 합니다. 다른 발매본 자체는 선택하지 않습니다.
+- 같은 첫 구절로 시작하는 자료 중 하나만 뒷부분이 길게 끊기면 뒤까지 있는 자료를 우선합니다. 여러 앨범명이 충돌하면 앨범을 비워 재생 앱의 값을 표시합니다.
+- [한글 가수명 확인](../apps/functions/src/integrations/lrclib/localizedArtists.ts)은 일반 검색이 실패했을 때만 씁니다. 제목, 곡 길이, 버전, 가수 수와 순서, 발음을 통과한 영문 표기가 한 가지여야 합니다. Vertex AI에는 두 표기의 가수명만 보냅니다. 이름이 맞는지만 확인합니다. 판정 오류는 재시도할 수 있습니다.
+
+[비교 규칙](../apps/functions/src/shared/utils/trackMatch.ts)은 추정 방식입니다. 실제 음원을 비교하지 않습니다. LRCLIB에서만 확인한 곡은 서버에 표지와 발매일이 없습니다. 기기 연동 시 음악 앱의 표지를 쓸 수 있습니다.
 
 ## 해석이 없을 때
 
