@@ -2,7 +2,9 @@
 // Dry by default. No collection scans, song selection or handwritten text.
 const { readFileSync } = require("node:fs");
 const { parseArgs } = require("node:util");
-const foreignText = /[\p{Script=Latin}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
+// Require a letter outside Hangul. Script-specific digits, punctuation,
+// emoji and combining marks do not constitute a foreign lyric.
+const foreignText = /(?=\p{L})[^\p{Script=Hangul}\p{Script=Common}\p{Script=Inherited}]/u;
 
 function reviewedLines(indices) {
   return Array.isArray(indices) && indices.length > 0 && indices.length <= 300 &&

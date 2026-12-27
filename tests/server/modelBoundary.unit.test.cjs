@@ -88,6 +88,29 @@ test("a vocal refrain is allowed to have no translation but a foreign passage is
   assert.equal(modelReplies.length, 0);
 });
 
+test("a missing verse in a different script is retried without losing its translated neighbors", async () => {
+  for (const [language, text, corrected] of [
+    ["ko", "هنا تبدأ الرحلة إلى المدينة", "여기서 도시로 가는 여행이 시작돼"],
+    ["ko", "Chiếc thuyền đã rời bến", "배가 부두를 떠났어"],
+    ["en", "Завтра откроют мост", "The bridge opens tomorrow"],
+  ]) {
+    const prior = language === "ko" ? "지도를 챙겼어" : "I packed the map";
+    const lyrics = [language === "ko" ? "I packed the map" : "지도를 챙겼어", text]
+      .map((text, index) => ({ start: index, end: index + 1, text }));
+    modelReplies.push(JSON.stringify([{ index: 0, text: prior }, { index: 1, text: null }]),
+      JSON.stringify([{ index: 1, text: corrected }, { index: 0, text: "ignored" }]));
+    assert.deepEqual(await generateLyricsTranslationsFlow({ lyrics, config: { language } }), [prior, corrected]);
+    assert.equal(modelReplies.length, 0);
+  }
+  for (const text of ["آه آه آه آه آه", "٠١٢٣٤٥٦٧٨٩", "말없이 가만히 기다려", "ララララララララ",
+    "Шу-би-ду-ба, шу-би-ду-ба", "О, шу-би-ду-ба, о шу-би-ду-ба"]) {
+    modelReplies.push(JSON.stringify([{ index: 0, text: null }]));
+    const input = { lyrics: [{ start: 0, end: 2, text }], config: { language: "ko" } };
+    assert.deepEqual(await generateLyricsTranslationsFlow(input), [null]);
+    assert.equal(modelReplies.length, 0);
+  }
+});
+
 test("translation retries omitted Japanese and Chinese lines without translating a repeated vocal", async () => {
   const line = text => ({ start: 0, end: 3, text });
   for (const [text, value, language] of [

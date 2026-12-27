@@ -49,14 +49,22 @@ export function needsTranslation(text: string, language: "ko" | "en") {
   // A short aside such as "(Oh)" does not erase a complete sentence.
   if (cjk.length >= 8 && new Set(cjk).size >= 6 &&
       !/^([\p{Script=Katakana}\p{Script=Hiragana}]{2,7})\1+$/u.test(cjk.join(""))) return true;
-  const words = text.toLowerCase().match(/[a-z]+|[가-힣]+/gu) ?? [];
+  // Also catch whole verses in another script, e.g. an Arabic verse in
+  // an English remix. Exclude numbers, marks, the target languages and
+  // scripts with their own checks above. A repeated sound is not enough.
+  const normalized = text.normalize("NFKC").toLowerCase();
+  const letters = (normalized.match(/\p{L}/gu) ?? []).filter(c =>
+    !/[\p{Script=Common}\p{Script=Inherited}\p{Script=Hangul}\p{Script=Latin}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(c)
+  );
+  if (letters.length >= 8 && new Set(letters).size >= 6 &&
+      !/^(.{1,12})\1+$/u.test(letters.join(""))) return true;
   if (language === "ko") {
-    const english = words.filter(word =>
-      /^[a-z]{3,}$/u.test(word) && !/^(?:o+[hu]*|u+h+|a+h*|m+h*m*|h+m+|w+o+a*h*|ye+a+h*|la+|na+|da+|doo+|hey+)$/u.test(word)
+    const latin = (normalized.match(/\p{Script=Latin}{3,}/gu) ?? []).filter(word =>
+      !/^(?:o+[hu]*|u+h+|a+h*|m+h*m*|h+m+|w+o+a*h*|ye+a+h*|la+|na+|da+|doo+|hey+)$/u.test(word)
     );
-    return !/[가-힣]/u.test(text) && english.length >= 4 && new Set(english).size >= 3;
+    return !/[가-힣]/u.test(normalized) && latin.length >= 4 && new Set(latin).size >= 3;
   }
-  const korean = words.filter(word => /^[가-힣]{2,}$/u.test(word) &&
+  const korean = (normalized.match(/[가-힣]{2,}/gu) ?? []).filter(word =>
     !/^[아오우어음흠라나두하예워야]+$/u.test(word));
   return new Set(korean).size >= 3;
 }

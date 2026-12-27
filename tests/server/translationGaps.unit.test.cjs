@@ -12,6 +12,18 @@ const rows = ["Previously translated", "Time to take the old bridge", "♥", "�
 const track = { lyrics: { lrclib: rows } };
 const output = ["대체 문장", "이제 옛 다리를 건너야 해", "하트", "한국어"];
 
+test("a reviewed foreign phrase can use other scripts, but digits and diacritics alone are not words", () => {
+  const selected = { ...target, reviewedIndices: [1] };
+  for (const [text, accepted] of [
+    ["هنا تبدأ الرحلة", true], ["Старый мост", true], ["ขอบคุณมาก", true],
+    ["١٢٣٤", false], ["한글뿐 ۞", false], ["\u064e\u064b", false], ["ㄱㄴㄷ", false], ["✨", false],
+  ]) {
+    const input = rows.map((row, i) => i === 1 ? { ...row, text } : row);
+    assert.equal(!!eligible(story, { lyrics: { lrclib: input } }, selected), accepted);
+    assert.deepEqual(fillGaps(input, story.lyricTranslations, output, new Set([1])).indices, accepted ? [1] : []);
+  }
+});
+
 test("line reviews bound the update even if the model supplies extra translations", async () => {
   for (const reviewedIndices of [[], [1, 1], [300], [-1], [0.1], ["1"], null, {}]) {
     assert.throws(() => targets([{ ...target, reviewedIndices }]));
