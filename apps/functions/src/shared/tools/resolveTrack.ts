@@ -4,8 +4,10 @@ import admin from "firebase-admin";
 import { Filter } from "firebase-admin/firestore";
 import { logger } from "firebase-functions";
 
+import { canFollowRecording } from "@/shared/utils/lyricTiming";
+
 import { getTrackDoc } from "./getTrackDoc";
-import { indexedRecording, type IndexResult, nearbySeconds, providerSearch, recordingScorer } from "./recordingIndex";
+import { indexedRecording, type IndexResult, matchesProvider, nearbySeconds, providerSearch, recordingScorer } from "./recordingIndex";
 
 const fields = TrackSummarySchema.pick({ title: true, artists: true, durationInSeconds: true });
 
@@ -62,7 +64,7 @@ async function existingRecording(input: TrackSearch, indexed: IndexResult) {
   for (const [trackId, estimated] of [...ranks].sort((a, b) => b[1] - a[1])) {
     if (estimated < bestRank) break;
     const stored = await getTrackDoc({ trackId });
-    if (!stored || stored.data.lyricsTiming === "plain") continue;
+    if (!stored || !canFollowRecording(trackId, stored.data)) continue;
     const { title, artists, durationInSeconds } = stored.data;
     const rank = score(title, artists, durationInSeconds);
     if (rank < 1 || rank < bestRank) continue;
@@ -96,10 +98,10 @@ export async function resolveTrack(input: TrackSearch) {
   });
   if (!metadata) return { metadata, stored: null };
   const byId = await getTrackDoc({ trackId: metadata.id });
-  if (byId) return { metadata, stored: byId };
+  const verified = providerSearch(metadata);
+  if (byId && matchesProvider(byId.id, verified, byId.data)) return { metadata, stored: byId };
   // The catalog can correct the player's title, artist or duration. Recheck
   // before fetching lyrics so recovery does not create a second public track.
-  const verified = providerSearch(metadata);
   const changed = input.title !== verified.title || input.artist !== verified.artist ||
     input.durationInSeconds !== verified.durationInSeconds;
   return { metadata, stored: changed ? await findRecording(verified) : null };

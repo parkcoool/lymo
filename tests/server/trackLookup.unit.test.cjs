@@ -14,7 +14,8 @@ const input = { title: "Demo", artist: "Test", durationInSeconds: 30 };
 const track = {
   title: input.title, artists: [input.artist], album: null, albumArt: "",
   durationInSeconds: 30, publishedAt: null, createdAt: "2026-01-01T00:00:00.000Z",
-  stats: { favoriteCount: 0, viewCount: 0 }, storyCount: 0, lyrics: { lrclib: [] },
+  stats: { favoriteCount: 0, viewCount: 0 }, storyCount: 0,
+  lyrics: { lrclib: [{ start: 1, end: 10, text: "예시" }] },
 };
 
 test("ID, cache hit and missing ID are served without any model or provider code", async (t) => {

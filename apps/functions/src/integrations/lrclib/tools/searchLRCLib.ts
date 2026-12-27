@@ -9,11 +9,12 @@ import KnownError from "@/shared/errors/KnownError";
 import { documentKey } from "@/shared/http/callable";
 import { readJsonResponse } from "@/shared/http/readJsonResponse";
 import { recordingLabel as label } from "@/shared/tools/recordingIndex";
+import { consistentEdition } from "@/shared/utils/lyricTiming";
 import parseLyrics from "@/shared/utils/parseLyrics";
 import { createTrackScorer } from "@/shared/utils/trackMatch";
 
 import { confirmSpelling, localizedQuery, matchingCredit } from "../localizedArtists";
-import { consistentEdition, preferComplete } from "../recordingQuality";
+import { preferComplete } from "../recordingQuality";
 import { displayName, lyricScorer, searchSpellings } from "../spellings";
 import { chooseTimeline, confirmedOffset } from "../timelineConsensus";
 

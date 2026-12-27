@@ -248,6 +248,79 @@ function recording(durationInSeconds, artists = ["Choir"]) {
   };
 }
 
+test("automatic lookup rejects unusable legacy timelines on the cache, index and source paths", async t => {
+  const data = fakeStore(t);
+  const { getTrackDoc } = require(base + "shared/tools/getTrackDoc");
+  const { findRecording } = require(base + "shared/tools/resolveTrack");
+  const { documentKey } = require(base + "shared/http/callable");
+  const query = { title: "Room", artist: "Choir", durationInSeconds: 200 };
+  const cache = "retrieveTrackCaches/" + documentKey("Room", "Choir", 200);
+  await createTrackDoc("old", recording(200));
+  data.set(cache, { ...query, trackId: "old" });
+  const line = { text: "가상 문장", start: 0, end: 2 };
+  for (const lyrics of [
+    {}, { lrclib: [] }, { lrclib: [{ ...line, text: "   " }] },
+    { lrclib: [{ ...line, start: -1 }] }, { lrclib: [{ ...line, end: 0 }] },
+    { none: [{ ...line, end: 201 }] }, { lrclib: [line, { ...line, start: 1, end: 4 }] },
+    { lrclib: [{ ...line, text: "x".repeat(18001) }] },
+    { lrclib: Array.from({ length: 301 }, (_, i) => ({ ...line, start: i / 2, end: (i + 1) / 2 })) },
+  ]) {
+    data.set("tracks/old", { ...recording(200), lyrics });
+    assert.equal(await getTrackDoc(query), null);
+    assert.equal(await indexedRecording(query), null);
+    assert.equal(await findRecording(query), null);
+    assert.ok(await getTrackDoc({ trackId: "old" }), "the explicit link survives");
+  }
+  data.set("tracks/old", { ...recording(200), lyrics: { lrclib: [], none: [line] } });
+  assert.equal((await findRecording(query)).id, "old", "legacy timed provider is still supported");
+  assert.equal((await getTrackDoc(query)).id, "old");
+});
+
+test("an old provider ID cannot replace newly found timing with its empty body or a concert", async t => {
+  const data = fakeStore(t);
+  const spotify = require(base + "integrations/spotify/client");
+  const { getTrackDoc } = require(base + "shared/tools/getTrackDoc");
+  t.mock.method(spotify, "searchTracks", async () => [{
+    id: "release", name: "Room", duration_ms: 200000, artists: [{ name: "Choir" }],
+    album: { name: "Fixture", images: [] },
+  }]);
+  const fetch = t.mock.method(globalThis, "fetch", async () => Response.json([
+    { ...candidate, name: "Room", artistName: "Choir", duration: 200 },
+  ]));
+  const query = { title: "Room", artist: "Choir", durationInSeconds: 200 };
+  for (const old of [{ ...recording(200), lyrics: {} }, { ...recording(200), title: "Room (Live)" }]) {
+    data.clear();
+    data.set("tracks/release", old);
+    data.set("trackSummaries/release", { title: old.title, favoriteCount: 19 });
+    const reply = await retrieveTrack(query);
+    assert.equal(reply.success, true);
+    assert.match(reply.data.id, /^timed-[a-f0-9]{64}$/u);
+    assert.equal(reply.data.data.lyrics.lrclib.length, 2);
+    assert.equal((await getTrackDoc({ trackId: "release" })).data.title, old.title);
+    assert.equal(data.get("tracks/release"), old);
+    assert.equal(data.get("trackSummaries/release").favoriteCount, 19);
+    assert.equal((await indexedRecording(query)).id, reply.data.id);
+    assert.deepEqual(await retrieveTrack(query), reply);
+  }
+  assert.equal(fetch.mock.callCount(), 2);
+});
+
+test("an English edition must still pass the language check after it has been indexed", async t => {
+  const data = fakeStore(t);
+  const { getTrackDoc } = require(base + "shared/tools/getTrackDoc");
+  const { documentKey } = require(base + "shared/http/callable");
+  const title = "방 (Eng. Ver.)";
+  const query = { title, artist: "Choir", durationInSeconds: 200 };
+  const track = { ...recording(200), title, lyrics: { lrclib: [{ start: 1, end: 10, text: "Test verse" }] } };
+  await createTrackDoc("english", track);
+  data.set("retrieveTrackCaches/" + documentKey(title, "Choir", 200), { ...query, trackId: "english" });
+  assert.equal((await getTrackDoc(query)).id, "english");
+  data.set("tracks/english", { ...track, lyrics: { lrclib: [{ start: 1, end: 10, text: "한글".repeat(40) }] } });
+  assert.equal(await getTrackDoc(query), null);
+  assert.equal(await indexedRecording(query), null);
+  assert.ok(await getTrackDoc({ trackId: "english" }));
+});
+
 test("trusted catalog length corrects an imprecise player before any new lyrics request", async t => {
   const data = fakeStore(t);
   await createTrackDoc("lrclib-first", recording(200));

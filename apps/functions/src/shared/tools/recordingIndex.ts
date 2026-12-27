@@ -4,6 +4,7 @@ import admin from "firebase-admin";
 import type { Transaction } from "firebase-admin/firestore";
 
 import { documentKey } from "@/shared/http/callable";
+import { canFollowRecording } from "@/shared/utils/lyricTiming";
 import { createTrackScorer, hasFeaturedArtist, orderedRecording, recordingIdentity } from "@/shared/utils/trackMatch";
 
 export function recordingLabel(value: string) {
@@ -30,6 +31,10 @@ export function providerSearch(track: Pick<Track, "title" | "artists" | "duratio
 export function preservesMatch(verified: TrackSearch, playerSeconds: number, stored: Track) {
   return Math.abs(stored.durationInSeconds - playerSeconds) <= 2 &&
     orderedRecording(verified) === orderedRecording(providerSearch(stored));
+}
+
+export function matchesProvider(id: string, verified: TrackSearch, stored: Track) {
+  return canFollowRecording(id, stored) && preservesMatch(verified, verified.durationInSeconds, stored);
 }
 
 // A single label can be free-form ("A x B"). Parse such credits the same
@@ -73,7 +78,7 @@ export async function indexedRecording(input: TrackSearch, transaction?: Transac
     const doc = admin.firestore().collection("tracks").doc(id);
     const snapshot = await (transaction ? transaction.get(doc) : doc.get());
     const parsed = TrackSchema.safeParse(snapshot.data());
-    if (!parsed.success) continue;
+    if (!parsed.success || !canFollowRecording(id, parsed.data)) continue;
     const track = parsed.data;
     const rank = score(track.title, track.artists, track.durationInSeconds);
     if (rank >= 1) matches.push({ id: doc.id, data: track, rank });

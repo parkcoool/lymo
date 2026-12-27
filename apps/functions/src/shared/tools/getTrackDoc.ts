@@ -2,6 +2,7 @@ import { TrackSchema, type Track } from "@lymo/schemas/doc";
 import { TrackIdSchema, type RetrieveTrackInput, type TrackSearch } from "@lymo/schemas/functions";
 import admin from "firebase-admin";
 
+import { canFollowRecording } from "@/shared/utils/lyricTiming";
 import { catalogTolerance, matchingSymbolCredits } from "@/shared/utils/trackMatch";
 
 import { getCachedRecording, spellingKey } from "./getRetrieveTrackCacheDoc";
@@ -33,7 +34,7 @@ export async function getTrackDoc(input: RetrieveTrackInput): Promise<{ id: stri
   // Keep explicit links working, but recheck metadata before automatic reuse.
   if ("title" in input) {
     const data = parsed.data;
-    if (data.lyricsTiming === "plain" || trackId.startsWith("choice-") ||
+    if (!canFollowRecording(trackId, data) ||
       !matchingSymbolCredits(input, data.title, data.artists)) return null;
     const verified = cached?.spelling === spellingKey(input, trackId, data);
     const difference = Math.abs(input.durationInSeconds - data.durationInSeconds);

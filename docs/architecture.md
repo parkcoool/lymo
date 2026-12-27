@@ -49,6 +49,8 @@ flowchart LR
 3. 새 곡은 Spotify에서 곡 정보를 확인합니다. Spotify가 길이를 보정하면 그 정보로 기존 곡을 다시 찾습니다. 검색 결과가 없거나 접근이 거절되면 [LRCLIB 검색](../apps/functions/src/integrations/lrclib/tools/searchLRCLib.ts)에 재생 앱의 정보를 씁니다. 백그라운드 알림은 저장된 곡만 사용합니다.
 4. [등록 처리](../apps/functions/src/shared/tools/createTrackDoc.ts)는 검색 서비스마다 다른 곡 번호를 받을 수 있습니다. 같은 녹음을 가리키는 요청은 [공통 키](../apps/functions/src/shared/tools/recordingIndex.ts)를 한 트랜잭션에서 읽고 갱신합니다. 제목과 가수가 같아도 길이가 다른 녹음은 구분합니다.
 
+자동 연동은 [실시간 가사 검사](../apps/functions/src/shared/utils/lyricTiming.ts)를 통과한 자료만 재사용합니다. 빈 가사, 거꾸로 된 시간, 서로 겹치는 구간, 곡 길이를 넘는 구간은 건너뜁니다. 사용자가 직접 선택한 버전도 자동 선택에서 제외합니다. 외부 곡 번호에 이미 잘못된 자료가 있으면 새로 확인한 가사를 별도 번호로 저장합니다. 예전 링크와 좋아요, 해석은 기존 곡에 남습니다.
+
 #### 시간 가사 고르기
 
 - Spotify가 곡 정보를 돌려줄 때도 [같은 버전인지](../apps/functions/src/shared/utils/trackMatch.ts) 확인합니다. 긴 제목 뒤에 짧은 공연·커버·언어 표시가 붙으면 철자 차이로 넘기지 않습니다. 참여진 표기를 분리하고 공백, 문장 부호와 약칭을 정리합니다. 제목에 작은 오타가 있어도 부제와 버전 표시는 일치해야 합니다. 믹스 이름은 괄호 안팎에 나뉠 수 있어 표기를 정리한 뒤에도 철자가 다르면 자동으로 연결하지 않습니다.

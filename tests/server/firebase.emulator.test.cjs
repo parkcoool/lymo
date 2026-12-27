@@ -687,6 +687,25 @@ test("different providers racing on a new recording share one private key and pu
   await createTrackDoc("test-long", { ...track, durationInSeconds: 115 });
   assert.equal((await indexedRecording(input)).id, a.id);
   assert.equal((await indexedRecording({ ...variant, durationInSeconds: 116 })).id, "test-long");
+
+  // Two listeners arrive while the exact provider ID still points at an
+  // empty legacy body. Never replace that public document in place.
+  const recovered = { ...track, title: "New timeline" };
+  const source = db.doc("tracks/empty-timeline");
+  const original = { ...recovered, lyrics: {}, storyCount: 3 };
+  await source.set(original);
+  const query = { ...input, title: recovered.title };
+  await recordingRef(query).set({ s88: source.id });
+  assert.equal(await findRecording(query), null);
+  const [first, second] = await Promise.all([
+    createTrackDoc(source.id, recovered), createTrackDoc(source.id, recovered),
+  ]);
+  assert.match(first.id, /^timed-[a-f0-9]{64}$/u);
+  assert.deepEqual(first, second);
+  assert.deepEqual((await source.get()).data(), original);
+  assert.equal((await indexedRecording(query)).id, first.id);
+  assert.equal((await findRecording(query)).id, first.id);
+  assert.equal((await db.doc("trackSummaries/" + first.id).get()).data().lineCount, 1);
 });
 
 test("three simultaneous visitors reserve a single private opening, even across failures and timeouts",

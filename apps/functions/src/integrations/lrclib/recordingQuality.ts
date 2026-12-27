@@ -1,18 +1,8 @@
 import type { Lyric } from "@lymo/schemas/shared";
 
-import { isEnglishEdition, orderedRecording } from "@/shared/utils/trackMatch";
+import { orderedRecording } from "@/shared/utils/trackMatch";
 
 type Timed = { lyrics: Lyric[]; seconds: number; title: string; artist: string };
-
-// Occasionally an original is filed under the English edition. A short
-// multilingual interjection isn't enough evidence to reject a recording.
-export function consistentEdition(title: string, lyrics: Lyric[]) {
-  if (!isEnglishEdition(title)) return true;
-  const words = lyrics.map(line => line.text).join("");
-  const hangul = words.match(/[가-힣]/gu)?.length ?? 0;
-  const latin = words.match(/\p{Script=Latin}/gu)?.length ?? 0;
-  return hangul < 40 || hangul * 4 < latin;
-}
 
 function opening({ lyrics, title, artist }: Timed) {
   const phrase = lyrics.slice(0, 8).map(line => line.text).join("")
