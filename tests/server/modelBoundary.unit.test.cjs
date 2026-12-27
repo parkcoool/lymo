@@ -10,7 +10,8 @@ const configPath = require.resolve(built + "/config");
 const { genkit } = createRequire(configPath)("genkit");
 const ai = genkit({});
 require.cache[configPath] = { id: configPath, filename: configPath, loaded: true, exports: { ai } };
-const { generateLyricsTranslationsFlow } = require(built + "/domains/lyric/flows/generateLyricTranslations/flow");
+const { generateLyricsTranslationsFlow, OmittedTranslationsError } =
+  require(built + "/domains/lyric/flows/generateLyricTranslations/flow");
 const { generateWordNotesFlow } = require(built + "/domains/lyric/flows/generateWordNotes/flow");
 
 const { generateSectionBreaksFlow } = require(built + "/domains/story/flows/generateSectionBreaks/flow");
@@ -335,6 +336,20 @@ test("a missing translation for a fully foreign phrase is retried, not silently 
   assert.deepEqual(await generateLyricsTranslationsFlow({ ...translationInput, lyrics }), ["역 시계는 느렸어"]);
   assert.equal(modelReplies.length, 0);
   assert.equal(requests.at(-1).config.thinkingConfig.thinkingLevel, "LOW");
+});
+
+test("only two validated omissions identify a missing translation to the maintenance tool", async () => {
+  const lyrics = [{ start: 0, end: 2, text: "the station clock was slow" }];
+  const empty = '[{"index":0,"text":null}]';
+  for (const [first, second, omitted] of [[empty, empty, true], [empty, "invalid", false], ["invalid", empty, false]]) {
+    modelReplies.push(first, second);
+    await assert.rejects(generateLyricsTranslationsFlow({ ...translationInput, lyrics }), error => {
+      assert.equal(error.code, "AI_GENERATION_FAILED");
+      assert.equal(error instanceof OmittedTranslationsError, omitted);
+      return true;
+    });
+    assert.equal(modelReplies.length, 0);
+  }
 });
 
 test("a missing sentence inside an otherwise translated song gets one bounded repair pass", async () => {

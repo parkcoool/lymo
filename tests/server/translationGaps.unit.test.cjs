@@ -92,6 +92,29 @@ test("only null cells with foreign text and a usable Korean result are filled", 
   assert.throws(() => fillGaps(rows, input, output.slice(1)));
 });
 
+test("two valid empty responses permit a single reviewed line retry but service errors do not", async () => {
+  const snapshot = data => ({ data: () => data });
+  const db = { collection: () => ({ doc: id => id }), getAll: async () => [snapshot(story), snapshot(track)] };
+  const selected = { ...target, reviewedIndices: [1] };
+  const sizes = [];
+  class OmittedTranslationsError extends Error {}
+  const flow = {
+    OmittedTranslationsError,
+    generateLyricsTranslationsFlow: async ({ lyrics }) => {
+      sizes.push(lyrics.length);
+      if (lyrics.length !== 1) throw new OmittedTranslationsError();
+      assert.deepEqual(lyrics, [rows[1]]);
+      return [output[1]];
+    },
+  };
+  assert.deepEqual(await complete(db, selected, flow, false), { state: "preview", omissions: 1, filled: 1 });
+  assert.deepEqual(sizes, [4, 1]);
+  const outage = Object.assign(new Error("unavailable"), { code: "AI_GENERATION_FAILED" });
+  flow.generateLyricsTranslationsFlow = async ({ lyrics }) => { sizes.push(lyrics.length); throw outage; };
+  await assert.rejects(complete(db, selected, flow, false), outage);
+  assert.deepEqual(sizes, [4, 1, 4]);
+});
+
 test("dry runs are read only and races on either source preserve both documents", async () => {
   const stamp = { isEqual: other => other === stamp };
   const changed = { isEqual: () => false };

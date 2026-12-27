@@ -73,7 +73,16 @@ async function complete(db, target, flow, apply) {
   const omissions = reviewed?.size ??
     rows.filter((row, i) => saved[i] === null && flow.needsTranslation(row.text, "ko")).length;
   if (!omissions) return { state: "complete" };
-  const generate = lyrics => flow.generateLyricsTranslationsFlow({ lyrics, config: { language: "ko" } });
+  async function generate(lyrics) {
+    try {
+      return await flow.generateLyricsTranslationsFlow({ lyrics, config: { language: "ko" } });
+    } catch (error) {
+      if (flow.OmittedTranslationsError && error instanceof flow.OmittedTranslationsError) {
+        return lyrics.map(() => null);
+      }
+      throw error;
+    }
+  }
   const generated = await generate(rows);
   let result = fillGaps(rows, saved, generated, reviewed);
   // When the only reviewed phrase was skipped or left in its source
