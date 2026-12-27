@@ -542,12 +542,26 @@ test("AI flags are private, bounded, idempotent and available during generation"
   const revised = (await lineRef.get()).data();
   assert.deepEqual(revised, { ...initialReport, output: { ...initialReport.output,
     explanations: [{ index: 0, note: "첫 풀이" }] } });
-  await secondary.remove();
   // A report started before completion can finish after the shared job disappears.
   await job.delete();
   assert.equal((await call({ ...partial, reason: "source" })).error.status, "NOT_FOUND");
   await db.doc("stories/" + previewId).update({ previewVersion: "shared", overview: "검토할 개요" });
   assert.deepEqual((await call({ ...partial, reason: "source" })).result, { accepted: true });
+  // The preview and the saved version both predate this reviewed repair.
+  // Neither receipt may acquire translations the reporter never saw.
+  const { complete } = require("../../scripts/complete-story-gaps.cjs");
+  const previewRef = db.doc("stories/" + previewId);
+  await previewRef.update({ lyricTranslations: [null] });
+  const repair = await complete(db, { storyId: previewId, trackId, updatedAt: savedAt, reviewedIndices: [0] }, {
+    generateLyricsTranslationsFlow: async () => ["나중에 추가한 번역"], model: { promptVersion: "fixture" },
+  }, true);
+  assert.equal(repair.filled, 1);
+  assert.equal((await previewRef.get()).data().previewVersion, undefined);
+  const oldPreview = { ...partial, requestId: otherId };
+  assert.equal((await call({ ...oldPreview, reason: "context" }, other)).error.status, "NOT_FOUND");
+  assert.deepEqual((await call({ ...oldPreview, reason: "source" }, other)).result, { accepted: true });
+  assert.equal((await call({ ...input, storyId: previewId, reason: "context" }, other)).error.status, "NOT_FOUND");
+  await secondary.remove();
   await db.doc("stories/" + previewId).update({ previewVersion: "replacement", overview: "교체된 개요" });
   assert.equal((await call({ ...partial, reason: "context" })).error.status, "NOT_FOUND");
   await owned.child("review/previewVersion").set("replacement");
@@ -559,7 +573,7 @@ test("AI flags are private, bounded, idempotent and available during generation"
   assert.deepEqual(flaggedLine, { translations: [{ index: 0, translation: "해당 번역" }],
     sections: [{ index: 0, note: "첫 문단" }], explanations: [{ index: 0, note: "첫 풀이" }] });
   assert.equal(records.find(r => r.reason === "source").output.overview, "검토할 개요");
-  assert.doesNotMatch(JSON.stringify(records), /private text|교체된 개요/);
+  assert.doesNotMatch(JSON.stringify(records), /private text|교체된 개요|나중에 추가한 번역/);
   await db.doc("stories/" + previewId).delete();
   await owned.remove();
   await claim.delete();

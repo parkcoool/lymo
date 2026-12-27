@@ -2,6 +2,7 @@
 // Dry by default. No collection scans, song selection or handwritten text.
 const { readFileSync } = require("node:fs");
 const { parseArgs } = require("node:util");
+const { FieldValue } = require("firebase-admin/firestore");
 // Require a letter outside Hangul. Script-specific digits, punctuation,
 // emoji and combining marks do not constitute a foreign lyric.
 const foreignText = /(?=\p{L})[^\p{Script=Hangul}\p{Script=Common}\p{Script=Inherited}]/u;
@@ -107,6 +108,8 @@ async function complete(db, target, flow, apply) {
     }
     const updatedAt = new Date().toISOString();
     tx.update(ref, {
+      // A report for a previous preview must never capture the new lines.
+      ...(story.previewVersion !== undefined && { previewVersion: FieldValue.delete() }),
       lyricTranslations: values,
       updatedAt,
       lastTranslationFill: { indices, previousVersion: story.updatedAt, ...flow.model },

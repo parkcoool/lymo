@@ -168,3 +168,22 @@ test("dry runs are read only and races on either source preserve both documents"
   assert.equal((await complete(db, target, flow, true)).state, "ineligible");
   assert.equal(writes.length, 1);
 });
+
+test("newly filled translations cannot be submitted as evidence for a previous preview", async () => {
+  const { FieldValue } = require("firebase-admin/firestore");
+  const snapshot = value => ({ data: () => value, updateTime: { isEqual: () => true } });
+  const getAll = async () => [snapshot({ ...story, previewVersion: "old-preview" }), snapshot(track)];
+  const writes = [];
+  const db = {
+    collection: () => ({ doc: id => id }), getAll,
+    runTransaction: async run => run({ getAll, update: (_, patch) => writes.push(patch) }),
+  };
+  const flow = { generateLyricsTranslationsFlow: async () => output, model: { promptVersion: "fixture" } };
+  const reviewed = { ...target, reviewedIndices: [1] };
+  await complete(db, reviewed, flow, false);
+  assert.equal(writes.length, 0);
+  assert.equal((await complete(db, reviewed, flow, true)).filled, 1);
+  assert.equal(writes.length, 1);
+  assert.ok(FieldValue.delete().isEqual(writes[0].previewVersion));
+  assert.deepEqual(writes[0].lyricTranslations, ["기존 문장", output[1], null, null]);
+});
