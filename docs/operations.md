@@ -181,6 +181,8 @@ gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.serv
 
 [빈 줄 검사](../scripts/complete-story-gaps.cjs)는 지정한 공개 기본 해석만 확인합니다. 입력 파일은 저장소 밖에 둡니다. 각 항목에 `storyId`, `trackId`, `updatedAt`을 넣은 JSON 배열을 사용합니다. 한 번에 최대 100건입니다.
 
+짧은 구절의 누락을 따로 검토했다면 `reviewedIndices`에 확인한 줄 번호만 넣습니다. 첫 줄은 0입니다. 이때 목록에 없는 줄은 바꾸지 않습니다. 지정한 줄이 없거나 이미 해석이 있으면 해당 곡 전체를 건너뜁니다. 한 줄만 지정했고 전체 번역에서 한국어가 나오지 않으면 그 줄만 한 번 더 요청합니다.
+
 ```sh
 npm run build --workspace=@lymo/functions
 node scripts/complete-story-gaps.cjs --project "${FIREBASE_PROJECT_ID:?}" --file "${TARGETS_FILE:?}"

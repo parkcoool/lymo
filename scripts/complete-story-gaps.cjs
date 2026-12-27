@@ -2,6 +2,12 @@
 // Dry by default. No collection scans, song selection or handwritten text.
 const { readFileSync } = require("node:fs");
 const { parseArgs } = require("node:util");
+const foreignText = /[\p{Script=Latin}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
+
+function reviewedLines(indices) {
+  return Array.isArray(indices) && indices.length > 0 && indices.length <= 300 &&
+    new Set(indices).size === indices.length && indices.every(i => Number.isInteger(i) && i >= 0 && i < 300);
+}
 
 function targets(input) {
   if (!Array.isArray(input) || !input.length || input.length > 100) throw new Error("Expected 1–100 targets.");
@@ -9,7 +15,11 @@ function targets(input) {
   const validId = value => typeof value === "string" && /^[A-Za-z0-9_-]{1,128}$/u.test(value);
   for (const row of input) {
     if (!validId(row?.trackId) || !validId(row.storyId) || !row.updatedAt || typeof row.updatedAt !== "string" ||
-      keys.has(row.storyId)) throw new Error("Invalid target or version.");
+      keys.has(row.storyId) || Object.keys(row).some(key =>
+        !["trackId", "storyId", "updatedAt", "reviewedIndices"].includes(key)) ||
+      (row.reviewedIndices !== undefined && !reviewedLines(row.reviewedIndices))) {
+      throw new Error("Invalid target, version or review list.");
+    }
     keys.add(row.storyId);
   }
   return input;
@@ -21,20 +31,27 @@ function eligible(story, track, target) {
     story?.language !== "ko" || story?.userId !== "bot" || !story?.overview?.trim() ||
     track?.lyricsTiming === "plain" || !Array.isArray(rows) || !rows.length || rows.length > 300 ||
     !Array.isArray(story.lyricTranslations) || rows.length !== story.lyricTranslations.length ||
-    rows.some(row => typeof row.text !== "string" || !(row.end > row.start && row.start >= 0)) ||
+    rows.some(row => typeof row?.text !== "string" || !(row.end > row.start && row.start >= 0)) ||
     rows.reduce((n, row) => n + row.text.length, 0) > 18_000) return;
+  if (target.reviewedIndices !== undefined && (!reviewedLines(target.reviewedIndices) ||
+    target.reviewedIndices.some(i => i >= rows.length || story.lyricTranslations[i] !== null ||
+      !foreignText.test(rows[i].text)))) return;
   return rows;
 }
 
-function fillGaps(rows, saved, generated) {
+function comparable(text) {
+  return text.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}\p{M}]/gu, "");
+}
+
+function fillGaps(rows, saved, generated, reviewed) {
   if (generated.length !== saved.length || saved.length !== rows.length) throw new Error("Line count changed.");
   const indices = [];
   const values = saved.map((value, i) => {
     const next = generated[i]?.trim();
     // Model may leave an instrumental, an ad lib or Korean text blank.
     // Never change an existing string or a Korean-only line.
-    if (value !== null || !next || next.length > 700 || !/[가-힣]/u.test(next) ||
-      !/[\p{Script=Latin}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(rows[i].text) ||
+    if ((reviewed && !reviewed.has(i)) || value !== null || !next || next.length > 700 ||
+      !/[가-힣]/u.test(next) || !foreignText.test(rows[i].text) || comparable(next) === comparable(rows[i].text) ||
       /[<>\p{Cc}\p{Cf}]|https?:|www\./iu.test(next)) return value;
     indices.push(i);
     return next;
@@ -50,10 +67,24 @@ async function complete(db, target, flow, apply) {
   const rows = eligible(story, trackDoc.data(), target);
   if (!rows) return { state: "ineligible" };
   const saved = story.lyricTranslations;
-  const omissions = rows.filter((row, i) => saved[i] === null && flow.needsTranslation(row.text, "ko")).length;
+  // A short repeated phrase can look like an ad lib. If individual lines
+  // were checked, never write outside that explicit list.
+  const reviewed = target.reviewedIndices && new Set(target.reviewedIndices);
+  const omissions = reviewed?.size ??
+    rows.filter((row, i) => saved[i] === null && flow.needsTranslation(row.text, "ko")).length;
   if (!omissions) return { state: "complete" };
-  const generated = await flow.generateLyricsTranslationsFlow({ lyrics: rows, config: { language: "ko" } });
-  const { indices, values } = fillGaps(rows, saved, generated);
+  const generate = lyrics => flow.generateLyricsTranslationsFlow({ lyrics, config: { language: "ko" } });
+  const generated = await generate(rows);
+  let result = fillGaps(rows, saved, generated, reviewed);
+  // When the only reviewed phrase was skipped or left in its source
+  // language, try it alone once. Never retry an entire set line by line.
+  if (reviewed?.size === 1 && rows.length > 1 && !result.indices.length) {
+    const [index] = reviewed;
+    const single = await generate([rows[index]]);
+    if (single.length !== 1) throw new Error("Line count changed.");
+    result = fillGaps(rows, saved, generated.with(index, single[0]), reviewed);
+  }
+  const { indices, values } = result;
   if (!indices.length || !apply) return { state: "preview", omissions, filled: indices.length };
 
   // Generate once outside the transaction. A changed source or an intervening

@@ -12,6 +12,60 @@ const rows = ["Previously translated", "Time to take the old bridge", "♥", "�
 const track = { lyrics: { lrclib: rows } };
 const output = ["대체 문장", "이제 옛 다리를 건너야 해", "하트", "한국어"];
 
+test("line reviews bound the update even if the model supplies extra translations", async () => {
+  for (const reviewedIndices of [[], [1, 1], [300], [-1], [0.1], ["1"], null, {}]) {
+    assert.throws(() => targets([{ ...target, reviewedIndices }]));
+  }
+  assert.throws(() => targets([{ ...target, reviewedIndex: [1] }]));
+  for (const reviewedIndices of [[0], [1, 2], [3], [4]]) {
+    assert.equal(eligible(story, track, { ...target, reviewedIndices }), undefined);
+  }
+  const [selected] = targets([{ ...target, reviewedIndices: [1] }]);
+  const extra = rows.map((row, i) => i === 1 || i === 2 ? { ...row, text: "Wait" } : row);
+  const snapshot = data => ({ data: () => data, updateTime: { isEqual: () => true } });
+  const getAll = async () => [snapshot(story), snapshot({ ...track, lyrics: { lrclib: extra } })];
+  const writes = [];
+  const db = {
+    collection: () => ({ doc: id => id }), getAll,
+    runTransaction: async fn => fn({ getAll, update: (_, patch) => writes.push(patch) }),
+  };
+  const flow = {
+    needsTranslation: () => false,
+    generateLyricsTranslationsFlow: async () => ["새 번역", "기다려", "기다려", "기다려"],
+    model: { promptVersion: "fixture" },
+  };
+  assert.equal((await complete(db, target, flow, true)).state, "complete");
+  assert.equal((await complete(db, selected, flow, false)).state, "preview");
+  assert.equal(writes.length, 0);
+  assert.equal((await complete(db, selected, flow, true)).filled, 1);
+  assert.deepEqual(writes[0].lyricTranslations, ["기존 문장", "기다려", null, null]);
+  assert.deepEqual(writes[0].lastTranslationFill.indices, [1]);
+  const sizes = [];
+  flow.generateLyricsTranslationsFlow = async ({ lyrics }) => {
+    sizes.push(lyrics.length);
+    if (lyrics.length === 1) {
+      assert.deepEqual(lyrics, [extra[1]]);
+      return ["잠깐만"];
+    }
+    return [null, "Wait", "다른 번역", null];
+  };
+  assert.equal((await complete(db, selected, flow, true)).filled, 1);
+  assert.deepEqual(sizes, [4, 1]);
+  assert.deepEqual(writes[1].lyricTranslations, ["기존 문장", "잠깐만", null, null]);
+  const alsoSecond = { ...selected, reviewedIndices: [1, 2] };
+  assert.equal((await complete(db, alsoSecond, flow, false)).filled, 1);
+  assert.deepEqual(sizes, [4, 1, 4]);
+  extra[1].text = "지금 Wait";
+  flow.generateLyricsTranslationsFlow = async ({ lyrics }) =>
+    lyrics.length > 1 ? [null, "지금, ＷＡＩＴ!", null, null] : ["지금 기다려"];
+  assert.equal((await complete(db, selected, flow, true)).filled, 1);
+  assert.equal(writes[2].lyricTranslations[1], "지금 기다려");
+  flow.generateLyricsTranslationsFlow = async ({ lyrics }) =>
+    lyrics.length > 1 ? [null, "지금 Wait", null, null] : ["지금 wait"];
+  assert.equal((await complete(db, selected, flow, true)).filled, 0);
+  assert.equal(writes.length, 3);
+});
+
 test("a fill needs an explicit bounded list and never targets personal, outdated or untimed stories", () => {
   assert.deepEqual(targets([target]), [target]);
   for (const list of [[], [target, target], [{}], [{ ...target, updatedAt: null }], [{ ...target, storyId: "other/id" }]]) {
