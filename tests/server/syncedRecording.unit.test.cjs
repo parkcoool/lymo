@@ -230,6 +230,27 @@ test("an English edition label cannot mask predominantly Korean lyrics", () => {
   assert.equal(chooseSyncedLyrics([ko, en], spotify).album, en.albumName);
   const bilingual = { ...candidate(3, 0, [...original, "안녕"]), name: title };
   assert.ok(chooseDirectTrack([bilingual], input));
+  for (const name of ["사랑English Ver.", "사랑Ｅｎｇ．Ｖｅｒ．", "日々En-Ver."]) {
+    const rejected = { ...ko, name };
+    assert.equal(chooseDirectTrack([rejected], { ...input, title: name }), null);
+    assert.equal(chooseSyncedLyrics([rejected], { ...spotify, title: name }), null);
+    assert.ok(chooseDirectTrack([{ ...en, name }], { ...input, title: name }));
+  }
+  for (const [player, printed] of [
+    ["Eng. Ver.", "Eng Ver"], ["ＥＮＧ．ＶＥＲ．", "Eng Version"], ["En-Ver.", "En Version"],
+    ["English / Version", "English Ver."],
+  ]) {
+    const title = query.title + " (" + player + ")";
+    const name = query.title + " (" + printed + ")";
+    const metadata = { ...input, title };
+    const catalog = { ...spotify, title };
+    const rejected = { ...ko, name };
+    const accepted = { ...en, name };
+    assert.equal(chooseDirectTrack([rejected], metadata), null);
+    assert.equal(chooseSyncedLyrics([rejected], catalog), null);
+    assert.equal(chooseDirectTrack([accepted], metadata)?.providerId, accepted.id);
+    assert.ok(chooseSyncedLyrics([accepted], catalog));
+  }
 });
 
 test("exactly duplicated labels collapse for automatic matching without erasing true edition labels", () => {

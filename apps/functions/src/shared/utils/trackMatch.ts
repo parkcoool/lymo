@@ -44,6 +44,13 @@ function titleParts(text: string) {
   return { title: titleLabel(printed), guest, printed };
 }
 
+export function isEnglishEdition(title: string) {
+  // Keep language detection in step with the title comparison, including
+  // full-width punctuation and alternate spellings such as "Eng. Ver.".
+  // A CJK title and the Latin label may be adjacent without a space.
+  return /\b(?:eng?|english) version\b/u.test(titleParts(title).title);
+}
+
 // Consume adjacent labels together: "(FR) [Live]" must retain both parts.
 // Only fuzzy catalog comparisons need the split. Index keys are unchanged.
 function splitEdition({ printed: raw }: ReturnType<typeof titleParts>) {
