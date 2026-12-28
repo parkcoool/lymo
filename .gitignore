@@ -11,6 +11,7 @@ dist
 *.pem
 *.key
 *firebase-adminsdk*.json
+gha-creds-*.json
 
 firebase-debug.log
 firestore-debug.log

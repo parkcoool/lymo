@@ -103,3 +103,35 @@ test("deploy targets explicitly name the current handlers and omit legacy and ex
   assert.notEqual(run().status, 0);
   assert.notEqual(run("--force").status, 0);
 });
+
+test("post-deploy checks require an active revision in the intended project and region for every target", () => {
+  const { spawnSync } = require("node:child_process");
+  const script = require("node:path").resolve(__dirname, "../../scripts/deploy-functions.mjs");
+  const env = { ...process.env, LYMO_DATABASE_REGION: "europe-west1" };
+  const verify = (inventory, ...args) => spawnSync(process.execPath, [
+    script, "--verify", "--project", "demo-lymo", ...args,
+  ], { input: JSON.stringify(inventory), encoding: "utf8", env });
+  const entries = Object.keys(require("../../apps/functions")).map(id => {
+    const region = id === "processStoryRequest" ? env.LYMO_DATABASE_REGION : "asia-northeast3";
+    return { name: `projects/demo-lymo/locations/${region}/functions/${id}`, state: "ACTIVE",
+      environment: "GEN_2", serviceConfig: { revision: id + "-00001" } };
+  });
+  const old = { name: "projects/demo-lymo/locations/asia-northeast3/functions/retrieveTrack", state: "FAILED" };
+  const valid = verify([...entries, old]);
+  assert.equal(valid.status, 0, valid.stderr);
+  assert.match(valid.stdout, /Verified 15 active/);
+  const story = entries.find(row => row.name.endsWith("/processStoryRequest"));
+  const others = entries.filter(row => row !== story);
+  assert.equal(verify(others, "--prepare").status, 0);
+  assert.notEqual(verify(entries, "--list").status, 0);
+  for (const invalid of [
+    [], [story, story], [{ ...story, state: "FAILED" }], [{ ...story, environment: "GEN_1" }],
+    [{ ...story, serviceConfig: { revision: " " } }],
+    [{ ...story, name: story.name.replace("demo-lymo", "another-project") }],
+    [{ ...story, name: story.name.replace("europe-west1", "asia-northeast3") }],
+  ]) {
+    const result = verify([...others, ...invalid]);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /processStoryRequest/);
+  }
+});

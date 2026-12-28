@@ -13,6 +13,18 @@
 - `SPOTIFY_CLIENT_SECRET`은 Firebase Secret Manager에서 관리합니다. 필요한 경우 `SPOTIFY_CLIENT_ID`를 환경 설정에 둡니다. `LYMO_DATABASE_REGION`은 실제 Realtime Database 위치와 맞춥니다. 운영 기본값은 `us-central1`입니다. 배포 전 Firebase CLI가 트리거 위치를 읽을 수 있도록 `apps/functions/.env.<프로젝트 ID>`에 `LYMO_DATABASE_REGION=us-central1`처럼 실제 위치를 한 줄로 둡니다. 기존 파일의 나머지 항목은 유지합니다. GitHub 배포는 같은 이름의 저장소 변수를 읽습니다. 별도 주소가 필요할 때만 `LYMO_DATABASE_URL`을 지정합니다.
 - 모델 호출은 런타임 서비스 계정의 ADC를 사용합니다. Vertex AI API, 과금 설정과 런타임 계정의 `aiplatform.interactions.create`, `serviceusage.services.use` 권한을 확인합니다. 관리자 키와 앱 설정 파일의 실제 값은 저장소, 빌드 로그, 공유 자료에 넣지 않습니다.
 
+### GitHub 자동 배포 인증
+
+`main`에 [배포 대상 경로](../.github/workflows/deploy-functions.yml)가 바뀌면 검증 세 개를 통과한 뒤에만 배포합니다. 배포 작업에서만 GitHub의 OIDC 토큰을 받아 [Workload Identity Federation](https://docs.cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines)으로 전용 서비스 계정을 사용합니다. JSON 키는 필요하지 않습니다.
+
+1. GitHub의 **Settings → Secrets and variables → Actions**에서 `FIREBASE_PROJECT_ID`를 저장소 비밀로 지정합니다. 프로젝트는 [기본 프로젝트](../.firebaserc)와 같아야 합니다. 저장소 변수에는 `FIREBASE_WORKLOAD_IDENTITY_PROVIDER`에 제공자의 전체 경로(`projects/프로젝트번호/locations/global/workloadIdentityPools/풀/providers/제공자`), `FIREBASE_DEPLOY_SERVICE_ACCOUNT`에 배포 계정 이메일을 넣습니다.
+2. Google Cloud에서 IAM, IAM Credentials, Resource Manager와 Security Token Service API를 확인합니다. 전용 풀의 GitHub 제공자는 `https://token.actions.githubusercontent.com`을 신뢰합니다. `google.subject=assertion.sub`, `attribute.repository_id=assertion.repository_id`를 연결합니다. 조건에서 소유자·저장소 숫자 ID, 저장소 이름, `refs/heads/main`, `parkcoool/lymo/.github/workflows/deploy-functions.yml@refs/heads/main`, GitHub 호스팅 실행기와 이벤트(`push` 또는 `workflow_dispatch`)를 모두 확인합니다.
+3. 배포 계정에 이 풀의 해당 저장소 ID만 `roles/iam.workloadIdentityUser`로 연결합니다. 프로젝트 수준에서는 [배포 역할 정의](../.github/iam/firebase-deploy.json)로 만든 `lymoFirebaseDeploy`를 배포 계정에 부여합니다. 이 파일은 관리자가 적용합니다. 코드 변경만으로 권한이 바뀌지 않습니다.
+4. [실행·빌드 서비스 계정](https://docs.cloud.google.com/functions/docs/reference/iam/roles) 각각에 배포 계정을 `roles/iam.serviceAccountUser`로 등록합니다. 현재는 둘 다 같은 Compute 기본 계정입니다. `SPOTIFY_CLIENT_SECRET` 하나에만 배포 계정을 `roles/secretmanager.viewer`로 등록합니다. 배포 때는 비밀의 버전과 접근 설정을 확인합니다. 비밀 값은 실행 계정이 읽습니다.
+5. **Actions → Deploy Firebase**에서 `push` 이벤트의 브랜치와 커밋을 확인합니다. 배포 뒤 전체 대상 15개 또는 준비 단계 대상 4개가 각각 지정한 지역에서 활성 상태이고 리비전이 있어야 합니다. 규칙만 배포할 때는 규칙 원문을 대조합니다.
+
+현재 역할은 기존 운영 리소스 갱신 기준입니다. 새 공개 함수나 트리거를 추가하기 전에는 호출 권한과 필요한 리소스를 별도로 확인합니다. 자동 배포 계정에는 프로젝트 권한 정책을 바꾸는 권한이 없습니다.
+
 ## 2. 현재 서버만 갱신
 
 저장소에 잠긴 Firebase CLI를 사용합니다. 프로젝트 ID는 배포할 환경에서 `FIREBASE_PROJECT_ID`에 설정합니다.
@@ -210,7 +222,7 @@ node scripts/complete-story-gaps.cjs --project "${FIREBASE_PROJECT_ID:?}" --file
 
 **예전 구조에서 처음 전환할 때**는 다음 순서가 필요합니다. 현재 출시 환경에 매번 반복하는 과정은 아닙니다.
 
-1. `main` 자동 배포를 쓰는 환경이라면 `FIREBASE_PAUSE_AUTO_DEPLOY=true`로 설정합니다. GitHub 배포에는 `FIREBASE_PROJECT_ID`와 `FIREBASE_SERVICE_ACCOUNT_KEY`가 필요합니다.
+1. [GitHub 자동 배포 인증](#github-자동-배포-인증)을 확인하고 `FIREBASE_PAUSE_AUTO_DEPLOY=true`로 설정합니다.
 2. `prepare-upgrade`는 새 조회·알림 함수와 홈 요약 두 함수, 색인을 준비합니다. `maintenance/trackSummariesV8`에서 `complete`와 `skippedCount`를 확인합니다. 구버전의 `tracks` 색인도 유지합니다.
 3. 새 앱과 서명이 준비되면 `cutover-upgrade`에서 규칙을 먼저 적용하고 이름이 지정된 함수들을 갱신합니다. 그때부터 직접 쓰기를 사용하던 구버전 사용자는 해석 생성과 반응 기능을 쓰려면 앱을 갱신해야 합니다.
 4. 새 앱을 확인하고 과거 함수 사용량을 따로 점검합니다. 구버전 함수에는 최신 함수의 입력 검사와 호출 제한을 그대로 기대할 수 없습니다. 과거 함수 폐기는 별도의 운영 결정입니다.

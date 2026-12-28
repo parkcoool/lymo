@@ -46,16 +46,25 @@ jobs:
     needs: verify
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
           cache: npm
-      - run: npm ci
-      - uses: google-github-actions/auth@v3
+      - run: npm ci --ignore-scripts
+      - name: Authenticate the main workflow with short-lived credentials
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
         with:
-          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_KEY }}
+          project_id: ${{ secrets.FIREBASE_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.FIREBASE_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.FIREBASE_DEPLOY_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3
       - name: Deploy the selected Firebase resources
         env:
           FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
@@ -63,12 +72,18 @@ jobs:
           DEPLOY_SCOPE: ${{ inputs.scope || 'all' }}
           AUTO_DEPLOY_PAUSED: ${{ vars.FIREBASE_PAUSE_AUTO_DEPLOY }}
         run: |
+          set -euo pipefail
           project="${FIREBASE_PROJECT_ID:?Missing Firebase project ID}"
+          [[ "$project" == "$(jq -r .projects.default .firebaserc)" ]] || { echo "Unexpected Firebase project"; exit 1; }
           # Firebase CLI resolves the database trigger location before upload.
           [[ "$project" =~ ^[a-z][a-z0-9-]+$ && "$LYMO_DATABASE_REGION" =~ ^[a-z]+-[a-z]+[0-9]+$ ]] || exit 1
           printf 'LYMO_DATABASE_REGION=%s\n' "$LYMO_DATABASE_REGION" > "apps/functions/.env.$project"
           deploy() {
             npm exec -- firebase deploy --project "$project" --only "$1" --non-interactive
+          }
+          verify_functions() {
+            gcloud functions list --v2 --project "$project" --format='json(name,state,environment,serviceConfig.revision)' |
+              node scripts/deploy-functions.mjs --verify --project "$project" "$@"
           }
 
           active=$(node scripts/deploy-functions.mjs --list)
@@ -87,16 +102,19 @@ jobs:
           case "$DEPLOY_SCOPE" in
             prepare-upgrade)
               deploy "$initial,firestore:indexes"
+              verify_functions --prepare
               ;;
             cutover-upgrade)
               deploy "$rules"
               deploy "$active"
+              verify_functions
               ;;
             rules)
               deploy "$rules"
               ;;
             all)
               deploy "$active,$rules,firestore:indexes"
+              verify_functions
               ;;
             *)
               exit 1
