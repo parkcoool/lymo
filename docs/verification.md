@@ -51,6 +51,12 @@
 
 **배포 확인**. [GitHub의 검사](https://github.com/parkcoool/lymo/actions/runs/52188641825)에서 단위 검사 308개, Firebase 통합 검사 9개, 동시 알림 확인과 Android 빌드가 통과했습니다. [자동 배포](https://github.com/parkcoool/lymo/actions/runs/52188641825/job/161388931277)는 Firestore API의 사용 상태 조회 권한이 없어 403으로 중단됐습니다. 08:57에 운영에서 대상 함수 6개가 직접 배포한 리비전 그대로 `ACTIVE`인 것을 다시 확인했습니다.
 
+### GitHub 자동 배포 복구
+
+11:28에 [인증 방식 변경](https://github.com/parkcoool/lymo/commit/a8c41d94ae0022d4594285ea0c93abf39ce69ab8)을 `main`에 올렸습니다. [자동 실행](https://github.com/parkcoool/lymo/actions/runs/52209727159)에서 단위 검사 309개, Firebase 통합 검사 9개, 동시 알림 확인과 Android 빌드가 통과했습니다. 11:55에 [운영 배포](https://github.com/parkcoool/lymo/actions/runs/52209727159/job/161460119159)가 재시도 없이 끝났습니다.
+
+Google Cloud 감사 로그에서 전용 계정으로 처리한 함수 갱신 15건의 완료를 확인했습니다. 대상 15개의 리비전이 모두 바뀌고 각각 새 리비전이 트래픽 100%를 받았습니다. 이전 앱과 확장 기능용 함수 5개는 바뀌지 않았습니다. 두 데이터베이스의 규칙과 Firestore 색인 4개가 저장소와 일치했습니다. 예약 작업 3개는 새 리비전에서 모두 HTTP 200으로 응답했습니다.
+
 ## Lymo 1.1.0 · 2026년 12월 27일
 
 [Google Play에서 열기](https://play.google.com/store/apps/details?id=com.parkcool.lymoapp) · [새 화면과 두 가지 시연](reader.md) · [이전 화면 비교](design.md) · [AI 평가](generation.md)

@@ -50,21 +50,21 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
           cache: npm
       - run: npm ci --ignore-scripts
       - name: Authenticate the main workflow with short-lived credentials
-        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
         with:
           project_id: ${{ secrets.FIREBASE_PROJECT_ID }}
           workload_identity_provider: ${{ vars.FIREBASE_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ vars.FIREBASE_DEPLOY_SERVICE_ACCOUNT }}
-      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
       - name: Deploy the selected Firebase resources
         env:
           FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
@@ -83,7 +83,8 @@ jobs:
           }
           verify_functions() {
             gcloud functions list --v2 --project "$project" --format='json(name,state,environment,serviceConfig.revision)' |
-              node scripts/deploy-functions.mjs --verify --project "$project" "$@"
+              node scripts/deploy-functions.mjs --verify --project "$project" "$@" |
+              tee -a "$GITHUB_STEP_SUMMARY"
           }
 
           active=$(node scripts/deploy-functions.mjs --list)

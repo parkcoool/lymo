@@ -25,7 +25,6 @@
     "firebasedatabase.instances.get",
     "firebasedatabase.instances.list",
     "firebasedatabase.instances.update",
-    "firebaseextensions.configs.list",
     "firebaserules.releases.create",
     "firebaserules.releases.get",
     "firebaserules.releases.list",
